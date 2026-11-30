@@ -136,6 +136,41 @@ const compareCityOfMatchingStreet = (city: string) =>
     }),
   );
 
+const compareAddressWithStates = ({
+  eventState,
+  eventStreet = 'Rua Ipe',
+  extractedState,
+}: {
+  eventState: string;
+  eventStreet?: string;
+  extractedState: string;
+}) =>
+  compareEntity(
+    stubMtrEntityWithHighAddress(
+      'Fictional Generator',
+      '11.111.111/0001-11',
+      'Rua Ipe, 10, Centro',
+      'Ita',
+      extractedState,
+    ),
+    ['Fictional Generator'],
+    '11.111.111/0001-11',
+    entityReasonsWithAddress,
+    stubEventAddress({
+      city: 'Ita',
+      countryState: eventState,
+      number: '10',
+      street: eventStreet,
+    }),
+  );
+
+const hasAddressMismatch = (
+  result: ReturnType<typeof compareAddressWithStates>,
+) =>
+  result.validation.some(
+    (validation) => validation.reviewReason?.code === 'ADDRESS_MISMATCH',
+  );
+
 describe('cross-validation field comparators', () => {
   describe('compareStringField', () => {
     it('should return match when values are equal', () => {
@@ -750,6 +785,71 @@ describe('cross-validation field comparators', () => {
           }),
         },
       ]);
+    });
+
+    describe('address state spellings', () => {
+      it.each([
+        { eventState: 'Rio Grande do Sul', extractedState: 'RS' },
+        { eventState: 'RIO GRANDE DO SUL', extractedState: 'RS' },
+        { eventState: 'BR-RS', extractedState: 'RS' },
+        { eventState: 'sao paulo', extractedState: 'SP' },
+        { eventState: '  São   Paulo ', extractedState: 'SP' },
+      ])(
+        'should match the address when the event state "$eventState" names the document state $extractedState',
+        ({ eventState, extractedState }) => {
+          const result = compareAddressWithStates({
+            eventState,
+            extractedState,
+          });
+
+          expect(result.validation).toEqual([]);
+          expect(result.debug?.address?.event).toBe(
+            `Rua Ipe, 10, Ita, ${extractedState}`,
+          );
+        },
+      );
+
+      // A different state stays in the compared text as written, so it weighs exactly as before.
+      it.each([
+        {
+          eventState: 'Rio Grande do Norte',
+          expectedMismatch: true,
+          label: 'another state name',
+        },
+        {
+          eventState: 'SC',
+          expectedMismatch: false,
+          label: 'another state code',
+        },
+        {
+          eventState: 'Estado Inventado',
+          expectedMismatch: true,
+          label: 'an unrecognized state',
+        },
+      ])(
+        'should keep comparing the event state as written when it is $label',
+        ({ eventState, expectedMismatch }) => {
+          const result = compareAddressWithStates({
+            eventState,
+            extractedState: 'RS',
+          });
+
+          expect(result.debug?.address?.event).toBe(
+            `Rua Ipe, 10, Ita, ${eventState}`,
+          );
+          expect(hasAddressMismatch(result)).toBe(expectedMismatch);
+        },
+      );
+
+      it('should review a different street even when the states name the same state', () => {
+        const result = compareAddressWithStates({
+          eventState: 'Rio Grande do Sul',
+          eventStreet: 'Avenida Totalmente Diferente',
+          extractedState: 'RS',
+        });
+
+        expect(hasAddressMismatch(result)).toBe(true);
+      });
     });
 
     it('should include address in debug for entity with address fields', () => {
