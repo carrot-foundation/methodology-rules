@@ -2,7 +2,12 @@ import type { RuleFindingsResult } from '@carrot-fndn/shared/rule/result';
 import type { EvaluateResultOutput } from '@carrot-fndn/shared/rule/standard-data-processor';
 
 import { getEnableReviewRequired } from '@carrot-fndn/shared/env';
-import { isAddressMatch, isNil, logger } from '@carrot-fndn/shared/helpers';
+import {
+  isAddressMatch,
+  isNil,
+  isSameCountryState,
+  logger,
+} from '@carrot-fndn/shared/helpers';
 import { getEventAttributeValue } from '@carrot-fndn/shared/methodologies/bold/getters';
 import {
   getApprovedExceptions,
@@ -45,6 +50,17 @@ export interface SimilarityCommentTemplates {
   passed: (similarityPercent: number) => string;
   reviewRequired: (similarityPercent: number) => RuleFindingsResult;
 }
+
+export const hasSameCountryAndState = (
+  eventAddress: DocumentAddress,
+  accreditedAddress: DocumentAddress,
+): boolean =>
+  eventAddress.countryCode === accreditedAddress.countryCode &&
+  isSameCountryState(
+    eventAddress.countryCode,
+    eventAddress.countryState,
+    accreditedAddress.countryState,
+  );
 
 export const evaluateAddressSimilarityResult = (
   eventAddress: DocumentAddress,
