@@ -4,6 +4,7 @@ export * from './assert.validators';
 export * from './bounded-parallel.helpers';
 export * from './calculate-distance-between-coordinates';
 export * from './common.helpers';
+export * from './country-state.helpers';
 export * from './document.helpers';
 export * from './is.validators';
 export * from './logger.helpers';

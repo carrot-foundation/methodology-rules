@@ -274,6 +274,33 @@ const mismatchedStateAddressWithoutCoordinates = stubAddress({
   longitude: undefined,
 });
 
+// Two spellings of one Brazilian state (name on one side, two-letter code
+// on the other) and a different state, on addresses in the 2-30km band.
+const stateNameRecyclerEventAddress = stubAddress({
+  ...similarRecyclerEventAddress,
+  countryCode: 'BR',
+  countryState: 'Rio Grande do Sul',
+});
+const stateCodeRecyclerAccreditedAddress = stubAddress({
+  ...similarRecyclerAccreditedAddress,
+  countryCode: 'BR',
+  countryState: 'RS',
+});
+const otherStateRecyclerEventAddress = stubAddress({
+  ...stateNameRecyclerEventAddress,
+  countryState: 'Santa Catarina',
+});
+const stateNameRecyclerEventAddressWithoutCoordinates = stubAddress({
+  ...stateNameRecyclerEventAddress,
+  latitude: undefined,
+  longitude: undefined,
+});
+const otherStateRecyclerEventAddressWithoutCoordinates = stubAddress({
+  ...otherStateRecyclerEventAddress,
+  latitude: undefined,
+  longitude: undefined,
+});
+
 const manifestRecyclerAddressWithoutCoordinates = stubAddress({
   ...manifestRecyclerAddress,
   latitude: undefined,
@@ -1098,6 +1125,26 @@ export const geolocationAndAddressPrecisionTestCases: GeolocationAndAddressPreci
       scenario:
         'Recycler address is 2-30km away but state does not match (FAILED)',
     },
+    buildSimilarParticipantsTestCase({
+      recyclerAccreditationAddress: stateCodeRecyclerAccreditedAddress,
+      recyclerEventAddress: stateNameRecyclerEventAddress,
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+      resultComment: expect.stringContaining('similarity'),
+      resultStatus: 'PASSED',
+      scenario:
+        'Recycler address is 2-30km away and names the accredited state by its name instead of its code (PASSED)',
+    }),
+    buildSimilarParticipantsTestCase({
+      recyclerAccreditationAddress: stateCodeRecyclerAccreditedAddress,
+      recyclerEventAddress: otherStateRecyclerEventAddress,
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+      resultComment: expect.stringContaining(
+        'country or state does not match the accredited facility',
+      ),
+      resultStatus: 'FAILED',
+      scenario:
+        'Recycler address is 2-30km away and names a different state than the accredited code (FAILED)',
+    }),
     {
       accreditationDocuments: new Map([
         [
@@ -1208,6 +1255,34 @@ export const geolocationAndAddressPrecisionTestCases: GeolocationAndAddressPreci
       resultStatus: 'FAILED',
       scenario:
         'the recycler event address is missing coordinates and country/state mismatches accredited',
+    }),
+    // Case 3b — Event address missing coords, same state in another spelling → PASSED
+
+    buildSimilarParticipantsTestCase({
+      recyclerAccreditationAddress: stateCodeRecyclerAccreditedAddress,
+      recyclerEventAddress: stateNameRecyclerEventAddressWithoutCoordinates,
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+      resultComment: expect.stringMatching(
+        /Compliant Recycler address: event address coordinates were not provided; the address data matches the accredited facility with \d+% similarity\./,
+      ),
+      resultStatus: 'PASSED',
+      scenario:
+        'the recycler event address is missing coordinates and names the accredited state by its name instead of its code',
+    }),
+    // Case 3c — Event address missing coords, different state from the accredited code → FAILED
+
+    buildSimilarParticipantsTestCase({
+      recyclerAccreditationAddress: stateCodeRecyclerAccreditedAddress,
+      recyclerEventAddress: otherStateRecyclerEventAddressWithoutCoordinates,
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+      resultComment: expect.stringContaining(
+        RESULT_COMMENTS.failed.MISMATCHED_COUNTRY_OR_STATE_NO_EVENT_COORDINATES(
+          RECYCLER,
+        ),
+      ),
+      resultStatus: 'FAILED',
+      scenario:
+        'the recycler event address is missing coordinates and names a different state than the accredited code',
     }),
     // Case 4 — Event address missing coords, similarity fail → FAILED
 

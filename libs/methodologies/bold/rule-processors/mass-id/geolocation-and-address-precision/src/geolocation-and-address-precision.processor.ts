@@ -53,6 +53,7 @@ import {
   getAccreditedAddressByParticipantIdAndActorType,
   getEventGpsGeolocation,
   getGpsExceptionsFromRecyclerAccreditation,
+  hasSameCountryAndState,
   hasVerificationDocument,
   pickGpsComment,
   shouldSkipGpsValidation,
@@ -357,10 +358,7 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
     }
 
     // Tier 2: 2-30km — check country/state then address similarity
-    if (
-      eventAddress.countryCode !== accreditedAddress.countryCode ||
-      eventAddress.countryState !== accreditedAddress.countryState
-    ) {
+    if (!hasSameCountryAndState(eventAddress, accreditedAddress)) {
       return [
         {
           ...GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS.result(
@@ -520,10 +518,7 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
     eventAddress: DocumentAddress,
     accreditedAddress: DocumentAddressWithCoordinates,
   ): EvaluateResultOutput {
-    if (
-      eventAddress.countryCode !== accreditedAddress.countryCode ||
-      eventAddress.countryState !== accreditedAddress.countryState
-    ) {
+    if (!hasSameCountryAndState(eventAddress, accreditedAddress)) {
       return {
         ...GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS.result(
           'FAILED.MISMATCHED_COUNTRY_OR_STATE_NO_EVENT_COORDINATES',

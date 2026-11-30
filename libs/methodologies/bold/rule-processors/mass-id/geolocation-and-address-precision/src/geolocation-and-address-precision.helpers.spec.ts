@@ -22,6 +22,7 @@ import {
   getAccreditedAddressByParticipantIdAndActorType,
   getEventGpsGeolocation,
   getGpsExceptionsFromRecyclerAccreditation,
+  hasSameCountryAndState,
   hasVerificationDocument,
 } from './geolocation-and-address-precision.helpers';
 
@@ -316,6 +317,40 @@ describe('GeolocationAndAddressPrecisionHelpers', () => {
       const result = getEventGpsGeolocation(event);
 
       expect(result).toBeUndefined();
+    });
+  });
+
+  describe('hasSameCountryAndState', () => {
+    const accreditedAddress = stubAddress({
+      countryCode: 'BR',
+      countryState: 'RS',
+    });
+
+    it('returns true when the states are two spellings of one state', () => {
+      expect(
+        hasSameCountryAndState(
+          stubAddress({ countryCode: 'BR', countryState: 'Rio Grande do Sul' }),
+          accreditedAddress,
+        ),
+      ).toBe(true);
+    });
+
+    it('returns false when the states differ', () => {
+      expect(
+        hasSameCountryAndState(
+          stubAddress({ countryCode: 'BR', countryState: 'Santa Catarina' }),
+          accreditedAddress,
+        ),
+      ).toBe(false);
+    });
+
+    it('returns false when the country codes differ', () => {
+      expect(
+        hasSameCountryAndState(
+          stubAddress({ countryCode: 'XX', countryState: 'RS' }),
+          accreditedAddress,
+        ),
+      ).toBe(false);
     });
   });
 
