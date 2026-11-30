@@ -12,6 +12,7 @@ import {
   dateDifferenceInDays,
   isAddressMatch,
   isNameMatch,
+  isSameCountryState,
   utcIsoToLocalDate,
 } from '@carrot-fndn/shared/helpers';
 
@@ -288,15 +289,28 @@ const buildExtractedAddress = (
     .filter(Boolean)
     .join(', ');
 
+// The document prints the UF while the event may spell the same state another way (its name, its
+// ISO 3166-2 code): the event takes the document's spelling so only a different state weighs.
 const buildEventAddressString = (
   entityWithAddress: ExtractedEntityWithAddressInfo,
   eventAddress: DocumentAddress,
-): string =>
-  buildAddressString(
-    hasUsableState(entityWithAddress)
-      ? eventAddress
-      : { ...eventAddress, countryState: '' },
+): string => {
+  if (!hasUsableState(entityWithAddress)) {
+    return buildAddressString({ ...eventAddress, countryState: '' });
+  }
+
+  const extractedState = entityWithAddress.state.parsed;
+
+  return buildAddressString(
+    isSameCountryState(
+      eventAddress.countryCode,
+      extractedState,
+      eventAddress.countryState,
+    )
+      ? { ...eventAddress, countryState: extractedState }
+      : eventAddress,
   );
+};
 
 const buildAddressDebug = (
   entityWithAddress: ExtractedEntityWithAddressInfo,

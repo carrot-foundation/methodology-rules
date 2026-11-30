@@ -1857,6 +1857,7 @@ describe('transport-manifest-cross-validation.helpers', () => {
         recyclerEvent: {
           address: {
             city: 'Curitiba',
+            countryCode: 'BR',
             countryState: 'PR',
             number: '100',
             street: 'Av Brasil',
@@ -1896,6 +1897,7 @@ describe('transport-manifest-cross-validation.helpers', () => {
         wasteGeneratorEvent: {
           address: {
             city: 'Belo Horizonte',
+            countryCode: 'BR',
             countryState: 'MG',
             number: '200',
             street: 'Av Amazonas',
@@ -1918,6 +1920,54 @@ describe('transport-manifest-cross-validation.helpers', () => {
 
       expect(addressReason).toBeDefined();
     });
+
+    it.each([
+      {
+        entity: 'generator' as const,
+        eventKey: 'wasteGeneratorEvent' as const,
+        taxId: '11.111.111/0001-11',
+      },
+      {
+        entity: 'receiver' as const,
+        eventKey: 'recyclerEvent' as const,
+        taxId: '33.333.333/0001-33',
+      },
+    ])(
+      'should not review the $entity address when the event writes the state name the document prints as a code',
+      ({ entity, eventKey, taxId }) => {
+        const extractionResult = createExtractionResult({
+          [entity]: stubEntityWithHighAddress(
+            'Fictional Co',
+            taxId,
+            'Rua Ipe, 10, Centro',
+            'Ita',
+            'RS',
+          ),
+        });
+
+        const eventData: MtrCrossValidationEventData = {
+          ...baseEventData,
+          [eventKey]: {
+            address: {
+              city: 'Ita',
+              countryCode: 'BR',
+              countryState: 'Rio Grande do Sul',
+              number: '10',
+              street: 'Rua Ipe',
+            },
+            participant: { name: 'Fictional Co', taxId },
+          } as unknown as BoldDocumentEvent,
+        };
+
+        const result = validateMtrExtractedData(extractionResult, eventData);
+
+        expect(
+          result.reviewReasons?.find((r) =>
+            r.description.includes(`${entity} address`),
+          ),
+        ).toBeUndefined();
+      },
+    );
 
     it('should not set reviewRequired when hauler address does not match', () => {
       const extractionResult = createExtractionResult({
@@ -1976,6 +2026,7 @@ describe('transport-manifest-cross-validation.helpers', () => {
         recyclerEvent: {
           address: {
             city: 'Curitiba',
+            countryCode: 'BR',
             countryState: 'PR',
             number: '100',
             street: 'Av Brasil',

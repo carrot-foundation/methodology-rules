@@ -480,6 +480,43 @@ describe('recycling-manifest-cross-validation.helpers', () => {
 
         expect(addressReason).toBeDefined();
       });
+
+      it('should not review the generator address when the event writes the state name the document prints as a code', () => {
+        const extractionResult = createExtractionResult({
+          generator: stubEntityWithAddress(
+            'Fictional Co',
+            '11.111.111/0001-11',
+            'Rua Ipe, 10, Centro',
+            'Ita',
+            'RS',
+          ),
+        });
+
+        const eventData: CdfCrossValidationEventData = {
+          ...baseEventData,
+          wasteGeneratorEvent: {
+            address: {
+              city: 'Ita',
+              countryCode: 'BR',
+              countryState: 'Rio Grande do Sul',
+              number: '10',
+              street: 'Rua Ipe',
+            },
+            participant: {
+              name: 'Fictional Co',
+              taxId: '11.111.111/0001-11',
+            },
+          } as unknown as BoldDocumentEvent,
+        };
+
+        const result = validateCdfExtractedData(extractionResult, eventData);
+
+        expect(
+          result.reviewReasons?.find((r) =>
+            r.description.includes('generator address'),
+          ),
+        ).toBeUndefined();
+      });
     });
 
     describe('drop-off date within CDF period', () => {
