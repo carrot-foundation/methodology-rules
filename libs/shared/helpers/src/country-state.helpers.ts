@@ -39,7 +39,7 @@ const BRAZILIAN_STATES: ReadonlyArray<readonly [code: string, name: string]> = [
 const foldStateText = (value: string): string =>
   value
     .normalize('NFD')
-    .replaceAll(/[̀-ͯ]/g, '')
+    .replaceAll(/[\u0300-\u036F]/g, '')
     .toLowerCase()
     .replaceAll(/\s+/g, ' ')
     .trim();
