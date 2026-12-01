@@ -682,6 +682,17 @@ describe('experimental scale ticket profiles', () => {
       state: 'read',
       wouldAccept: true,
     });
+    const blankTable = extraction(
+      table.blocks.map((block) =>
+        block.text === '3.000' ? { ...block, text: '---' } : block,
+      ),
+    );
+
+    expect(profile.diagnose(blankTable)).toMatchObject({
+      reasonCodes: ['NET_WEIGHT_BLANK'],
+      state: 'blank',
+      wouldAccept: false,
+    });
     expect(profile.diagnose(unrelated).reasonCodes).toContain(
       'LAYOUT_SECTION_UNVERIFIED',
     );
@@ -752,10 +763,14 @@ describe('experimental scale ticket profiles', () => {
       line('100', offsets[2], 0.6),
     ]);
 
-    expect(profile.diagnose(input).reasonCodes).toContain(
-      'LAYOUT_SECTION_UNVERIFIED',
-    );
-    expect(profile.diagnose(input).wouldAccept).toBe(false);
+    const reading = profile.diagnose(input);
+
+    expect(reading).toMatchObject({
+      candidates: [],
+      state: 'unobserved',
+      wouldAccept: false,
+    });
+    expect(reading.reasonCodes).toContain('LAYOUT_SECTION_UNVERIFIED');
   });
 
   it('can register a new definition as an ordinary parser without changing the engine', async () => {

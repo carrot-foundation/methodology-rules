@@ -574,7 +574,7 @@ type FieldRead =
       reason: 'AMBIGUOUS_WEIGHT' | 'LOW_OCR_CONFIDENCE' | CandidateReason;
       status: 'rejected';
     }
-  | { status: 'blank' };
+  | { status: 'blank'; value: TicketLine };
 
 const diagnoseBlankNet = (
   label: Label,
@@ -590,8 +590,12 @@ const diagnoseBlankNet = (
     return { reason: 'AMBIGUOUS_WEIGHT', status: 'rejected' };
   }
 
-  return markers.some(({ value }) => isReliableOcr(confidenceOf(label, value)))
-    ? { status: 'blank' }
+  const marker = markers.find(({ value }) =>
+    isReliableOcr(confidenceOf(label, value)),
+  );
+
+  return marker
+    ? { status: 'blank', value: marker.value }
     : { reason: 'LOW_OCR_CONFIDENCE', status: 'rejected' };
 };
 
@@ -633,6 +637,14 @@ const readField = (
   });
 };
 
+const unverifiedTableRead = () => ({
+  ambiguousNet: false,
+  blankNet: false,
+  candidates: [],
+  labelRoles: [],
+  reasons: ['LAYOUT_SECTION_UNVERIFIED' as const],
+});
+
 const readPage = (
   page: TicketPage,
   definition: ScaleTicketLayoutDefinition,
@@ -646,13 +658,7 @@ const readPage = (
   const scoped = definition.rowHeading ? scopedTable(page, definition) : page;
 
   if (!scoped) {
-    return {
-      ambiguousNet: false,
-      blankNet: false,
-      candidates: [],
-      labelRoles: [],
-      reasons: ['LAYOUT_SECTION_UNVERIFIED'],
-    };
+    return unverifiedTableRead();
   }
 
   const anchors = definition.fields.flatMap((field) => {
@@ -678,7 +684,18 @@ const readPage = (
   const positiveReads = readings.filter(
     (reading) => reading.status === 'candidate',
   );
-  const values = positiveReads.map(({ value }) => value);
+  const values = readings.flatMap((reading) =>
+    reading.status === 'rejected' ? [] : [reading.value],
+  );
+  const labels = anchors.map(({ label }) => label);
+
+  if (
+    definition.rowHeading &&
+    !tableValuesBelongToRow(scoped, labels, values)
+  ) {
+    return unverifiedTableRead();
+  }
+
   const sharedValues = [
     ...Map.groupBy(positiveReads, ({ value }) => value.block.id).values(),
   ].filter((group) => group.length > 1);
@@ -692,17 +709,6 @@ const readPage = (
 
   if (sharedValues.length > 0) {
     reasons.add('AMBIGUOUS_WEIGHT');
-  }
-
-  if (
-    definition.rowHeading &&
-    !tableValuesBelongToRow(
-      scoped,
-      anchors.map(({ label }) => label),
-      values,
-    )
-  ) {
-    reasons.add('LAYOUT_SECTION_UNVERIFIED');
   }
 
   if (
@@ -733,7 +739,7 @@ const readPage = (
       ),
     blankNet: readings.some(({ status }) => status === 'blank'),
     candidates: positiveReads.map(({ candidate }) => candidate),
-    labelRoles: anchors.map(({ label }) => label.role),
+    labelRoles: labels.map(({ role }) => role),
     reasons: [...reasons],
   };
 };
