@@ -305,6 +305,22 @@ const confidenceOf = (
     : undefined;
 };
 
+const isReliableOcr = (confidence: number | undefined): boolean =>
+  validConfidence(confidence) &&
+  confidence >= MATCH_THRESHOLDS.textractConfidence;
+
+const hasReliableMarkers = (
+  page: TicketPage,
+  definition: ScaleTicketLayoutDefinition,
+): boolean =>
+  definition.markers.every((marker) =>
+    page.lines.some(
+      (line) =>
+        matchesMarker(line, marker, definition) &&
+        isReliableOcr(line.block.confidence),
+    ),
+  );
+
 const withScopeConfidence = (
   lines: TicketLine[],
   first: TicketLine,
@@ -397,6 +413,9 @@ const onSameColumn = (a: Box, b: Box): boolean =>
   Math.abs(a.left + a.width / 2 - (b.left + b.width / 2)) <=
   Math.max(a.width, b.width) / 2;
 
+const looksLikeValue = (text: string): boolean =>
+  STARTS_WITH_NUMBER.test(text) || BLANK_MARKER.test(text);
+
 const pairedValues = (
   label: Label,
   lines: TicketLine[],
@@ -411,9 +430,7 @@ const pairedValues = (
   const right = box.left + box.width;
   const bottom = box.top + box.height;
   const boxed = boxedLines(lines);
-  const printedFields = boxed.filter(
-    (line) => !STARTS_WITH_NUMBER.test(line.text),
-  );
+  const printedFields = boxed.filter(({ text }) => !looksLikeValue(text));
   const nextLabelRight = Math.min(
     ...printedFields.flatMap(({ box: printed }) =>
       printed.left >= right && onSameRow(box, printed) ? [printed.left] : [],
@@ -424,11 +441,9 @@ const pairedValues = (
       printed.top >= bottom && onSameColumn(box, printed) ? [printed.top] : [],
     ),
   );
-  const numericLines = boxed.filter(({ text }) =>
-    STARTS_WITH_NUMBER.test(text),
-  );
+  const valueLines = boxed.filter(({ text }) => looksLikeValue(text));
 
-  return numericLines.flatMap<{ association: Association; value: TicketLine }>(
+  return valueLines.flatMap<{ association: Association; value: TicketLine }>(
     (line) => {
       const { box: value } = line;
 
@@ -530,48 +545,92 @@ const hasUninterruptedWeights = (
   return lines.slice(first, last + 1).every(({ block }) => ids.has(block.id));
 };
 
-const isReliableBlankNet = (label: Label): boolean =>
-  label.role === 'net' &&
-  BLANK_MARKER.test(label.remainder) &&
-  validConfidence(label.block.confidence) &&
-  label.block.confidence >= MATCH_THRESHOLDS.textractConfidence;
+const tableValuesBelongToRow = (
+  table: TicketPage,
+  labels: Label[],
+  values: TicketLine[],
+): boolean => {
+  const valueBoxes = boxedLines(values);
+  const valueIds = new Set(values.map(({ block }) => block.id));
+  const headerBottom = Math.max(
+    ...boxedLines(labels).map(({ box }) => box.top + box.height),
+  );
+  const lastValueTop = Math.max(...valueBoxes.map(({ box }) => box.top));
+
+  return (
+    shareRow(valueBoxes) &&
+    !boxedLines(table.lines).some(
+      ({ block, box }) =>
+        box.top >= headerBottom &&
+        box.top < lastValueTop &&
+        !valueIds.has(block.id),
+    )
+  );
+};
 
 type FieldRead =
   | { candidate: WeightCandidate; status: 'candidate'; value: TicketLine }
-  | { reason: 'AMBIGUOUS_WEIGHT' | CandidateReason; status: 'rejected' }
+  | {
+      reason: 'AMBIGUOUS_WEIGHT' | 'LOW_OCR_CONFIDENCE' | CandidateReason;
+      status: 'rejected';
+    }
   | { status: 'blank' };
+
+const diagnoseBlankNet = (
+  label: Label,
+  values: { value: TicketLine }[],
+): FieldRead | undefined => {
+  const markers = values.filter(({ value }) => BLANK_MARKER.test(value.text));
+
+  if (label.role !== 'net' || markers.length === 0) {
+    return undefined;
+  }
+
+  if (markers.length !== values.length) {
+    return { reason: 'AMBIGUOUS_WEIGHT', status: 'rejected' };
+  }
+
+  return markers.some(({ value }) => isReliableOcr(confidenceOf(label, value)))
+    ? { status: 'blank' }
+    : { reason: 'LOW_OCR_CONFIDENCE', status: 'rejected' };
+};
 
 const readField = (
   label: Label,
   lines: TicketLine[],
   page: TicketPage,
-  definition: ScaleTicketLayoutDefinition,
+  associations: readonly Association[],
+  numberFormat: ScaleTicketLayoutDefinition['numberFormat'],
 ): FieldRead[] => {
-  const { associations, numberFormat } = definition;
+  const values: { association: Association; value: TicketLine }[] =
+    label.role === 'net' && BLANK_MARKER.test(label.remainder)
+      ? [
+          { association: 'inline', value: { ...label, text: label.remainder } },
+          ...(page.number === undefined
+            ? []
+            : pairedValues(label, lines, associations)),
+        ]
+      : associatedValues(label, lines, associations, page);
+  const blank = diagnoseBlankNet(label, values);
 
-  if (isReliableBlankNet(label)) {
-    return page.number !== undefined &&
-      pairedValues(label, lines, associations).length > 0
-      ? [{ reason: 'AMBIGUOUS_WEIGHT', status: 'rejected' }]
-      : [{ status: 'blank' }];
+  if (blank) {
+    return [blank];
   }
 
-  return associatedValues(label, lines, associations, page).map(
-    ({ association, value }) => {
-      const candidate = parseWeight(
-        value.text,
-        label,
-        value,
-        association,
-        page.number,
-        numberFormat,
-      );
+  return values.map(({ association, value }) => {
+    const candidate = parseWeight(
+      value.text,
+      label,
+      value,
+      association,
+      page.number,
+      numberFormat,
+    );
 
-      return typeof candidate === 'string'
-        ? { reason: candidate, status: 'rejected' }
-        : { candidate, status: 'candidate', value };
-    },
-  );
+    return typeof candidate === 'string'
+      ? { reason: candidate, status: 'rejected' }
+      : { candidate, status: 'candidate', value };
+  });
 };
 
 const readPage = (
@@ -605,28 +664,44 @@ const readPage = (
       return label ? [{ label, lines }] : [];
     });
   });
+  const reliableMarkers = hasReliableMarkers(page, definition);
+  const numberFormat = reliableMarkers ? definition.numberFormat : undefined;
   const readings = anchors.flatMap(({ label, lines }) =>
-    readField(label, lines, page, definition).map((reading) => ({
-      ...reading,
-      label,
-    })),
+    readField(label, lines, page, definition.associations, numberFormat).map(
+      (reading) => ({
+        ...reading,
+        label,
+      }),
+    ),
   );
   const rejected = readings.filter((reading) => reading.status === 'rejected');
   const positiveReads = readings.filter(
     (reading) => reading.status === 'candidate',
   );
   const values = positiveReads.map(({ value }) => value);
+  const sharedValues = [
+    ...Map.groupBy(positiveReads, ({ value }) => value.block.id).values(),
+  ].filter((group) => group.length > 1);
   const reasons = new Set<WeightReadReason>(
     rejected.map(({ reason }) => reason),
   );
 
-  if (
-    new Set(values.map(({ block }) => block.id)).size < positiveReads.length
-  ) {
+  if (!reliableMarkers) {
+    reasons.add('LOW_OCR_CONFIDENCE');
+  }
+
+  if (sharedValues.length > 0) {
     reasons.add('AMBIGUOUS_WEIGHT');
   }
 
-  if (definition.rowHeading && !shareRow(boxedLines(values))) {
+  if (
+    definition.rowHeading &&
+    !tableValuesBelongToRow(
+      scoped,
+      anchors.map(({ label }) => label),
+      values,
+    )
+  ) {
     reasons.add('LAYOUT_SECTION_UNVERIFIED');
   }
 
@@ -647,11 +722,15 @@ const readPage = (
   }
 
   return {
-    ambiguousNet: rejected.some(
-      ({ label, reason }) =>
-        label.role === 'net' &&
-        (reason === 'AMBIGUOUS_NUMBER' || reason === 'AMBIGUOUS_WEIGHT'),
-    ),
+    ambiguousNet:
+      sharedValues.some((group) =>
+        group.some(({ label }) => label.role === 'net'),
+      ) ||
+      rejected.some(
+        ({ label, reason }) =>
+          label.role === 'net' &&
+          (reason === 'AMBIGUOUS_NUMBER' || reason === 'AMBIGUOUS_WEIGHT'),
+      ),
     blankNet: readings.some(({ status }) => status === 'blank'),
     candidates: positiveReads.map(({ candidate }) => candidate),
     labelRoles: anchors.map(({ label }) => label.role),

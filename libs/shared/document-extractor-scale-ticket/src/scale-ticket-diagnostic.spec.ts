@@ -96,17 +96,43 @@ describe('scale-ticket diagnostic reader', () => {
     expect(result.wouldAccept).toBe(false);
   });
 
-  it('abstains when one OCR value falls below two overlapping labels', () => {
-    const result = read([
+  it.each([
+    ['Líquido (kg)', 'Tara: 0 kg', 'ambiguous'],
+    ['Tara (kg)', 'Líquido: 4000 kg', 'read'],
+  ])(
+    'abstains when gross and %s share a value block',
+    (otherHeader, otherWeight, state) => {
+      const result = read([
+        page('one'),
+        line('Bruto (kg)', 0.2, 0.1),
+        line(otherHeader, 0.2, 0.14),
+        line('5000', 0.24, 0.12),
+        line(otherWeight, 0.4),
+      ]);
+
+      expect(result.state).toBe(state);
+      expect(result.reasonCodes).toContain('AMBIGUOUS_WEIGHT');
+      expect(result.wouldAccept).toBe(false);
+    },
+  );
+
+  it('confirms a separate blank marker only when the field is legible and uncontested', () => {
+    const header = line('Líquido (kg)', 0.25, 0.1);
+    const marker = line('___', 0.25, 0.22);
+    const blank = read([page('one'), header, marker]);
+    const weak = read([page('one'), header, { ...marker, confidence: 12 }]);
+    const competing = read([
       page('one'),
-      line('Bruto (kg)', 0.2, 0.1),
-      line('Líquido (kg)', 0.2, 0.14),
-      line('5000', 0.24, 0.12),
-      line('Tara: 0 kg', 0.4),
+      header,
+      marker,
+      line('102', 0.25, 0.34),
     ]);
 
-    expect(result.reasonCodes).toContain('AMBIGUOUS_WEIGHT');
-    expect(result.wouldAccept).toBe(false);
+    expect(blank.state).toBe('blank');
+    expect(read([line('Líquido: ___')]).state).toBe('blank');
+    expect(weak.state).toBe('unobserved');
+    expect(weak.reasonCodes).toContain('LOW_OCR_CONFIDENCE');
+    expect(competing.state).toBe('ambiguous');
   });
 
   it('uses the printed unit and rejects unrelated labels', () => {
@@ -638,11 +664,11 @@ describe('experimental scale ticket profiles', () => {
       page('one'),
       ...markers,
       line('Entrada (kg)', 0.3, 0.1),
-      line('150', 0.34, 0.1),
+      line('5.000', 0.34, 0.1),
       line('Saída (kg)', 0.3, 0.35),
-      line('50', 0.34, 0.35),
+      line('2.000', 0.343, 0.35),
       line('Líquido (kg)', 0.3, 0.6),
-      line('100', 0.34, 0.6),
+      line('3.000', 0.34, 0.6),
     ]);
     const unrelated = extraction([
       page('one'),
@@ -668,6 +694,22 @@ describe('experimental scale ticket profiles', () => {
     expect(profile.diagnose(duplicateTitle).reasonCodes).toContain(
       'LAYOUT_SECTION_UNVERIFIED',
     );
+    const weakMarkers = extraction(
+      table.blocks.map((block) =>
+        block.text === 'Entrada balança' || block.text === 'Saída balança'
+          ? { ...block, confidence: 4 }
+          : block,
+      ),
+    );
+
+    expect(profile.getMatchScore(weakMarkers)).toBe(1);
+    expect(profile.diagnose(weakMarkers)).toMatchObject({
+      candidates: [],
+      wouldAccept: false,
+    });
+    expect(profile.diagnose(weakMarkers).reasonCodes).toContain(
+      'LOW_OCR_CONFIDENCE',
+    );
   });
 
   it.each([
@@ -676,6 +718,11 @@ describe('experimental scale ticket profiles', () => {
       'a later section',
       [0.34, 0.34, 0.34],
       [line('Resumo de outro carregamento', 0.25)],
+    ],
+    [
+      'a section between the label and value rows',
+      [0.34, 0.34, 0.34],
+      [line('2. Resumo de outro carregamento', 0.325, 0.75)],
     ],
     [
       'an unlocated repeated title',
