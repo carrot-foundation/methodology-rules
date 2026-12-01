@@ -90,6 +90,8 @@ const acceptedBlankFieldObservations = (
 };
 
 const BLANK_RECEIVING_DATE_CODE = blankFieldReviewReason('receivingDate').code;
+const LOW_CONFIDENCE_DRIVER_NAME_CODE =
+  lowConfidenceReviewReason('driverName').code;
 
 type ManifestValidationInput = ManifestAttachments & {
   dropOffEvent: BoldDocumentEvent | undefined;
@@ -101,7 +103,7 @@ type ManifestValidationInput = ManifestAttachments & {
   weighingEvents: BoldDocumentEvent[];
 };
 
-const observeAcceptedBlankFields = (
+const applyExtractionReviewPolicy = (
   result: CrossValidationResult,
   accepted: Map<string, () => ReviewReason>,
 ): CrossValidationResult => {
@@ -111,13 +113,15 @@ const observeAcceptedBlankFields = (
     return observation ? [observation()] : [];
   });
 
-  if (observations.length === 0) {
+  // Driver names are extracted for evidence and are not compared against the MassID.
+  const reviewReasons = result.reviewReasons.filter(
+    ({ code }) =>
+      !accepted.has(code) && code !== LOW_CONFIDENCE_DRIVER_NAME_CODE,
+  );
+
+  if (reviewReasons.length === result.reviewReasons.length) {
     return result;
   }
-
-  const reviewReasons = result.reviewReasons.filter(
-    ({ code }) => !accepted.has(code),
-  );
 
   return {
     ...result,
@@ -278,5 +282,5 @@ export const crossValidateWithTextract = async ({
     );
   }
 
-  return observeAcceptedBlankFields(result, accepted);
+  return applyExtractionReviewPolicy(result, accepted);
 };

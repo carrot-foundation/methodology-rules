@@ -560,6 +560,7 @@ export const extractMtrDates = (
   text: string,
   blocks: TextExtractionResult['blocks'],
   partialData: Partial<MtrExtractedData>,
+  transportDateFollowingField?: RegExp,
 ): void => {
   for (const field of MTR_DATE_FIELDS) {
     const extracted = extractFieldWithLabelFallback(
@@ -567,6 +568,7 @@ export const extractMtrDates = (
       MTR_DEFAULT_PATTERNS[field],
       MTR_DEFAULT_LABEL_PATTERNS[field],
       blocks,
+      field === 'transportDate' ? transportDateFollowingField : undefined,
     );
 
     if (extracted) {

@@ -28,13 +28,19 @@ import {
   NoMatchingLayoutError,
 } from '@carrot-fndn/shared/document-extractor';
 // eslint-disable-next-line import/first -- Must import after mock is set up
-import { createExtractedWasteTypeEntry } from '@carrot-fndn/shared/document-extractor-transport-manifest';
+import {
+  createExtractedWasteTypeEntry,
+  MtrSigorParser,
+} from '@carrot-fndn/shared/document-extractor-transport-manifest';
 // eslint-disable-next-line import/first -- Must import after mock is set up
 import {
   pdfTextLayerExtractor,
+  stubTextExtractionResultWithBlocks,
   textExtractor,
 } from '@carrot-fndn/shared/text-extractor';
 
+// eslint-disable-next-line import/first -- Must import after mock is set up
+import { REVIEW_REASONS } from './document-manifest-data.constants';
 // eslint-disable-next-line import/first -- Must import after mock is set up
 import { crossValidateWithTextract } from './document-manifest-data.extractor';
 // eslint-disable-next-line import/first -- Must import after mock is set up
@@ -504,6 +510,98 @@ describe('crossValidateWithTextract', () => {
       ]);
     });
 
+    it.each([
+      { expectedBlank: true, scenario: 'blank', value: undefined },
+      { expectedBlank: false, scenario: 'malformed inline', value: 'inline' },
+      { expectedBlank: false, scenario: 'malformed below', value: 'below' },
+      {
+        expectedBlank: false,
+        scenario: 'malformed beside the label',
+        value: 'beside',
+      },
+      {
+        expectedBlank: false,
+        scenario: 'malformed wrapped above an address without a number',
+        value: 'wrapped',
+      },
+    ])(
+      'should handle a $scenario SIGOR transport date in the address section',
+      async ({ expectedBlank, value }) => {
+        const malformedDate = '2?/01/2024';
+        const dateLabel =
+          value === 'inline'
+            ? `Data do transporte: ${malformedDate}`
+            : 'Data do transporte:';
+        const address =
+          value === 'wrapped'
+            ? 'Endereço: RUA MODELO, S/N'
+            : 'Endereço: RUA MODELO, 101';
+        const hasSeparateValue =
+          value === 'below' || value === 'beside' || value === 'wrapped';
+        const input = stubTextExtractionResultWithBlocks(
+          [
+            'MTR n° 12345',
+            'Data da emissão: 01/01/2024',
+            'CETESB',
+            dateLabel,
+            address,
+            ...(hasSeparateValue ? [malformedDate] : []),
+          ].join('\n'),
+          [
+            {
+              boundingBox: { height: 0.02, left: 0.1, top: 0.2, width: 0.2 },
+              text: dateLabel,
+            },
+            {
+              boundingBox: { height: 0.02, left: 0.1, top: 0.26, width: 0.4 },
+              text: address,
+            },
+            ...(hasSeparateValue
+              ? [
+                  {
+                    boundingBox:
+                      value === 'below'
+                        ? { height: 0.02, left: 0.1, top: 0.23, width: 0.1 }
+                        : {
+                            height: 0.02,
+                            left: 0.31,
+                            top: value === 'wrapped' ? 0.23 : 0.2,
+                            width: 0.1,
+                          },
+                    text: malformedDate,
+                  },
+                ]
+              : []),
+          ],
+        );
+        const extraction = new MtrSigorParser().parse({
+          ...input,
+          blocks: input.blocks.map((block) => ({ ...block, confidence: 99 })),
+        });
+        const { blankFields, lowConfidenceFields, transportDate } =
+          extraction.data;
+        const transportDateCodes = new Set([
+          blankFieldReviewReason('transportDate').code,
+          lowConfidenceReviewReason('transportDate').code,
+        ]);
+        const result = await runWithExtraction({
+          data: { blankFields, lowConfidenceFields, transportDate },
+          reviewReasons: extraction.reviewReasons.filter(({ code }) =>
+            transportDateCodes.has(code),
+          ),
+        });
+
+        expect(result.failMessages).toEqual([]);
+        expect(result.reviewRequired).toBe(!expectedBlank);
+        expect(result.reviewReasons).toEqual(
+          expectedBlank ? [] : [lowConfidenceReviewReason('transportDate')],
+        );
+        expect(result.observations).toEqual(
+          expectedBlank ? [REVIEW_REASONS.TRANSPORT_DATE_BLANK()] : [],
+        );
+      },
+    );
+
     it('should keep a low-confidence transport date read as a review reason without the blank observation', async () => {
       const result = await runWithExtraction({
         data: {
@@ -581,22 +679,33 @@ describe('crossValidateWithTextract', () => {
         },
       );
 
-      it('should keep a low-confidence driver name read as a review reason even with the exemption justification', async () => {
-        const result = await runWithExtraction({
-          data: {
-            driverName: { confidence: 'low', parsed: 'J0SE' },
-            lowConfidenceFields: ['driverName'],
-          },
+      it.each([
+        { justification: 'absent', pickUpAttributes: [] },
+        {
+          justification: 'present',
           pickUpAttributes: [exemptionJustification],
-          reviewReasons: [lowConfidenceReviewReason('driverName')],
-        });
+        },
+      ])(
+        'should accept a low-confidence driver name with the exemption justification $justification',
+        async ({ pickUpAttributes }) => {
+          const result = await runWithExtraction({
+            data: {
+              driverName: { confidence: 'low', parsed: 'J0SE' },
+              lowConfidenceFields: ['driverName'],
+            },
+            pickUpAttributes,
+            reviewReasons: [lowConfidenceReviewReason('driverName')],
+          });
 
-        expect(result.reviewRequired).toBe(true);
-        expect(result.reviewReasons).toEqual([
-          lowConfidenceReviewReason('driverName'),
-        ]);
-        expect(result.observations).toEqual([]);
-      });
+          expect(result.failMessages).toEqual([]);
+          expect(result.reviewRequired).toBe(false);
+          expect(result.reviewReasons).toEqual([]);
+          expect(result.crossValidation).toMatchObject({
+            lowConfidenceFields: ['driverName'],
+          });
+          expect(result.observations).toEqual([]);
+        },
+      );
     });
 
     describe('when the MTR receiving date is blank', () => {

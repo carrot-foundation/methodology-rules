@@ -57,6 +57,8 @@ const MTR_PATTERNS = {
   companyName: /(?:Raz\S*\s*Social\s*:?|Social\s*:)\s*(.+)/i,
 } as const;
 
+const ADDRESS_LABEL_PATTERN = /^Endere[cç]o[ \t]*:/i;
+
 const SIGNATURE_PATTERNS = [
   /MTR/i,
   /CETESB|^Tratam\w*$/im,
@@ -373,7 +375,13 @@ export class MtrSigorParser implements DocumentParser<MtrExtractedData> {
     };
 
     this.extractDocumentNumber(text, partialData);
-    extractMtrDates(text, extractionResult.blocks, partialData);
+    // The address printed below the transport date can contain a house number.
+    extractMtrDates(
+      text,
+      extractionResult.blocks,
+      partialData,
+      ADDRESS_LABEL_PATTERN,
+    );
     this.extractEntities(text, partialData, extractionResult.blocks);
     extractHaulerFields(text, partialData, {
       allSectionPatterns: ALL_SECTION_PATTERNS,
