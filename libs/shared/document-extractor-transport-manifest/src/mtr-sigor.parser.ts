@@ -7,12 +7,14 @@ import type { NonEmptyString } from '@carrot-fndn/shared/types';
 
 import {
   calculateMatchScore,
+  createBlankField,
   createExtractedEntityWithAddress,
   createHighConfidenceField,
   type DocumentParser,
   type EntityWithAddressInfo,
   type ExtractionOutput,
   extractSection,
+  isLabelValueBlank,
   parseBrazilianNumber,
   registerParser,
   stripAccents,
@@ -56,6 +58,8 @@ const MTR_PATTERNS = {
   // eslint-disable-next-line sonarjs/slow-regex
   companyName: /(?:Raz\S*\s*Social\s*:?|Social\s*:)\s*(.+)/i,
 } as const;
+
+const ADDRESS_LABEL_PATTERN = /^Endere[cç]o[ \t]*:/i;
 
 const SIGNATURE_PATTERNS = [
   /MTR/i,
@@ -374,6 +378,22 @@ export class MtrSigorParser implements DocumentParser<MtrExtractedData> {
 
     this.extractDocumentNumber(text, partialData);
     extractMtrDates(text, extractionResult.blocks, partialData);
+
+    const { transportDate } = partialData;
+
+    if (
+      transportDate?.confidence === 'low' &&
+      transportDate.parsed.length === 0 &&
+      // A printed address below the field can contain a house number.
+      isLabelValueBlank(
+        extractionResult.blocks,
+        LABEL_PATTERNS.transportDate,
+        ADDRESS_LABEL_PATTERN,
+      )
+    ) {
+      partialData.transportDate = createBlankField(transportDate.parsed);
+    }
+
     this.extractEntities(text, partialData, extractionResult.blocks);
     extractHaulerFields(text, partialData, {
       allSectionPatterns: ALL_SECTION_PATTERNS,

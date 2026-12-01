@@ -353,6 +353,16 @@ describe('text-parsing.helpers', () => {
       ).toBe(false);
     });
 
+    it('should recognize a following printed field with digits when its label is known', () => {
+      expect(
+        isLabelValueBlank(
+          [labelLine, line('Endereço: Rua Modelo, 101', { top: 0.13 })],
+          labelPattern,
+          /^Endereço:/i,
+        ),
+      ).toBe(true);
+    });
+
     it('should not be blank when the first line below is read with low confidence', () => {
       expect(
         isLabelValueBlank(

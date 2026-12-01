@@ -124,6 +124,7 @@ const isReliable = (block: TextBlock): boolean =>
 export const isLabelValueBlank = (
   blocks: TextExtractionResult['blocks'],
   labelPattern: RegExp,
+  followingFieldPattern?: RegExp,
 ): boolean => {
   const lines =
     linesByPage(blocks).find((pageLines) =>
@@ -169,7 +170,8 @@ export const isLabelValueBlank = (
   return (
     firstBelow !== undefined &&
     isReliable(firstBelow) &&
-    !/\d/.test(firstBelow.text)
+    (!/\d/.test(firstBelow.text) ||
+      followingFieldPattern?.test(firstBelow.text) === true)
   );
 };
 

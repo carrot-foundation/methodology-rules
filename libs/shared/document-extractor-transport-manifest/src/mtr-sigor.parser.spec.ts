@@ -495,7 +495,7 @@ describe('MtrSigorParser', () => {
       expect(result.data.receivingDate?.confidence).toBe('low');
     });
 
-    it('should keep a blank transport date followed by the address label as low confidence', () => {
+    it('should recognize a blank transport date followed by the address label', () => {
       const text = [
         'MTR n° 123456',
         'CETESB',
@@ -507,11 +507,27 @@ describe('MtrSigorParser', () => {
         'Telefone: 1100000000',
       ].join('\n');
 
-      const result = parser.parse(stubTextExtractionResult(text));
+      const extraction = stubTextExtractionResultWithBlocks(text, [
+        {
+          boundingBox: { height: 0.02, left: 0.1, top: 0.2, width: 0.2 },
+          text: 'Data do transporte:',
+        },
+        {
+          boundingBox: { height: 0.02, left: 0.1, top: 0.25, width: 0.4 },
+          text: 'Endereço: RUA EXEMPLO, 31 CENTRO',
+        },
+      ]);
+      const result = parser.parse({
+        ...extraction,
+        blocks: extraction.blocks.map((block) => ({
+          ...block,
+          confidence: 99,
+        })),
+      });
 
-      expect(result.data.transportDate?.parsed).toBe('');
-      expect(result.data.transportDate?.confidence).toBe('low');
-      expect(result.data.lowConfidenceFields).toContain('transportDate');
+      expect(result.data.transportDate).toEqual(createBlankField(''));
+      expect(result.data.blankFields).toContain('transportDate');
+      expect(result.data.lowConfidenceFields).not.toContain('transportDate');
     });
 
     it('should not extract hauler fields when hauler section is missing', () => {
