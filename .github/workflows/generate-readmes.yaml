@@ -7,7 +7,7 @@ on:
       - '!main' # READMEs are generated on feature branches only; main receives them via PR merge
 
 permissions:
-  contents: read # Least-privilege for GITHUB_TOKEN; the app token provides its own write access for push-back
+  contents: read # Least-privilege default; only the commit-push job gets contents: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -17,12 +17,10 @@ jobs:
   generate:
     name: Generate Rule READMEs
     runs-on: ubuntu-latest
-    # Skip bot commits to prevent infinite loops.
-    # Because an app installation token is used for the push-back,
-    # the push DOES trigger new workflow runs (unlike GITHUB_TOKEN).
-    # The `if` condition below is the primary guard: it checks the
-    # commit message for [skip ci] and skips the job if found.
-    # The author check is a secondary guard in case the tag is lost.
+    # Skip bot commits to prevent infinite loops. The push-back uses
+    # GITHUB_TOKEN, whose pushes do not start new workflow runs, so these
+    # are defense in depth: the `if` condition skips commits tagged
+    # [skip ci], and the author check covers a commit that lost the tag.
     if: >-
       !contains(github.event.head_commit.message, '[skip ci]')
       && github.event.head_commit.author.username != 'github-actions[bot]'
@@ -66,19 +64,17 @@ jobs:
     if: needs.generate.outputs.has-changes == 'true'
     runs-on: ubuntu-latest
 
-    steps:
-      - name: Generate app token
-        id: app-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
-        with:
-          app-id: ${{ vars.CI_APP_ID }}
-          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
-          permission-contents: write
+    # This workflow runs on every branch, so it must not reference the CI App
+    # key: that App bypasses the main ruleset, and any branch can edit this file
+    # to read a secret it names. GITHUB_TOKEN can push to the feature branch but
+    # not to main, and the key stays scoped to jobs that run only on main.
+    permissions:
+      contents: write
 
+    steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
         with:
           fetch-depth: 0
-          token: ${{ steps.app-token.outputs.token }} # bypasses branch protection for push-back
 
       - name: Download generated READMEs
         uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
