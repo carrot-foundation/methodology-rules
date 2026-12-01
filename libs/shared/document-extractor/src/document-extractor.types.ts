@@ -27,6 +27,7 @@ export interface DocumentParser<T extends BaseExtractedData> {
   getMatchScore(extractionResult: TextExtractionResult): number;
   readonly layoutId: NonEmptyString;
   parse(extractionResult: TextExtractionResult): ExtractionOutput<T>;
+  readonly textLayerBlankFields?: readonly string[];
   readonly textractMode?: 'analyze' | 'detect';
 }
 

@@ -3,6 +3,11 @@ import type { PDFPageProxy } from 'unpdf/pdfjs';
 import { logger } from '@carrot-fndn/shared/helpers';
 import { getResolvedPDFJS } from 'unpdf';
 
+export interface VisiblePage {
+  graphics: Array<{ rect: Rect; type: 'DRAWING' | 'IMAGE' }>;
+  words: VisibleWord[];
+}
+
 export interface VisibleWord {
   height: number;
   left: number;
@@ -253,7 +258,7 @@ const joinGlyphsIntoWords = (glyphs: readonly Glyph[]): VisibleWord[] => {
 const walkOperatorList = async (
   page: PDFPageProxy,
   OPS: Operators,
-): Promise<VisibleWord[]> => {
+): Promise<VisiblePage> => {
   const viewport = page.getViewport({ scale: 1 });
   const { argsArray, fnArray } = await page.getOperatorList();
 
@@ -340,6 +345,7 @@ const walkOperatorList = async (
 
   const covers: Cover[] = [];
   const glyphs: Glyph[] = [];
+  const graphics: VisiblePage['graphics'] = [];
   const stack: State[] = [];
   const formFloors: number[] = [];
   let state: State = {
@@ -461,10 +467,13 @@ const walkOperatorList = async (
     showText(items as Array<number | PdfGlyph>);
   };
   const paintImage = () => {
+    const rect = toRect(state.ctm, UNIT_SQUARE);
+
     covers.push({
       color: undefined,
-      rect: toRect(state.ctm, UNIT_SQUARE),
+      rect,
     });
+    graphics.push({ rect, type: 'IMAGE' });
   };
 
   const handlers = new Map<number, (arguments_: readonly unknown[]) => void>([
@@ -506,10 +515,21 @@ const walkOperatorList = async (
           return;
         }
 
-        if (FILL_PATH_OPS.has(paintOperator)) {
+        const fillsPath = FILL_PATH_OPS.has(paintOperator);
+        const strokesPath = STROKE_PATH_OPS.has(paintOperator);
+
+        if (!fillsPath && !strokesPath) {
+          return;
+        }
+
+        const rect = toRect(state.ctm, bounds);
+
+        graphics.push({ rect, type: 'DRAWING' });
+
+        if (fillsPath) {
           covers.push({
             color: state.clipped ? undefined : state.fillColor,
-            rect: toRect(state.ctm, bounds),
+            rect,
           });
         }
 
@@ -522,10 +542,7 @@ const walkOperatorList = async (
         );
         const strokeWidth = state.lineWidth * largestScale;
 
-        if (
-          STROKE_PATH_OPS.has(paintOperator) &&
-          strokeWidth >= MIN_COVERING_STROKE_POINTS
-        ) {
+        if (strokesPath && strokeWidth >= MIN_COVERING_STROKE_POINTS) {
           const pad =
             (state.lineWidth * Math.max(state.miterLimit, Math.SQRT2)) / 2;
           const [x0, y0, x1, y1] = bounds;
@@ -672,12 +689,12 @@ const walkOperatorList = async (
     'painted text that is not visible',
   );
 
-  return joinGlyphsIntoWords(glyphs);
+  return { graphics, words: joinGlyphsIntoWords(glyphs) };
 };
 
-export const extractVisibleWords = async (
+export const extractVisiblePage = async (
   page: PDFPageProxy,
-): Promise<VisibleWord[]> => {
+): Promise<VisiblePage> => {
   try {
     const { OPS } = await getResolvedPDFJS();
 
@@ -689,7 +706,7 @@ export const extractVisibleWords = async (
         'PDF page uses unmodelled content; its text layer is not used',
       );
 
-      return [];
+      return { graphics: [], words: [] };
     }
 
     throw error;

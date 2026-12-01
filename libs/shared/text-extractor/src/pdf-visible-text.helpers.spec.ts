@@ -2,9 +2,15 @@ import type { PDFPageProxy } from 'unpdf/pdfjs';
 
 import { getResolvedPDFJS } from 'unpdf';
 
-import { extractVisibleWords } from './pdf-visible-text.helpers';
+import { extractVisiblePage } from './pdf-visible-text.helpers';
 
 const { OPS } = await getResolvedPDFJS();
+
+const extractVisibleWords = async (page: PDFPageProxy) => {
+  const content = await extractVisiblePage(page);
+
+  return content.words;
+};
 
 type Operation = [number, null | unknown[]];
 
@@ -72,6 +78,18 @@ const strokeAfterText = (setup: Operation[]) =>
   ]);
 
 describe('extractVisibleWords', () => {
+  it('should ignore a constructed path that is neither filled nor stroked', async () => {
+    const result = await extractVisiblePage(
+      fakePage([
+        ...textAt('AB'),
+        ...paintRect('#000000', [0, 40, 100, 60], OPS.endPath),
+      ]),
+    );
+
+    expect(result.graphics).toEqual([]);
+    expect(result.words.map(({ text }) => text)).toEqual(['AB']);
+  });
+
   it('should drop the page rather than truncate a value when painted text is covered', async () => {
     expect(
       await wordsOf([

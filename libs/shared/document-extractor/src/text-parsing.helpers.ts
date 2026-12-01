@@ -100,18 +100,19 @@ const isBoxedLine = (block: TextBlock): block is BoxedLine =>
   block.text !== undefined &&
   block.boundingBox !== undefined;
 
-// Coordinates restart per page; both text sources open each page with a PAGE block
-const linesByPage = (blocks: TextExtractionResult['blocks']): BoxedLine[][] => {
-  let page: BoxedLine[] = [];
+// Coordinates restart per page; both text sources open each page with a PAGE block.
+export const blocksByPage = (
+  blocks: TextExtractionResult['blocks'],
+): TextBlock[][] => {
+  let page: TextBlock[] = [];
   const pages = [page];
 
   for (const block of blocks) {
-    if (block.blockType === 'PAGE') {
+    if (block.blockType === 'PAGE' && page.length > 0) {
       page = [];
       pages.push(page);
-    } else if (isBoxedLine(block)) {
-      page.push(block);
     }
+    page.push(block);
   }
 
   return pages;
@@ -120,41 +121,127 @@ const linesByPage = (blocks: TextExtractionResult['blocks']): BoxedLine[][] => {
 const isReliable = (block: TextBlock): boolean =>
   (block.confidence ?? 0) >= MATCH_THRESHOLDS.textractConfidence;
 
+const hasTextOutsideLabel = (text: string, labelPattern: RegExp): boolean =>
+  text.replace(labelPattern, '').replaceAll(/[\s:]/g, '') !== '';
+
+const readValueWithoutGeometry = (
+  text: string,
+  blocks: TextExtractionResult['blocks'],
+  labelPattern: RegExp,
+  followingFieldPattern: RegExp,
+): string | undefined => {
+  const lines = text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const inlineValue = lines.find(
+    (line) =>
+      labelPattern.test(line) && hasTextOutsideLabel(line, labelPattern),
+  );
+
+  if (inlineValue) {
+    return inlineValue;
+  }
+
+  const hasLabelBlock = blocks.some(
+    ({ blockType, text: line }) =>
+      blockType === 'LINE' && line !== undefined && labelPattern.test(line),
+  );
+  const evidence: Array<Pick<TextBlock, 'blockType' | 'boundingBox' | 'text'>> =
+    hasLabelBlock
+      ? blocks
+      : lines.map((line) => ({ blockType: 'LINE', text: line }));
+  // Null records a label that OCR read without geometry.
+  let valueColumnLeft: null | number | undefined;
+
+  for (const { blockType, boundingBox, text: rawLine } of evidence) {
+    if (blockType === 'PAGE') {
+      valueColumnLeft = undefined;
+      continue;
+    }
+
+    const line = rawLine?.trim();
+
+    if (blockType !== 'LINE' || !line) {
+      continue;
+    }
+
+    if (labelPattern.test(line)) {
+      valueColumnLeft = boundingBox?.left ?? null;
+      continue;
+    }
+
+    if (valueColumnLeft === undefined) {
+      continue;
+    }
+
+    if (
+      followingFieldPattern.test(line) &&
+      (valueColumnLeft === null ||
+        !boundingBox ||
+        boundingBox.left + boundingBox.width > valueColumnLeft)
+    ) {
+      valueColumnLeft = undefined;
+    } else if (valueColumnLeft === null || !boundingBox) {
+      return line;
+    }
+  }
+
+  return undefined;
+};
+
+type LabelValue = undefined | { blank: true } | { rawMatch: string };
+
 // A hand-filled value can sit beside the label or above the next printed field.
-export const isLabelValueBlank = (
+const readLabelValue = (
   blocks: TextExtractionResult['blocks'],
   labelPattern: RegExp,
   followingFieldPattern?: RegExp,
-): boolean => {
-  const lines =
-    linesByPage(blocks).find((pageLines) =>
-      pageLines.some((line) => labelPattern.test(line.text)),
+): LabelValue => {
+  const page =
+    blocksByPage(blocks).find((pageBlocks) =>
+      pageBlocks.some(
+        (block) => isBoxedLine(block) && labelPattern.test(block.text),
+      ),
     ) ?? [];
+  const lines = page.filter((block) => isBoxedLine(block));
   const label = lines.find((line) => labelPattern.test(line.text));
 
-  if (!label || !isReliable(label)) {
-    return false;
+  if (!label) {
+    return undefined;
   }
 
-  if (label.text.replace(labelPattern, '').replaceAll(/[\s:]/g, '') !== '') {
-    return false;
+  if (hasTextOutsideLabel(label.text, labelPattern)) {
+    return { rawMatch: label.text };
   }
 
   const { height, left, top, width } = label.boundingBox;
   const bottom = top + height;
   const right = left + width;
 
-  const hasValueOnRow = lines.some((line) => {
+  const valueOnRow = lines.find((line) => {
+    if (line === label) {
+      return false;
+    }
+
     const box = line.boundingBox;
+
+    if (followingFieldPattern) {
+      return (
+        box.left + box.width > left &&
+        box.top + box.height > top &&
+        box.top < bottom
+      );
+    }
+
     const centerY = box.top + box.height / 2;
 
-    return (
-      line !== label && box.left >= right && centerY >= top && centerY <= bottom
-    );
+    return box.left >= right && centerY >= top && centerY <= bottom;
   });
 
-  if (hasValueOnRow) {
-    return false;
+  if (valueOnRow) {
+    return { rawMatch: valueOnRow.text };
   }
 
   const firstBelow = lines
@@ -167,21 +254,83 @@ export const isLabelValueBlank = (
     .toSorted((first, second) => first.boundingBox.top - second.boundingBox.top)
     .at(0);
 
-  if (firstBelow === undefined || !isReliable(firstBelow)) {
-    return false;
+  if (firstBelow === undefined) {
+    return undefined;
   }
 
-  if (followingFieldPattern?.test(firstBelow.text) !== true) {
-    return !/\d/.test(firstBelow.text);
+  const reliableBlank =
+    isReliable(label) && isReliable(firstBelow)
+      ? { blank: true as const }
+      : undefined;
+
+  if (!followingFieldPattern) {
+    return /\d/.test(firstBelow.text)
+      ? { rawMatch: firstBelow.text }
+      : reliableBlank;
   }
 
-  return !lines.some(
+  if (!followingFieldPattern.test(firstBelow.text.trim())) {
+    return { rawMatch: firstBelow.text };
+  }
+
+  const valueAboveFollowingField = lines.find(
     (line) =>
       line !== label &&
       line.boundingBox.left + line.boundingBox.width > left &&
       line.boundingBox.top + line.boundingBox.height > top &&
       line.boundingBox.top < firstBelow.boundingBox.top,
   );
+
+  if (valueAboveFollowingField) {
+    return { rawMatch: valueAboveFollowingField.text };
+  }
+
+  // Graphics in the value area can encode a date that is absent from the text layer.
+  const hasGraphicInValueArea = page.some(({ blockType, boundingBox }) => {
+    if (blockType !== 'IMAGE' && blockType !== 'DRAWING') {
+      return false;
+    }
+
+    if (!boundingBox) {
+      return true;
+    }
+
+    const boxBottom = boundingBox.top + boundingBox.height;
+    const boxRight = boundingBox.left + boundingBox.width;
+    const caption = firstBelow.boundingBox;
+    const overlapsValueArea =
+      boxRight >= left &&
+      boundingBox.left < 1 &&
+      boxBottom >= top &&
+      boundingBox.top < caption.top;
+    // The form frame can enclose both labels and the caption can have its own printed rule.
+    const enclosesLabels =
+      boundingBox.left <= left &&
+      boundingBox.top <= top &&
+      boxRight >= right &&
+      boxBottom >= caption.top;
+    const isCaptionLine =
+      boundingBox.height === 0 &&
+      boundingBox.top >= caption.top - caption.height &&
+      boundingBox.left <= caption.left &&
+      boxRight >= caption.left + caption.width;
+    const isFormDecoration =
+      blockType === 'DRAWING' && (enclosesLabels || isCaptionLine);
+
+    return overlapsValueArea && !isFormDecoration;
+  });
+
+  return hasGraphicInValueArea ? undefined : reliableBlank;
+};
+
+export const isLabelValueBlank = (
+  blocks: TextExtractionResult['blocks'],
+  labelPattern: RegExp,
+  followingFieldPattern?: RegExp,
+): boolean => {
+  const value = readLabelValue(blocks, labelPattern, followingFieldPattern);
+
+  return value !== undefined && 'blank' in value;
 };
 
 export const extractFieldWithLabelFallback = (
@@ -201,10 +350,25 @@ export const extractFieldWithLabelFallback = (
     return undefined;
   }
 
-  return blocks &&
-    isLabelValueBlank(blocks, labelPattern, followingFieldPattern)
+  const labelValue = blocks
+    ? readLabelValue(blocks, labelPattern, followingFieldPattern)
+    : undefined;
+
+  const boxedValue =
+    labelValue && 'rawMatch' in labelValue ? labelValue.rawMatch : undefined;
+  const rawMatch = followingFieldPattern
+    ? (boxedValue ??
+      readValueWithoutGeometry(
+        text,
+        blocks ?? [],
+        labelPattern,
+        followingFieldPattern,
+      ))
+    : undefined;
+
+  return rawMatch === undefined && labelValue && 'blank' in labelValue
     ? createBlankField('' as NonEmptyString)
-    : createLowConfidenceField('' as NonEmptyString);
+    : createLowConfidenceField('' as NonEmptyString, rawMatch);
 };
 
 export const createExtractedEntity = (

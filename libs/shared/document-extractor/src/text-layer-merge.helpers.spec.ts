@@ -169,6 +169,62 @@ describe('mergeTextLayerFields', () => {
 });
 
 describe('mergeTextLayerFields with blank fields', () => {
+  const documentNumber = createHighConfidenceField('MTR-001');
+  const blankTransportDate = stubData({
+    documentNumber,
+    transportDate: createBlankField(''),
+  });
+
+  it('should confirm an explicitly blank field opted into text-layer reconciliation', () => {
+    const primary = stubData(
+      { documentNumber, transportDate: createLowConfidenceField('') },
+      ['transportDate'],
+    );
+
+    expect(
+      mergeTextLayerFields(primary, blankTransportDate, ['transportDate']),
+    ).toEqual({
+      data: { ...blankTransportDate, blankFields: ['transportDate'] },
+      outcome: 'filled',
+    });
+  });
+
+  it.each([
+    { date: undefined, field: 'absent' },
+    { date: createBlankField(''), field: 'already blank' },
+    {
+      date: createHighConfidenceField('15/03/2024'),
+      field: 'read with high confidence',
+    },
+    {
+      date: createLowConfidenceField('15/03/2024'),
+      field: 'read with low confidence',
+    },
+    {
+      date: createLowConfidenceField('', '1S/O3/2024'),
+      field: 'read without a parsed value',
+    },
+  ])('should retain a primary field that is $field', ({ date }) => {
+    expect(
+      mergeTextLayerFields(
+        stubData({ documentNumber, transportDate: date }),
+        blankTransportDate,
+        ['transportDate'],
+      ),
+    ).toEqual({ outcome: 'unverified' });
+  });
+
+  it('should leave a low-confidence field alone when the text layer has no explicit blank', () => {
+    const date = {
+      documentNumber,
+      transportDate: createLowConfidenceField(''),
+    };
+
+    expect(
+      mergeTextLayerFields(stubData(date), stubData(date), ['transportDate']),
+    ).toEqual({ outcome: 'unverified' });
+  });
+
   it('should keep a blank field the text layer cannot fill and drop one it fills', () => {
     const primary = {
       ...stubData({
