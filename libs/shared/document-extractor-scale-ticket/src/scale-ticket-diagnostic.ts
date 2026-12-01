@@ -71,7 +71,7 @@ interface FieldDefinition {
 interface Label extends TicketLine {
   remainder: string;
   role: Role;
-  unit?: Unit;
+  unit?: 'unsupported' | Unit;
 }
 
 type Role = 'gross' | 'net' | 'tare';
@@ -249,7 +249,7 @@ const parseLabel = (
     }
 
     const tail = suffix.trimStart();
-    const printedUnit = /^\((kg|t)\)/u.exec(tail);
+    const printedUnit = /^\(([^()]*)\)/u.exec(tail);
     const unit = printedUnit?.[1];
     const rest = tail.slice(printedUnit?.[0].length ?? 0);
     const remainder = rest.replace(/^:/u, '').trimStart();
@@ -267,7 +267,9 @@ const parseLabel = (
       ...line,
       remainder,
       role: field.role,
-      ...(unit === 'kg' || unit === 't' ? { unit } : {}),
+      ...(printedUnit && {
+        unit: unit === 'kg' || unit === 't' ? unit : 'unsupported',
+      }),
     };
   }
 
@@ -338,7 +340,10 @@ const parseWeight = (
 
   const explicitUnit = match.groups?.['unit'];
 
-  if (explicitUnit && label.unit && explicitUnit !== label.unit) {
+  if (
+    label.unit === 'unsupported' ||
+    (explicitUnit && label.unit && explicitUnit !== label.unit)
+  ) {
     return 'UNIT_CONFLICT';
   }
 
@@ -380,10 +385,12 @@ const parseWeight = (
   };
 };
 
-const centerY = (box: Box): number => box.top + box.height / 2;
-
 const onSameRow = (a: Box, b: Box): boolean =>
-  Math.abs(centerY(a) - centerY(b)) <= Math.max(a.height, b.height);
+  Math.max(a.top, b.top) < Math.min(a.top + a.height, b.top + b.height);
+
+const shareRow = (lines: BoxedTicketLine[]): boolean =>
+  Math.max(...lines.map(({ box }) => box.top)) <
+  Math.min(...lines.map(({ box }) => box.top + box.height));
 
 const onSameColumn = (a: Box, b: Box): boolean =>
   Math.abs(a.left + a.width / 2 - (b.left + b.width / 2)) <=
@@ -468,35 +475,42 @@ const scopedTable = (
   page: TicketPage,
   definition: ScaleTicketLayoutDefinition,
 ): TicketPage | undefined => {
-  const boxed = boxedLines(page.lines);
-  const [title, repeatedTitle] = boxed.filter(
+  const [title, repeatedTitle] = page.lines.filter(
     ({ text }) => normalizeHeading(text) === definition.rowHeading,
   );
 
-  if (!title || repeatedTitle) {
+  const titleBox = title?.block.boundingBox;
+
+  if (!title || repeatedTitle || !boxesAreUsable(titleBox)) {
     return undefined;
   }
 
-  const fieldLabels = boxed.filter(
-    (line) =>
-      line.box.top > title.box.top &&
-      definition.fields.some((field) => parseLabel(line, field) !== undefined),
+  const fields = page.lines.filter((line) =>
+    definition.fields.some((field) => parseLabel(line, field) !== undefined),
   );
+  const locatedFields = boxedLines(fields);
+  const fieldLabels = locatedFields.filter(({ box }) => box.top > titleBox.top);
   const first = fieldLabels.at(0);
 
   if (
     !first ||
+    locatedFields.length !== fields.length ||
     fieldLabels.length !== definition.fields.length ||
-    fieldLabels.some(
-      ({ box }) =>
-        Math.abs(centerY(box) - centerY(first.box)) >
-        Math.max(box.height, first.box.height) * 2,
-    )
+    !shareRow(fieldLabels)
   ) {
     return undefined;
   }
 
   const top = Math.min(...fieldLabels.map(({ box }) => box.top));
+  const boxed = boxedLines(page.lines);
+  const betweenTitleAndFields = boxed.some(
+    (line) => line.box.top > titleBox.top && line.box.top < top,
+  );
+
+  if (betweenTitleAndFields) {
+    return undefined;
+  }
+
   const bottom = Math.max(
     ...fieldLabels.map(({ box }) => box.top + box.height * 4),
   );
@@ -521,22 +535,62 @@ const isReliableBlankNet = (label: Label): boolean =>
   validConfidence(label.block.confidence) &&
   label.block.confidence >= MATCH_THRESHOLDS.textractConfidence;
 
+type FieldRead =
+  | { candidate: WeightCandidate; status: 'candidate'; value: TicketLine }
+  | { reason: 'AMBIGUOUS_WEIGHT' | CandidateReason; status: 'rejected' }
+  | { status: 'blank' };
+
+const readField = (
+  label: Label,
+  lines: TicketLine[],
+  page: TicketPage,
+  definition: ScaleTicketLayoutDefinition,
+): FieldRead[] => {
+  const { associations, numberFormat } = definition;
+
+  if (isReliableBlankNet(label)) {
+    return page.number !== undefined &&
+      pairedValues(label, lines, associations).length > 0
+      ? [{ reason: 'AMBIGUOUS_WEIGHT', status: 'rejected' }]
+      : [{ status: 'blank' }];
+  }
+
+  return associatedValues(label, lines, associations, page).map(
+    ({ association, value }) => {
+      const candidate = parseWeight(
+        value.text,
+        label,
+        value,
+        association,
+        page.number,
+        numberFormat,
+      );
+
+      return typeof candidate === 'string'
+        ? { reason: candidate, status: 'rejected' }
+        : { candidate, status: 'candidate', value };
+    },
+  );
+};
+
 const readPage = (
   page: TicketPage,
   definition: ScaleTicketLayoutDefinition,
 ): {
+  ambiguousNet: boolean;
   blankNet: boolean;
   candidates: WeightCandidate[];
-  netLabels: number;
+  labelRoles: Role[];
   reasons: WeightReadReason[];
 } => {
   const scoped = definition.rowHeading ? scopedTable(page, definition) : page;
 
   if (!scoped) {
     return {
+      ambiguousNet: false,
       blankNet: false,
       candidates: [],
-      netLabels: 0,
+      labelRoles: [],
       reasons: ['LAYOUT_SECTION_UNVERIFIED'],
     };
   }
@@ -550,59 +604,29 @@ const readPage = (
       return label ? [{ label, lines }] : [];
     });
   });
-  const labels = anchors.map(({ label }) => label);
-  const reasons = new Set<WeightReadReason>();
-  const positiveReads: {
-    candidate: WeightCandidate;
-    id: string;
-    labelId: string;
-  }[] = [];
-  let blankNet = false;
-
-  for (const { label, lines } of anchors) {
-    if (isReliableBlankNet(label)) {
-      blankNet = true;
-      continue;
-    }
-
-    const values = associatedValues(
+  const readings = anchors.flatMap(({ label, lines }) =>
+    readField(label, lines, page, definition).map((reading) => ({
+      ...reading,
       label,
-      lines,
-      definition.associations,
-      page,
-    );
-
-    for (const { association, value } of values) {
-      const candidate = parseWeight(
-        value.text,
-        label,
-        value,
-        association,
-        page.number,
-        definition.numberFormat,
-      );
-
-      if (typeof candidate === 'string') {
-        reasons.add(candidate);
-      } else {
-        positiveReads.push({
-          candidate,
-          id: value.block.id,
-          labelId: label.block.id,
-        });
-      }
-    }
-  }
-
-  const duplicatedRoles = ROLES.filter(
-    (role) => labels.filter((label) => label.role === role).length > 1,
+    })),
+  );
+  const rejected = readings.filter((reading) => reading.status === 'rejected');
+  const positiveReads = readings.filter(
+    (reading) => reading.status === 'candidate',
+  );
+  const values = positiveReads.map(({ value }) => value);
+  const reasons = new Set<WeightReadReason>(
+    rejected.map(({ reason }) => reason),
   );
 
   if (
-    duplicatedRoles.length > 0 ||
-    new Set(positiveReads.map(({ id }) => id)).size < positiveReads.length
+    new Set(values.map(({ block }) => block.id)).size < positiveReads.length
   ) {
     reasons.add('AMBIGUOUS_WEIGHT');
+  }
+
+  if (definition.rowHeading && !shareRow(boxedLines(values))) {
+    reasons.add('LAYOUT_SECTION_UNVERIFIED');
   }
 
   if (
@@ -610,16 +634,26 @@ const readPage = (
     positiveReads.length === ROLES.length &&
     !hasUninterruptedWeights(
       scoped.lines,
-      new Set(positiveReads.flatMap(({ id, labelId }) => [id, labelId])),
+      new Set(
+        positiveReads.flatMap(({ label, value }) => [
+          value.block.id,
+          label.block.id,
+        ]),
+      ),
     )
   ) {
     reasons.add('WEIGHING_GROUP_UNCLEAR');
   }
 
   return {
-    blankNet,
+    ambiguousNet: rejected.some(
+      ({ label, reason }) =>
+        label.role === 'net' &&
+        (reason === 'AMBIGUOUS_NUMBER' || reason === 'AMBIGUOUS_WEIGHT'),
+    ),
+    blankNet: readings.some(({ status }) => status === 'blank'),
     candidates: positiveReads.map(({ candidate }) => candidate),
-    netLabels: labels.filter(({ role }) => role === 'net').length,
+    labelRoles: anchors.map(({ label }) => label.role),
     reasons: [...reasons],
   };
 };
@@ -658,10 +692,12 @@ const checkWeights = (
     reasons.add('CANDIDATE_LIMIT');
   }
 
-  if (!net) {
-    reasons.add(
-      state === 'blank' ? 'NET_WEIGHT_BLANK' : 'NET_WEIGHT_NOT_OBSERVED',
-    );
+  if (state === 'blank') {
+    reasons.add('NET_WEIGHT_BLANK');
+  }
+
+  if (state === 'unobserved') {
+    reasons.add('NET_WEIGHT_NOT_OBSERVED');
   }
 
   if (!gross || !tare) {
@@ -725,16 +761,18 @@ export const readScaleTicketWeights = (
     candidates.filter((candidate) => candidate.role === role),
   );
   const net = candidates.filter(({ role }) => role === 'net');
-  let netLabels = 0;
+  const roles = results.flatMap(({ labelRoles }) => labelRoles);
+  const duplicatedRoles = ROLES.filter(
+    (role) => roles.filter((observed) => observed === role).length > 1,
+  );
 
-  for (const result of results) {
-    netLabels += result.netLabels;
-  }
-  const netAmbiguous = net.length > 1 || netLabels > 1;
-
-  if (netAmbiguous) {
+  if (duplicatedRoles.length > 0) {
     reasons.add('AMBIGUOUS_WEIGHT');
   }
+  const netAmbiguous =
+    net.length > 1 ||
+    duplicatedRoles.includes('net') ||
+    results.some(({ ambiguousNet }) => ambiguousNet);
   const state = stateOfNet(
     net[0],
     netAmbiguous,

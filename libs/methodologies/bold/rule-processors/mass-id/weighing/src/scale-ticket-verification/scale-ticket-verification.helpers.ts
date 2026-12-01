@@ -134,6 +134,23 @@ const isLegacyNetUncertain = (
   );
 };
 
+const hasLayout1WeightConflict = ({ data }: TicketExtraction): boolean => {
+  const first = data.initialWeight?.parsed;
+  const last = data.finalWeight?.parsed;
+  const net = data.netWeight?.parsed;
+
+  if (!first || !last || !net) {
+    return false;
+  }
+
+  return (
+    [first, last, net].every(
+      ({ unit, value }) =>
+        unit.toLowerCase() === 'kg' && Number.isFinite(value) && value >= 0,
+    ) && !new BigNumber(first.value).minus(last.value).abs().eq(net.value)
+  );
+};
+
 const configuredLayoutReasons = (
   layoutIds: NonNullable<AdditionalVerification['Layout IDs']>,
   text: TextExtractionResult,
@@ -211,9 +228,10 @@ const buildReadDetails = ({
   }
 
   if (
-    layoutId === 'layout-1' &&
-    generic.reasonCodes.length === 1 &&
-    generic.reasonCodes.includes('WEIGHTS_NOT_RECONCILED')
+    output?.layoutId === 'layout-1' &&
+    (hasLayout1WeightConflict(output) ||
+      (generic.reasonCodes.length === 1 &&
+        generic.reasonCodes.includes('WEIGHTS_NOT_RECONCILED')))
   ) {
     reasons.add('WEIGHTS_NOT_RECONCILED');
   }

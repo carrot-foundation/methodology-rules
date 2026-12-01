@@ -30,6 +30,85 @@ const read = (blocks: TextExtractionResult['blocks']) =>
   readScaleTicketWeights(extraction(blocks));
 
 describe('scale-ticket diagnostic reader', () => {
+  it.each([
+    ['Bruto', 'gross'],
+    ['Tara', 'tare'],
+  ])(
+    'does not qualify when a later page repeats %s without a value',
+    (label, role) => {
+      const result = read([
+        page('one'),
+        line('Bruto: 5000 kg', 0.1),
+        line('Tara: 2000 kg', 0.2),
+        line('Líquido: 3000 kg', 0.3),
+        page('two'),
+        line(label),
+      ]);
+
+      expect(result.candidates).toContainEqual(
+        expect.objectContaining({ role }),
+      );
+      expect(result.reasonCodes).toContain('AMBIGUOUS_WEIGHT');
+      expect(result.wouldAccept).toBe(false);
+    },
+  );
+
+  it('distinguishes a conflicting value from a visibly blank net field', () => {
+    const result = read([
+      page('one'),
+      line('Líquido: ___', 0.25, 0.1),
+      line('102 kg', 0.25, 0.22),
+    ]);
+
+    expect(result.state).toBe('ambiguous');
+    expect(result.reasonCodes).toContain('AMBIGUOUS_WEIGHT');
+    expect(result.reasonCodes).not.toContain('NET_WEIGHT_BLANK');
+  });
+
+  it('counts an unsupported-unit net label as competing evidence', () => {
+    const result = read([
+      page('one'),
+      line('Bruto: 5000 kg', 0.1),
+      line('Tara: 2000 kg', 0.2),
+      line('Líquido: 3000 kg', 0.3),
+      line('Líquido (lb): 9999', 0.4),
+    ]);
+
+    expect(result.state).toBe('ambiguous');
+    expect(result.reasonCodes).toContain('UNIT_CONFLICT');
+    expect(result.wouldAccept).toBe(false);
+  });
+
+  it('does not pair a number to the right in a nonoverlapping row', () => {
+    const number = line('3000', 0.325, 0.22);
+    const result = read([
+      page('one'),
+      line('Bruto: 5000 kg', 0.1),
+      line('Tara: 2000 kg', 0.2),
+      line('Líquido (kg)', 0.3),
+      { ...number, boundingBox: { ...number.boundingBox, height: 0.04 } },
+    ]);
+
+    expect(result.candidates.map(({ role }) => role)).toEqual([
+      'gross',
+      'tare',
+    ]);
+    expect(result.wouldAccept).toBe(false);
+  });
+
+  it('abstains when one OCR value falls below two overlapping labels', () => {
+    const result = read([
+      page('one'),
+      line('Bruto (kg)', 0.2, 0.1),
+      line('Líquido (kg)', 0.2, 0.14),
+      line('5000', 0.24, 0.12),
+      line('Tara: 0 kg', 0.4),
+    ]);
+
+    expect(result.reasonCodes).toContain('AMBIGUOUS_WEIGHT');
+    expect(result.wouldAccept).toBe(false);
+  });
+
   it('uses the printed unit and rejects unrelated labels', () => {
     const result = read([
       page('one'),
@@ -142,6 +221,8 @@ describe('scale-ticket diagnostic reader', () => {
     ]);
 
     expect(result.reasonCodes).toContain('AMBIGUOUS_NUMBER');
+    expect(result.reasonCodes).not.toContain('NET_WEIGHT_NOT_OBSERVED');
+    expect(result.state).toBe('ambiguous');
     expect(result.candidates).toEqual([]);
     expect(result.wouldAccept).toBe(false);
   });
@@ -562,9 +643,51 @@ describe('experimental scale ticket profiles', () => {
       ...table.blocks,
       line('Peso manual', 0.22, 0.2),
     ]);
+
     expect(profile.diagnose(duplicateTitle).reasonCodes).toContain(
       'LAYOUT_SECTION_UNVERIFIED',
     );
+  });
+
+  it.each([
+    ['values from different rows', [0.325, 0.35, 0.375], []],
+    [
+      'a later section',
+      [0.34, 0.34, 0.34],
+      [line('Resumo de outro carregamento', 0.25)],
+    ],
+    [
+      'an unlocated repeated title',
+      [0.34, 0.34, 0.34],
+      [{ blockType: 'LINE', id: 'unboxed-title', text: 'Peso manual' }],
+    ],
+    [
+      'an unlocated duplicate label',
+      [0.34, 0.34, 0.34],
+      [{ blockType: 'LINE', id: 'unboxed-label', text: 'Líquido' }],
+    ],
+  ] as const)('abstains from a table with %s', (_case, offsets, extra) => {
+    const profile = diagnosticScaleTicketProfiles.find(
+      ({ layoutId }) => layoutId === 'scale-ticket-entry-exit-columns',
+    )!;
+    const input = extraction([
+      page('one'),
+      line('Entrada balança', 0.1),
+      line('Saída balança', 0.1, 0.5),
+      line('Peso manual', 0.2),
+      ...extra,
+      line('Entrada (kg)', 0.3, 0.1),
+      line('150', offsets[0], 0.1),
+      line('Saída (kg)', 0.3, 0.35),
+      line('50', offsets[1], 0.35),
+      line('Líquido (kg)', 0.3, 0.6),
+      line('100', offsets[2], 0.6),
+    ]);
+
+    expect(profile.diagnose(input).reasonCodes).toContain(
+      'LAYOUT_SECTION_UNVERIFIED',
+    );
+    expect(profile.diagnose(input).wouldAccept).toBe(false);
   });
 
   it('can register a new definition as an ordinary parser without changing the engine', async () => {

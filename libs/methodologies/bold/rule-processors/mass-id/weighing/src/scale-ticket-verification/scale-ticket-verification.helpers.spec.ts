@@ -645,6 +645,36 @@ describe('scale-ticket-verification', () => {
     });
   });
 
+  it.each([
+    [300, 50, true],
+    [150, 50, false],
+    [50, 150, false],
+  ])(
+    'checks the layout-1 weighing pair %i and %i separately from the legacy pass',
+    async (initial, final, wouldReview) => {
+      vi.spyOn(textExtractor, 'extractText').mockResolvedValue(
+        replay(
+          [
+            'Ticket de pesagem 100',
+            `Pesagem Inicial: ${initial} kg`,
+            'Data / Hora: 01/01/2025 09:00',
+            `Pesagem Final: ${final} kg`,
+            'Peso Líquido: 100 kg',
+          ],
+          96,
+        ),
+      );
+
+      const result = await verify(['layout-1']);
+
+      expect(result.errors).toEqual([]);
+      expect(result.scaleTicketRead).toMatchObject({
+        reasonCodes: wouldReview ? ['WEIGHTS_NOT_RECONCILED'] : [],
+        wouldReview,
+      });
+    },
+  );
+
   it('distinguishes no matching parser from a failed OCR call in a mixed configuration', async () => {
     vi.spyOn(textExtractor, 'extractText').mockResolvedValue(
       replay(['Documento de exemplo'], 96),
