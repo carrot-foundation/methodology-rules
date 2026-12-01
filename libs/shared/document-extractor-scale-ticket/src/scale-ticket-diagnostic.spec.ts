@@ -496,6 +496,55 @@ describe('experimental scale ticket profiles', () => {
     });
   });
 
+  it.each([
+    ['1.200', '2.200'],
+    ['2.200', '1.200'],
+    ['0', '1.000'],
+  ])(
+    'qualifies the section net from %s then %s without asserting gross or tare',
+    (entry, exit) => {
+      const weights = new Map([
+        ['1.000 kg', '1.000'],
+        ['1.200', exit],
+        ['2.200', entry],
+      ]);
+      const document = extraction([
+        page('one'),
+        ...sectionLines.map((block) => ({
+          ...block,
+          text: weights.get(block.text) ?? block.text,
+        })),
+      ]);
+
+      expect(sectionProfile.diagnose(document)).toMatchObject({
+        candidates: [
+          { kg: 1000, role: 'net', unit: 'kg', unitSource: 'profile' },
+        ],
+        reasonCodes: [],
+        state: 'read',
+        wouldAccept: true,
+      });
+    },
+  );
+
+  it.each([
+    ['1 t', 'UNIT_CONFLICT'],
+    ['1.001', 'WEIGHTS_NOT_RECONCILED'],
+  ])(
+    'abstains from a section net of %s despite a declared unit',
+    (net, reason) => {
+      const document = extraction([
+        page('one'),
+        ...sectionLines.map((block) =>
+          block.text === '1.000 kg' ? { ...block, text: net } : block,
+        ),
+      ]);
+
+      expect(sectionProfile.diagnose(document).reasonCodes).toContain(reason);
+      expect(sectionProfile.parse(document).data.netWeight).toBeUndefined();
+    },
+  );
+
   it('uses the same sections boundaries with an inline net and reports an explicit blank without a weight', () => {
     const body = sectionLines.slice(0, 6);
     const inline = extraction([

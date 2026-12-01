@@ -43,6 +43,7 @@ const candidateSchema = z.strictObject({
   page: z.int().positive().optional(),
   role: z.enum(['gross', 'net', 'tare']),
   unit: z.enum(['kg', 't']),
+  unitSource: z.literal('profile').optional(),
 });
 const layoutIdSchema = z.string().regex(/^[a-z0-9][a-z0-9-]*$/u);
 const readDetailsShape = {

@@ -464,6 +464,48 @@ describe('scale-ticket-verification', () => {
     expect(result).not.toHaveProperty('scaleTicketRead.candidates');
   });
 
+  it('keeps the original failure when the sections profile qualifies a net with its declared unit', async () => {
+    const ticket = replay(
+      [
+        'Entrada',
+        'Peso (kg): 120',
+        'Saída',
+        'Peso (kg): 220',
+        'Peso líquido: 100',
+      ],
+      98,
+    );
+    const extract = vi.spyOn(textExtractor, 'extractText').mockResolvedValue({
+      ...ticket,
+      blocks: ticket.blocks.map((block, index) => ({
+        ...block,
+        boundingBox: { height: 0.02, left: 0.1, top: index * 0.1, width: 0.2 },
+      })),
+    });
+
+    const result = await verify(['layout-1']);
+
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0]?.finding.code).toBe(
+      'weighing.INVALID.SCALE_TICKET_LAYOUT_NOT_RECOGNIZED',
+    );
+    expect(result.scaleTicketRead?.profiles).toEqual([
+      expect.objectContaining({
+        candidates: [
+          expect.objectContaining({
+            kg: 100,
+            role: 'net',
+            unitSource: 'profile',
+          }),
+        ],
+        layoutId: 'scale-ticket-entry-exit-sections',
+        matchesEvent: true,
+        wouldAccept: true,
+      }),
+    ]);
+    expect(extract).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     {
       layoutIds: ['scale-ticket-entry-exit-columns'],

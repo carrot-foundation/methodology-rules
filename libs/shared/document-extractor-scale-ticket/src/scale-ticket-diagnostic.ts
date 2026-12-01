@@ -14,7 +14,9 @@ export interface ScaleTicketLayoutDefinition {
   id: NonEmptyString;
   markers: readonly string[];
   numberFormat?: 'pt-BR';
+  reconciliation?: 'absolute';
   rowHeading?: string;
+  unitWhenMissing?: Unit;
 }
 export interface ScaleTicketWeightRead {
   candidates: WeightCandidate[];
@@ -97,7 +99,13 @@ interface WeightCandidate {
   page?: number;
   role: Role;
   unit: Unit;
+  unitSource?: 'profile';
 }
+
+type WeightFormat = Pick<
+  ScaleTicketLayoutDefinition,
+  'numberFormat' | 'reconciliation' | 'unitWhenMissing'
+>;
 
 const GENERIC_LAYOUT = {
   associations: ['inline', 'right', 'below'],
@@ -345,7 +353,7 @@ const parseWeight = (
   value: TicketLine,
   association: Association,
   page: number | undefined,
-  numberFormat: ScaleTicketLayoutDefinition['numberFormat'],
+  format: WeightFormat,
 ): CandidateReason | WeightCandidate => {
   const match = WEIGHT_TEXT.exec(text);
   const numberText = match?.groups?.['weight'];
@@ -355,22 +363,26 @@ const parseWeight = (
   }
 
   const explicitUnit = match.groups?.['unit'];
+  const observedUnit = explicitUnit ?? label.unit;
 
   if (
     label.unit === 'unsupported' ||
-    (explicitUnit && label.unit && explicitUnit !== label.unit)
+    (explicitUnit && label.unit && explicitUnit !== label.unit) ||
+    (observedUnit &&
+      format.unitWhenMissing &&
+      observedUnit !== format.unitWhenMissing)
   ) {
     return 'UNIT_CONFLICT';
   }
 
-  const unit = explicitUnit ?? label.unit;
+  const unit = observedUnit ?? format.unitWhenMissing;
 
   if (unit !== 'kg' && unit !== 't') {
     return 'UNIT_MISSING';
   }
 
   if (
-    numberFormat === undefined &&
+    format.numberFormat === undefined &&
     SINGLE_SEPARATOR_WITH_THREE_DIGITS.test(numberText)
   ) {
     return 'AMBIGUOUS_NUMBER';
@@ -381,11 +393,14 @@ const parseWeight = (
   );
   const weight = printed.times(unit === 't' ? 1000 : 1);
   const kg = weight.toNumber();
+  const allowsZero =
+    label.role === 'tare' ||
+    (label.role === 'gross' && format.reconciliation === 'absolute');
 
   if (
     weight.times(GRAMS_PER_KG).gt(Number.MAX_SAFE_INTEGER) ||
     !weight.eq(kg) ||
-    (label.role !== 'tare' && weight.isZero())
+    (!allowsZero && weight.isZero())
   ) {
     return 'INVALID_WEIGHT';
   }
@@ -399,6 +414,7 @@ const parseWeight = (
     ...(page === undefined ? {} : { page }),
     role: label.role,
     unit,
+    ...(observedUnit === undefined && { unitSource: 'profile' as const }),
   };
 };
 
@@ -604,7 +620,7 @@ const readField = (
   lines: TicketLine[],
   page: TicketPage,
   associations: readonly Association[],
-  numberFormat: ScaleTicketLayoutDefinition['numberFormat'],
+  format: WeightFormat,
 ): FieldRead[] => {
   const values: { association: Association; value: TicketLine }[] =
     label.role === 'net' && BLANK_MARKER.test(label.remainder)
@@ -628,7 +644,7 @@ const readField = (
       value,
       association,
       page.number,
-      numberFormat,
+      format,
     );
 
     return typeof candidate === 'string'
@@ -671,9 +687,9 @@ const readPage = (
     });
   });
   const reliableMarkers = hasReliableMarkers(page, definition);
-  const numberFormat = reliableMarkers ? definition.numberFormat : undefined;
+  const format = reliableMarkers ? definition : {};
   const readings = anchors.flatMap(({ label, lines }) =>
-    readField(label, lines, page, definition.associations, numberFormat).map(
+    readField(label, lines, page, definition.associations, format).map(
       (reading) => ({
         ...reading,
         label,
@@ -764,6 +780,7 @@ const checkWeights = (
   groups: WeightCandidate[][],
   reasons: Set<WeightReadReason>,
   state: State,
+  reconciliation: ScaleTicketLayoutDefinition['reconciliation'],
 ): void => {
   const [gross, net, tare] = groups.map((group) => group.at(0));
   const candidates = groups.flat();
@@ -807,14 +824,14 @@ const checkWeights = (
     reasons.add('WEIGHTS_ON_DIFFERENT_PAGES');
   }
 
-  if (
-    gross &&
-    net &&
-    tare &&
-    !ambiguous &&
-    !new BigNumber(gross.kg).minus(tare.kg).eq(net.kg)
-  ) {
-    reasons.add('WEIGHTS_NOT_RECONCILED');
+  if (gross && net && tare && !ambiguous) {
+    const difference = new BigNumber(gross.kg).minus(tare.kg);
+    const reconciled =
+      reconciliation === 'absolute' ? difference.abs() : difference;
+
+    if (!reconciled.eq(net.kg)) {
+      reasons.add('WEIGHTS_NOT_RECONCILED');
+    }
   }
 };
 
@@ -864,10 +881,14 @@ export const readScaleTicketWeights = (
     results.some((result) => result.blankNet),
   );
 
-  checkWeights(groups, reasons, state);
+  checkWeights(groups, reasons, state, definition.reconciliation);
 
   return {
-    candidates: groups.flatMap((group) => group.slice(0, CANDIDATES_PER_ROLE)),
+    // Entry and exit establish a difference. They do not establish which weighing is gross or tare.
+    candidates: (definition.reconciliation === 'absolute'
+      ? [net]
+      : groups
+    ).flatMap((group) => group.slice(0, CANDIDATES_PER_ROLE)),
     reasonCodes: [...reasons],
     state,
     wouldAccept: reasons.size === 0,

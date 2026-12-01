@@ -84,6 +84,8 @@ const experimentalLayouts = [
     id: 'scale-ticket-entry-exit-sections',
     markers: ['entrada', 'saida', 'peso liquido'],
     numberFormat: 'pt-BR',
+    reconciliation: 'absolute',
+    unitWhenMissing: 'kg',
   },
   {
     associations: ['inline', 'right', 'below'],
