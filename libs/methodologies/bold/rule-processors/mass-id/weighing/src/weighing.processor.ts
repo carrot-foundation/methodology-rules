@@ -47,6 +47,7 @@ import {
   NonEmptyString,
 } from '@carrot-fndn/shared/types';
 
+import type { ScaleTicketReadDetails } from './scale-ticket-verification/scale-ticket-verification.types';
 import type { ScaleTicketApprovedException } from './weighing.types';
 
 import {
@@ -249,6 +250,11 @@ export class WeighingProcessor extends RuleDataProcessor {
 
     return {
       resultComment: passMessage,
+      ...(scaleTicketValidationResult.scaleTicketRead !== undefined && {
+        resultContent: {
+          scaleTicketRead: scaleTicketValidationResult.scaleTicketRead,
+        },
+      }),
       resultStatus: 'PASSED',
     };
   }
@@ -303,6 +309,7 @@ export class WeighingProcessor extends RuleDataProcessor {
   }): Promise<{
     errorResult?: EvaluateResultOutput;
     exempted?: boolean;
+    scaleTicketRead?: ScaleTicketReadDetails;
     validated: boolean;
   }> {
     if (!scaleTicketConfig || expectedNetWeight === undefined) {
@@ -328,12 +335,16 @@ export class WeighingProcessor extends RuleDataProcessor {
     });
 
     if (scaleTicketValidation.errors.length > 0) {
+      const { crossValidation, scaleTicketRead } = scaleTicketValidation;
+
       return {
         errorResult: {
           ...joinRenderedFindings(scaleTicketValidation.errors),
-          ...(scaleTicketValidation.crossValidation !== undefined && {
+          ...((crossValidation !== undefined ||
+            scaleTicketRead !== undefined) && {
             resultContent: {
-              crossValidation: scaleTicketValidation.crossValidation,
+              ...(crossValidation !== undefined && { crossValidation }),
+              ...(scaleTicketRead !== undefined && { scaleTicketRead }),
             },
           }),
           resultStatus: 'FAILED',
@@ -342,7 +353,12 @@ export class WeighingProcessor extends RuleDataProcessor {
       };
     }
 
-    return { validated: true };
+    return {
+      ...(scaleTicketValidation.scaleTicketRead !== undefined && {
+        scaleTicketRead: scaleTicketValidation.scaleTicketRead,
+      }),
+      validated: true,
+    };
   }
 
   private buildScaleTicketTextExtractorInput(

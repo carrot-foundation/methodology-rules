@@ -1,6 +1,9 @@
 import type { AdditionalVerification } from '@carrot-fndn/shared/types';
 
-import { ScaleTicketLayout1Parser } from '@carrot-fndn/shared/document-extractor-scale-ticket';
+import {
+  ScaleTicketLayout1Parser,
+  ScaleTicketToledoGuardianParser,
+} from '@carrot-fndn/shared/document-extractor-scale-ticket';
 import {
   stubTextExtractionResult,
   textExtractor,
@@ -10,6 +13,25 @@ import {
   buildScaleTicketVerificationContext,
   verifyScaleTicketNetWeight,
 } from './scale-ticket-verification.helpers';
+
+const replay = (lines: string[], confidence?: number) => ({
+  blocks: [
+    { blockType: 'PAGE', id: 'page' },
+    ...lines.map((text, index) => ({
+      blockType: 'LINE',
+      ...(confidence === undefined ? {} : { confidence }),
+      id: String(index),
+      text,
+    })),
+  ],
+  rawText: lines.join('\n'),
+});
+const verify = (layoutIds: string[], expectedNetWeight = 100) =>
+  verifyScaleTicketNetWeight({
+    config: { 'Layout IDs': layoutIds, 'Verification Type': 'Scale Ticket' },
+    expectedNetWeight,
+    textExtractorInput: { filePath: 'dummy-path' },
+  });
 
 describe('scale-ticket-verification', () => {
   afterEach(() => {
@@ -361,6 +383,241 @@ describe('scale-ticket-verification', () => {
       code: 'weighing.INVALID.SCALE_TICKET_EXTRACTION_FAILED',
       defaultOwner: 'CARROT',
     });
+  });
+
+  it('reports an independently read diagnostic weight without passing an unknown ticket', async () => {
+    const lines = [
+      'CONTROLE DE RECEBIMENTO',
+      'Bruto: 1500 kg',
+      'Tara: 500 kg',
+      'Líquido: 1000 kg',
+    ];
+    const extract = vi.spyOn(textExtractor, 'extractText').mockResolvedValue({
+      blocks: [
+        { blockType: 'PAGE', id: 'page' },
+        ...lines.map((text, index) => ({
+          blockType: 'LINE',
+          confidence: 99,
+          id: String(index),
+          text,
+        })),
+      ],
+      rawText: lines.join('\n'),
+    });
+
+    const result = await verifyScaleTicketNetWeight({
+      config: {
+        'Layout IDs': ['layout-1'],
+        'Verification Type': 'Scale Ticket',
+      },
+      expectedNetWeight: 1000,
+      textExtractorInput: { filePath: 'dummy-path' },
+    });
+
+    expect(result.errors.map(({ finding }) => finding.code)).toEqual([
+      'weighing.INVALID.SCALE_TICKET_LAYOUT_NOT_RECOGNIZED',
+    ]);
+    expect(result).toMatchObject({
+      scaleTicketRead: {
+        candidates: expect.arrayContaining([
+          {
+            association: 'inline',
+            confidence: 99,
+            kg: 1000,
+            page: 1,
+            role: 'net',
+            unit: 'kg',
+          },
+        ]),
+        reasonCodes: expect.arrayContaining(['NET_NOT_READ_BY_LAYOUT']),
+        state: 'read',
+        wouldAccept: true,
+      },
+    });
+    expect(extract).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves a matching low-confidence legacy acceptance and only reports its diagnostic reasons', async () => {
+    vi.spyOn(textExtractor, 'extractText').mockResolvedValue(
+      stubTextExtractionResult('Pré-Entrada\nPeso Liquido\n600 kg'),
+    );
+
+    const result = await verifyScaleTicketNetWeight({
+      config: {
+        'Layout IDs': ['toledo-guardian'],
+        'Verification Type': 'Scale Ticket',
+      },
+      expectedNetWeight: 600,
+      textExtractorInput: { filePath: 'dummy-path' },
+    });
+
+    expect(result.errors).toEqual([]);
+    expect(result).toMatchObject({
+      scaleTicketRead: {
+        layoutId: 'toledo-guardian',
+        reasonCodes: expect.arrayContaining(['LEGACY_NET_READ_UNCERTAIN']),
+        wouldReview: true,
+      },
+    });
+    expect(result).not.toHaveProperty('scaleTicketRead.candidates');
+  });
+
+  it.each([
+    {
+      layoutIds: ['scale-ticket-entry-exit-columns'],
+      passes: false,
+      reason: 'NO_REGISTERED_LAYOUT',
+    },
+    {
+      layoutIds: ['scale-ticket-entry-exit-columns', 'layout-1'],
+      passes: true,
+      reason: 'LAYOUT_ID_IGNORED',
+    },
+    {
+      layoutIds: ['layout-1', 'scale-ticket-entry-exit-columns'],
+      passes: true,
+      reason: 'LAYOUT_ID_IGNORED',
+    },
+  ])(
+    'treats experimental IDs as unregistered in $layoutIds',
+    async ({ layoutIds, passes, reason }) => {
+      vi.spyOn(textExtractor, 'extractText').mockResolvedValue(
+        replay(
+          [
+            'Ticket de pesagem 123',
+            'Peso Líquido: 100 kg',
+            'Entrada balança',
+            'Saída balança',
+            'Peso manual',
+          ],
+          96,
+        ),
+      );
+
+      const result = await verify(layoutIds);
+
+      expect(result.errors).toHaveLength(passes ? 0 : 1);
+      expect(result.scaleTicketRead?.reasonCodes).toContain(reason);
+      expect(result.scaleTicketRead?.profiles).toEqual([
+        expect.objectContaining({
+          layoutId: 'scale-ticket-entry-exit-columns',
+          wouldAccept: false,
+        }),
+      ]);
+    },
+  );
+
+  it('returns the original success when the independent diagnostic throws', async () => {
+    vi.spyOn(textExtractor, 'extractText').mockResolvedValue(
+      replay(['Ticket de pesagem 123', 'Peso Líquido: 100 kg'], 96),
+    );
+    vi.spyOn(ScaleTicketLayout1Parser.prototype, 'getMatchScore')
+      .mockReturnValueOnce(1)
+      .mockImplementation(() => {
+        throw new Error('test diagnostic error');
+      });
+
+    expect(await verify(['layout-1'])).toEqual({
+      errors: [],
+      scaleTicketRead: { reasonCodes: ['DIAGNOSTIC_FAILED'] },
+    });
+  });
+
+  it('reports the legacy score tie without changing the configured selection', async () => {
+    vi.spyOn(
+      ScaleTicketLayout1Parser.prototype,
+      'getMatchScore',
+    ).mockReturnValue(1);
+    vi.spyOn(
+      ScaleTicketToledoGuardianParser.prototype,
+      'getMatchScore',
+    ).mockReturnValue(1);
+    vi.spyOn(textExtractor, 'extractText').mockResolvedValue(
+      replay(['Ticket de pesagem 123', 'Peso Líquido: 100 kg'], 96),
+    );
+
+    const result = await verify(['layout-1', 'toledo-guardian']);
+
+    expect(result.errors).toEqual([]);
+    expect(result.scaleTicketRead).toMatchObject({
+      layoutId: 'layout-1',
+      reasonCodes: ['LEGACY_LAYOUT_TIE'],
+      wouldReview: true,
+    });
+  });
+
+  it('publishes neither nonfinite net values nor event comparisons for unusable numbers', async () => {
+    vi.spyOn(textExtractor, 'extractText').mockResolvedValue(
+      replay(
+        ['Bruto: 250 kg', 'Tara: 50 kg', 'Líquido: 200 kg'],
+        Number.POSITIVE_INFINITY,
+      ),
+    );
+    const result = await verify(['layout-1'], Number.NaN);
+
+    expect(result.scaleTicketRead?.candidates).not.toContainEqual(
+      expect.objectContaining({
+        confidence: expect.any(Number),
+      }),
+    );
+    expect(result.scaleTicketRead).not.toHaveProperty('matchesEvent');
+    const serialized = JSON.stringify(result.scaleTicketRead);
+    expect(JSON.parse(serialized)).toStrictEqual(result.scaleTicketRead);
+  });
+
+  it('preserves a high-confidence net from an existing layout other than layout-1', async () => {
+    vi.spyOn(textExtractor, 'extractText').mockResolvedValue(
+      stubTextExtractionResult(
+        'Pesagem Inicial\n200 kg\n100 kg\nPeso Liquido\n100 kg',
+      ),
+    );
+
+    expect(await verify(['toledo-guardian'])).toMatchObject({
+      errors: [],
+      scaleTicketRead: {
+        reasonCodes: ['LOW_LAYOUT_MATCH_SCORE'],
+        wouldReview: true,
+      },
+    });
+  });
+
+  it('reports all matching experimental profiles without choosing between them', async () => {
+    vi.spyOn(textExtractor, 'extractText').mockResolvedValue(
+      replay(
+        [
+          'Ticket de pesagem 123',
+          'Entrada',
+          'Saída',
+          'Peso Líquido',
+          'Peso Líquido: 100 kg',
+          'Entrada balança',
+          'Saída balança',
+          'Peso manual',
+        ],
+        96,
+      ),
+    );
+
+    const result = await verify(['layout-1']);
+
+    expect(result.errors).toEqual([]);
+    expect(result.scaleTicketRead?.profiles).toHaveLength(2);
+    expect(result.scaleTicketRead?.reasonCodes).toContain(
+      'EXPERIMENTAL_LAYOUT_TIE',
+    );
+  });
+
+  it('flags a legacy acceptance whose matching OCR line has no confidence', async () => {
+    vi.spyOn(textExtractor, 'extractText').mockResolvedValue(
+      replay(['Ticket de pesagem 123', 'Peso Líquido: 100 kg']),
+    );
+
+    const result = await verify(['layout-1']);
+
+    expect(result.errors).toEqual([]);
+    expect(result.scaleTicketRead?.reasonCodes).toContain(
+      'LEGACY_NET_READ_UNCERTAIN',
+    );
   });
 
   it('should build a scale ticket verification context', () => {

@@ -100,22 +100,28 @@ const isBoxedLine = (block: TextBlock): block is BoxedLine =>
   block.text !== undefined &&
   block.boundingBox !== undefined;
 
-// Coordinates restart per page; both text sources open each page with a PAGE block
-const linesByPage = (blocks: TextExtractionResult['blocks']): BoxedLine[][] => {
-  let page: BoxedLine[] = [];
+// Coordinates restart per page; both text sources open each page with a PAGE block.
+export const blocksByPage = (
+  blocks: TextExtractionResult['blocks'],
+): TextBlock[][] => {
+  let page: TextBlock[] = [];
   const pages = [page];
 
   for (const block of blocks) {
-    if (block.blockType === 'PAGE') {
+    if (block.blockType === 'PAGE' && page.length > 0) {
       page = [];
       pages.push(page);
-    } else if (isBoxedLine(block)) {
-      page.push(block);
     }
+    page.push(block);
   }
 
   return pages;
 };
+
+const linesByPage = (blocks: TextExtractionResult['blocks']): BoxedLine[][] =>
+  blocksByPage(blocks).map((page) =>
+    page.filter((block) => isBoxedLine(block)),
+  );
 
 const isReliable = (block: TextBlock): boolean =>
   (block.confidence ?? 0) >= MATCH_THRESHOLDS.textractConfidence;

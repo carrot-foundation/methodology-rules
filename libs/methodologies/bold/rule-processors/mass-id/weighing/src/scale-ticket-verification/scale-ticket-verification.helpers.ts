@@ -1,17 +1,29 @@
-import type { ScaleTicketExtractedData } from '@carrot-fndn/shared/document-extractor-scale-ticket';
-import type { TextExtractionInput } from '@carrot-fndn/shared/text-extractor';
+import type {
+  TextExtractionInput,
+  TextExtractionResult,
+} from '@carrot-fndn/shared/text-extractor';
 import type { AdditionalVerification } from '@carrot-fndn/shared/types';
 
 import {
   createDocumentExtractor,
-  type DocumentExtractorService,
+  type ExtractionOutput,
+  getParser,
+  MATCH_THRESHOLDS,
   NoMatchingLayoutError,
 } from '@carrot-fndn/shared/document-extractor';
-import '@carrot-fndn/shared/document-extractor-scale-ticket';
+import {
+  diagnosticScaleTicketProfiles,
+  readScaleTicketWeights,
+  type ScaleTicketExtractedData,
+  type ScaleTicketWeightRead,
+} from '@carrot-fndn/shared/document-extractor-scale-ticket';
 import { isNonEmptyArray, logger } from '@carrot-fndn/shared/helpers';
 import { textExtractor } from '@carrot-fndn/shared/text-extractor';
 
 import type {
+  ScaleTicketReadDetails,
+  ScaleTicketReaderDetails,
+  ScaleTicketReadReason,
   ScaleTicketVerificationContext,
   ScaleTicketVerificationResult,
 } from './scale-ticket-verification.types';
@@ -19,8 +31,7 @@ import type {
 import { NET_WEIGHT_CALCULATION_TOLERANCE } from '../weighing.constants';
 import { WEIGHING_FINDINGS } from '../weighing.findings';
 
-const documentExtractor: DocumentExtractorService =
-  createDocumentExtractor(textExtractor);
+const documentExtractor = createDocumentExtractor(textExtractor);
 
 const layoutNotRecognizedResult = (): ScaleTicketVerificationResult => ({
   errors: [
@@ -31,6 +42,195 @@ const layoutNotRecognizedResult = (): ScaleTicketVerificationResult => ({
 export const isScaleTicketVerificationConfig = (
   config: AdditionalVerification,
 ): boolean => config['Verification Type'] === 'Scale Ticket';
+
+type TicketExtraction = ExtractionOutput<ScaleTicketExtractedData>;
+
+const compareTicketWeight = (
+  output: TicketExtraction,
+  expectedNetWeight: number,
+): ScaleTicketVerificationResult => {
+  const ticketNetWeight = output.data.netWeight?.parsed.value;
+
+  if (ticketNetWeight === undefined) {
+    return layoutNotRecognizedResult();
+  }
+
+  if (
+    Math.abs(ticketNetWeight - expectedNetWeight) >
+    NET_WEIGHT_CALCULATION_TOLERANCE
+  ) {
+    return {
+      crossValidation: {
+        netWeight: { event: expectedNetWeight, extracted: ticketNetWeight },
+      },
+      errors: [
+        WEIGHING_FINDINGS.render('INVALID.SCALE_TICKET_NET_WEIGHT_MISMATCH', {
+          expectedNetWeight,
+          ticketNetWeight,
+        }),
+      ],
+    };
+  }
+
+  return { errors: [] };
+};
+
+const describeReader = (
+  { candidates, ...reading }: ScaleTicketWeightRead,
+  expectedNetWeight: number,
+  includeCandidates: boolean,
+): ScaleTicketReaderDetails => {
+  const net = reading.wouldAccept
+    ? candidates.find(({ role }) => role === 'net')
+    : undefined;
+
+  return {
+    ...reading,
+    ...(includeCandidates && { candidates }),
+    ...(net !== undefined &&
+      Number.isFinite(expectedNetWeight) && {
+        matchesEvent:
+          Math.abs(net.kg - expectedNetWeight) <=
+          NET_WEIGHT_CALCULATION_TOLERANCE,
+      }),
+  };
+};
+
+const isLegacyNetUncertain = (
+  output: TicketExtraction,
+  generic: ScaleTicketWeightRead,
+): boolean => {
+  const net = output.data.netWeight;
+
+  if (!net) {
+    return false;
+  }
+
+  const { unit, value } = net.parsed;
+
+  if (
+    net.blank === true ||
+    net.confidence !== 'high' ||
+    !Number.isFinite(value) ||
+    value <= 0 ||
+    unit.toLowerCase() !== 'kg'
+  ) {
+    return true;
+  }
+
+  if (output.layoutId !== 'layout-1') {
+    return false;
+  }
+
+  const evidence = generic.candidates.find(({ role }) => role === 'net');
+
+  return (
+    generic.state !== 'read' ||
+    evidence?.kg !== value ||
+    (evidence.confidence ?? 0) < MATCH_THRESHOLDS.textractConfidence
+  );
+};
+
+const configuredLayoutReasons = (
+  layoutIds: NonNullable<AdditionalVerification['Layout IDs']>,
+  text: TextExtractionResult,
+  baselineReason: ScaleTicketReadReason | undefined,
+): Set<ScaleTicketReadReason> => {
+  const distinctLayouts = [...new Set(layoutIds)];
+  const parsers = distinctLayouts.flatMap(
+    (layoutId) => getParser({ documentType: 'scaleTicket', layoutId }) ?? [],
+  );
+  const reasons = new Set<ScaleTicketReadReason>();
+
+  if (baselineReason) {
+    reasons.add(parsers.length === 0 ? 'NO_REGISTERED_LAYOUT' : baselineReason);
+  }
+
+  if (parsers.length > 0 && parsers.length < distinctLayouts.length) {
+    reasons.add('LAYOUT_ID_IGNORED');
+  }
+
+  const scores = parsers.map((parser) => parser.getMatchScore(text));
+  const bestScore = Math.max(...scores);
+
+  if (
+    bestScore >= MATCH_THRESHOLDS.layout &&
+    scores.filter((score) => score === bestScore).length > 1
+  ) {
+    reasons.add('LEGACY_LAYOUT_TIE');
+  }
+
+  return reasons;
+};
+
+const buildReadDetails = ({
+  baselineReason,
+  expectedNetWeight,
+  hasFailures,
+  layoutIds,
+  output,
+  text,
+}: {
+  baselineReason: ScaleTicketReadReason | undefined;
+  expectedNetWeight: number;
+  hasFailures: boolean;
+  layoutIds: NonNullable<AdditionalVerification['Layout IDs']>;
+  output: TicketExtraction | undefined;
+  text: TextExtractionResult;
+}): ScaleTicketReadDetails => {
+  const reasons = configuredLayoutReasons(layoutIds, text, baselineReason);
+  const generic = readScaleTicketWeights(text);
+  const { layoutId } = output ?? {};
+  const legacyNet = output?.data.netWeight;
+
+  if (
+    output?.reviewReasons.some(
+      ({ code }) => code === 'LOW_LAYOUT_MATCH_SCORE',
+    ) === true
+  ) {
+    reasons.add('LOW_LAYOUT_MATCH_SCORE');
+  }
+
+  if (output !== undefined && legacyNet === undefined) {
+    reasons.add('NET_NOT_READ_BY_LAYOUT');
+  }
+
+  if (output !== undefined && isLegacyNetUncertain(output, generic)) {
+    reasons.add('LEGACY_NET_READ_UNCERTAIN');
+  }
+
+  const profiles = diagnosticScaleTicketProfiles.flatMap((profile) =>
+    profile.getMatchScore(text) === 1
+      ? [
+          {
+            ...describeReader(
+              profile.diagnose(text),
+              expectedNetWeight,
+              hasFailures,
+            ),
+            layoutId: profile.layoutId,
+          },
+        ]
+      : [],
+  );
+  const wouldReview = [...reasons].some(
+    (reason) => reason !== 'LAYOUT_ID_IGNORED',
+  );
+
+  if (profiles.length > 1) {
+    reasons.add('EXPERIMENTAL_LAYOUT_TIE');
+  }
+
+  return {
+    ...(hasFailures && describeReader(generic, expectedNetWeight, true)),
+    ...(layoutId && { layoutId }),
+    ...(profiles.length > 0 && { profiles }),
+    reasonCodes: [
+      ...new Set([...reasons, ...(hasFailures ? generic.reasonCodes : [])]),
+    ],
+    wouldReview,
+  };
+};
 
 export const verifyScaleTicketNetWeight = async ({
   config,
@@ -64,53 +264,67 @@ export const verifyScaleTicketNetWeight = async ({
     };
   }
 
+  let text: TextExtractionResult | undefined;
+  let output: TicketExtraction | undefined;
+  let baselineReason: ScaleTicketReadReason | undefined;
+  let baseline: ScaleTicketVerificationResult;
+
   try {
-    const extractionOutput =
-      await documentExtractor.extract<ScaleTicketExtractedData>(
-        textExtractorInput,
-        { documentType: 'scaleTicket', layouts: layoutIds },
+    text = await textExtractor.extractText(textExtractorInput);
+    output = await documentExtractor.extract<ScaleTicketExtractedData>(
+      textExtractorInput,
+      {
+        documentType: 'scaleTicket',
+        layouts: layoutIds,
+        textExtractionResult: text,
+      },
+    );
+    baseline = compareTicketWeight(output, expectedNetWeight);
+  } catch (error) {
+    if (error instanceof NoMatchingLayoutError) {
+      baselineReason = 'NO_CONFIGURED_LAYOUT_MATCH';
+      baseline = layoutNotRecognizedResult();
+    } else {
+      logger.error(
+        { err: error, expectedNetWeight },
+        'Scale ticket verification failed',
       );
-
-    const ticketNetWeight = extractionOutput.data.netWeight?.parsed.value;
-
-    if (ticketNetWeight === undefined) {
-      return layoutNotRecognizedResult();
-    }
-
-    const diff = Math.abs(ticketNetWeight - expectedNetWeight);
-
-    if (diff > NET_WEIGHT_CALCULATION_TOLERANCE) {
-      return {
-        crossValidation: {
-          netWeight: { event: expectedNetWeight, extracted: ticketNetWeight },
-        },
+      baselineReason = 'EXTRACTION_FAILED';
+      baseline = {
         errors: [
-          WEIGHING_FINDINGS.render('INVALID.SCALE_TICKET_NET_WEIGHT_MISMATCH', {
-            expectedNetWeight,
-            ticketNetWeight,
-          }),
+          WEIGHING_FINDINGS.render('INVALID.SCALE_TICKET_EXTRACTION_FAILED'),
         ],
       };
     }
+  }
 
-    return { errors: [] };
-  } catch (error) {
-    if (error instanceof NoMatchingLayoutError) {
-      return layoutNotRecognizedResult();
-    }
-
-    logger.error(
-      {
-        err: error,
-        expectedNetWeight,
-      },
-      'Scale ticket verification failed',
-    );
-
+  if (!text) {
     return {
-      errors: [
-        WEIGHING_FINDINGS.render('INVALID.SCALE_TICKET_EXTRACTION_FAILED'),
-      ],
+      ...baseline,
+      scaleTicketRead: {
+        reasonCodes: ['EXTRACTION_FAILED'],
+        wouldReview: true,
+      },
+    };
+  }
+
+  // An experimental reader must never affect the result from the configured parser.
+  try {
+    return {
+      ...baseline,
+      scaleTicketRead: buildReadDetails({
+        baselineReason,
+        expectedNetWeight,
+        hasFailures: baseline.errors.length > 0,
+        layoutIds,
+        output,
+        text,
+      }),
+    };
+  } catch {
+    return {
+      ...baseline,
+      scaleTicketRead: { reasonCodes: ['DIAGNOSTIC_FAILED'] },
     };
   }
 };

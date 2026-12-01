@@ -13,6 +13,8 @@ import {
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import { stubRuleInput } from '@carrot-fndn/shared/testing';
 
+import type { ScaleTicketReadDetails } from './scale-ticket-verification/scale-ticket-verification.types';
+
 import * as scaleTicketVerification from './scale-ticket-verification/scale-ticket-verification.helpers';
 import { WEIGHING_FINDINGS } from './weighing.findings';
 import { WeighingProcessor } from './weighing.processor';
@@ -40,12 +42,19 @@ describe('WeighingProcessor', () => {
       .mockResolvedValue({ errors: [] });
   });
 
-  const processTestCase = (testCase: (typeof weighingTestCases)[number]) => {
-    if ('scaleTicketVerificationError' in testCase) {
-      verifyScaleTicketNetWeightSpy.mockResolvedValueOnce({
-        errors: [testCase.scaleTicketVerificationError],
-      });
-    }
+  const processTestCase = (
+    testCase: (typeof weighingTestCases)[number],
+    scaleTicketRead?: ScaleTicketReadDetails,
+  ) => {
+    const errors =
+      'scaleTicketVerificationError' in testCase
+        ? [testCase.scaleTicketVerificationError]
+        : [];
+
+    verifyScaleTicketNetWeightSpy.mockResolvedValueOnce({
+      errors,
+      ...(scaleTicketRead !== undefined && { scaleTicketRead }),
+    });
 
     return createRuleTestFixture({
       accreditationDocuments: testCase.accreditationDocuments,
@@ -71,6 +80,22 @@ describe('WeighingProcessor', () => {
           ruleInput,
           ruleOutput,
         });
+
+        verifyScaleTicketNetWeightSpy.mockReset();
+        const diagnostic = await processTestCase(testCase, {
+          reasonCodes: ['LEGACY_NET_READ_UNCERTAIN'],
+          wouldReview: true,
+        });
+
+        expect(diagnostic.ruleOutput.resultComment).toBe(
+          ruleOutput.resultComment,
+        );
+        expect(diagnostic.ruleOutput.resultStatus).toBe(
+          ruleOutput.resultStatus,
+        );
+        expect(diagnostic.ruleOutput.resultContent?.['findings']).toEqual(
+          ruleOutput.resultContent?.['findings'],
+        );
       },
     );
 
@@ -161,6 +186,7 @@ describe('WeighingProcessor', () => {
     verifyScaleTicketNetWeightSpy.mockResolvedValue({
       crossValidation,
       errors: [mismatch],
+      scaleTicketRead: { reasonCodes: [], state: 'read', wouldReview: false },
     });
 
     const { ruleOutput } = await createRuleTestFixture({
@@ -181,6 +207,7 @@ describe('WeighingProcessor', () => {
           defaultOwner: 'INTEGRATOR',
         },
       ],
+      scaleTicketRead: { reasonCodes: [], state: 'read', wouldReview: false },
     });
   });
 
