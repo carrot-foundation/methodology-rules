@@ -519,6 +519,11 @@ describe('crossValidateWithTextract', () => {
         scenario: 'malformed beside the label',
         value: 'beside',
       },
+      {
+        expectedBlank: false,
+        scenario: 'malformed wrapped above an address without a number',
+        value: 'wrapped',
+      },
     ])(
       'should handle a $scenario SIGOR transport date in the address section',
       async ({ expectedBlank, value }) => {
@@ -527,7 +532,12 @@ describe('crossValidateWithTextract', () => {
           value === 'inline'
             ? `Data do transporte: ${malformedDate}`
             : 'Data do transporte:';
-        const address = 'Endereço: RUA MODELO, 101';
+        const address =
+          value === 'wrapped'
+            ? 'Endereço: RUA MODELO, S/N'
+            : 'Endereço: RUA MODELO, 101';
+        const hasSeparateValue =
+          value === 'below' || value === 'beside' || value === 'wrapped';
         const input = stubTextExtractionResultWithBlocks(
           [
             'MTR n° 12345',
@@ -535,7 +545,7 @@ describe('crossValidateWithTextract', () => {
             'CETESB',
             dateLabel,
             address,
-            ...(value === 'below' || value === 'beside' ? [malformedDate] : []),
+            ...(hasSeparateValue ? [malformedDate] : []),
           ].join('\n'),
           [
             {
@@ -546,13 +556,18 @@ describe('crossValidateWithTextract', () => {
               boundingBox: { height: 0.02, left: 0.1, top: 0.26, width: 0.4 },
               text: address,
             },
-            ...(value === 'below' || value === 'beside'
+            ...(hasSeparateValue
               ? [
                   {
                     boundingBox:
                       value === 'below'
                         ? { height: 0.02, left: 0.1, top: 0.23, width: 0.1 }
-                        : { height: 0.02, left: 0.31, top: 0.2, width: 0.1 },
+                        : {
+                            height: 0.02,
+                            left: 0.31,
+                            top: value === 'wrapped' ? 0.23 : 0.2,
+                            width: 0.1,
+                          },
                     text: malformedDate,
                   },
                 ]

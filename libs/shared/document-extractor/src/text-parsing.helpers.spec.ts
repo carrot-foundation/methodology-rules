@@ -363,6 +363,27 @@ describe('text-parsing.helpers', () => {
       ).toBe(true);
     });
 
+    it.each([
+      { addressNumber: '101', valueTop: 0.13 },
+      { addressNumber: 'S/N', valueTop: 0.13 },
+      { addressNumber: '101', valueTop: 0.106 },
+    ])(
+      'should not be blank with a wrapped value at $valueTop above address number $addressNumber',
+      ({ addressNumber, valueTop }) => {
+        expect(
+          isLabelValueBlank(
+            [
+              labelLine,
+              line(`Endereço: Rua Modelo, ${addressNumber}`, { top: 0.15 }),
+              line('2?/01/2024', { left: 0.75, top: valueTop }),
+            ],
+            labelPattern,
+            /^Endereço:/i,
+          ),
+        ).toBe(false);
+      },
+    );
+
     it('should not be blank when the first line below is read with low confidence', () => {
       expect(
         isLabelValueBlank(

@@ -120,7 +120,7 @@ const linesByPage = (blocks: TextExtractionResult['blocks']): BoxedLine[][] => {
 const isReliable = (block: TextBlock): boolean =>
   (block.confidence ?? 0) >= MATCH_THRESHOLDS.textractConfidence;
 
-// A hand-filled value sits right of the label or below it; the next printed line below has no digits.
+// A hand-filled value can sit beside the label or above the next printed field.
 export const isLabelValueBlank = (
   blocks: TextExtractionResult['blocks'],
   labelPattern: RegExp,
@@ -167,11 +167,19 @@ export const isLabelValueBlank = (
     .toSorted((first, second) => first.boundingBox.top - second.boundingBox.top)
     .at(0);
 
-  return (
-    firstBelow !== undefined &&
-    isReliable(firstBelow) &&
-    (!/\d/.test(firstBelow.text) ||
-      followingFieldPattern?.test(firstBelow.text) === true)
+  if (firstBelow === undefined || !isReliable(firstBelow)) {
+    return false;
+  }
+
+  if (followingFieldPattern?.test(firstBelow.text) !== true) {
+    return !/\d/.test(firstBelow.text);
+  }
+
+  return !lines.some(
+    ({ boundingBox }) =>
+      boundingBox.left >= right &&
+      boundingBox.top + boundingBox.height / 2 > bottom &&
+      boundingBox.top < firstBelow.boundingBox.top,
   );
 };
 
@@ -180,6 +188,7 @@ export const extractFieldWithLabelFallback = (
   valuePattern: RegExp,
   labelPattern: RegExp,
   blocks?: TextExtractionResult['blocks'],
+  followingFieldPattern?: RegExp,
 ): ExtractedField<NonEmptyString> | undefined => {
   const extracted = extractStringField(text, valuePattern);
 
@@ -191,7 +200,8 @@ export const extractFieldWithLabelFallback = (
     return undefined;
   }
 
-  return blocks && isLabelValueBlank(blocks, labelPattern)
+  return blocks &&
+    isLabelValueBlank(blocks, labelPattern, followingFieldPattern)
     ? createBlankField('' as NonEmptyString)
     : createLowConfidenceField('' as NonEmptyString);
 };

@@ -7,14 +7,12 @@ import type { NonEmptyString } from '@carrot-fndn/shared/types';
 
 import {
   calculateMatchScore,
-  createBlankField,
   createExtractedEntityWithAddress,
   createHighConfidenceField,
   type DocumentParser,
   type EntityWithAddressInfo,
   type ExtractionOutput,
   extractSection,
-  isLabelValueBlank,
   parseBrazilianNumber,
   registerParser,
   stripAccents,
@@ -377,23 +375,13 @@ export class MtrSigorParser implements DocumentParser<MtrExtractedData> {
     };
 
     this.extractDocumentNumber(text, partialData);
-    extractMtrDates(text, extractionResult.blocks, partialData);
-
-    const { transportDate } = partialData;
-
-    if (
-      transportDate?.confidence === 'low' &&
-      transportDate.parsed.length === 0 &&
-      // A printed address below the field can contain a house number.
-      isLabelValueBlank(
-        extractionResult.blocks,
-        LABEL_PATTERNS.transportDate,
-        ADDRESS_LABEL_PATTERN,
-      )
-    ) {
-      partialData.transportDate = createBlankField(transportDate.parsed);
-    }
-
+    // The address printed below the transport date can contain a house number.
+    extractMtrDates(
+      text,
+      extractionResult.blocks,
+      partialData,
+      ADDRESS_LABEL_PATTERN,
+    );
     this.extractEntities(text, partialData, extractionResult.blocks);
     extractHaulerFields(text, partialData, {
       allSectionPatterns: ALL_SECTION_PATTERNS,
