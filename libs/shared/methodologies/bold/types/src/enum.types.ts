@@ -246,6 +246,7 @@ export const MassIDOrganicSubtype = {
   GARDEN_YARD_AND_PARK_WASTE: 'Garden, Yard and Park Waste',
   INDUSTRIAL_SLUDGE: 'Industrial Sludge',
   OTHERS_IF_ORGANIC: 'Others (if organic)',
+  PULP_PAPER_AND_CARDBOARD: 'Pulp, Paper and Cardboard',
   TOBACCO: 'Tobacco',
   WOOD_AND_WOOD_PRODUCTS: 'Wood and Wood Products',
 } as const;
@@ -269,6 +270,7 @@ export const BoldDocumentSubtype = {
   OTHERS_IF_ORGANIC: MassIDOrganicSubtype.OTHERS_IF_ORGANIC,
   PROCESS: 'Process',
   PROCESSOR: 'Processor',
+  PULP_PAPER_AND_CARDBOARD: MassIDOrganicSubtype.PULP_PAPER_AND_CARDBOARD,
   RECYCLER: 'Recycler',
   SOURCE: 'Source',
   TCC: 'TCC',

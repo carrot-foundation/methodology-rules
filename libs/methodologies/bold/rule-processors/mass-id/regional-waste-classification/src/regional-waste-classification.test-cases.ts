@@ -398,14 +398,38 @@ export const regionalWasteClassificationTestCases: RegionalWasteClassificationTe
         'The subtype does not match the CDM_CODE for the provided classification ID',
       subtype: MassIDOrganicSubtype.FOOD_FOOD_WASTE_AND_BEVERAGES,
     }),
+    {
+      events: {
+        [`${ACTOR}-${RECYCLER}`]: brazilianRecyclerEvent,
+        [PICK_UP]: stubBoldMassIDPickUpEvent({
+          metadataAttributes: [
+            [LOCAL_WASTE_CLASSIFICATION_ID, '20 01 01'],
+            [
+              LOCAL_WASTE_CLASSIFICATION_DESCRIPTION,
+              WASTE_CLASSIFICATION_CODES.BR['20 01 01'].description,
+            ],
+          ],
+        }),
+      },
+      partialDocument: { subtype: 'Pulp, Paper and Cardboard' },
+      resultComment: RESULT_COMMENTS.passed.VALID_CLASSIFICATION,
+      resultContent: {
+        description: WASTE_CLASSIFICATION_CODES.BR['20 01 01'].description,
+        id: '20 01 01',
+        recyclerCountryCode: 'BR',
+        subtype: 'Pulp, Paper and Cardboard',
+      },
+      resultStatus: 'PASSED',
+      scenario:
+        'The Pulp, Paper and Cardboard subtype matches the 20 01 01 classification code (CDM 8.2)',
+    },
     subtypeEvidenceCase({
       cdmCode: '8.2',
-      expectedSubtype:
-        'nenhum: a categoria CDM 8.2 não é aceita pela metodologia',
+      expectedSubtype: '“Pulp, Paper and Cardboard”',
       localWasteClassificationId: '20 01 01',
       resultComment: RESULT_COMMENTS.failed.INVALID_SUBTYPE_CDM_CODE_MISMATCH,
       scenario:
-        'The classification ID belongs to a CDM category with no eligible subtype',
+        'The paper classification code requires the Pulp, Paper and Cardboard subtype',
       subtype: MassIDOrganicSubtype.FOOD_FOOD_WASTE_AND_BEVERAGES,
     }),
     {

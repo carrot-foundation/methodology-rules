@@ -91,7 +91,7 @@ describe('getSubtypesByCdmCode', () => {
   });
 
   it('should return no subtype when none maps to the CDM code', () => {
-    expect(getSubtypesByCdmCode('8.2')).toEqual([]);
+    expect(getSubtypesByCdmCode('8.4')).toEqual([]);
   });
 });
 
@@ -125,14 +125,14 @@ describe('getWasteSubtypeClassificationEvidence', () => {
   it('should name the CDM category the methodology does not accept when it has no eligible subtype', () => {
     expect(
       getWasteSubtypeClassificationEvidence({
-        localWasteClassificationId: '20 01 01',
+        localWasteClassificationId: '20 01 11',
         subtype: 'Paper',
       }),
     ).toEqual({
-      cdmCode: '8.2',
+      cdmCode: '8.4',
       expectedSubtype:
-        'nenhum: a categoria CDM 8.2 não é aceita pela metodologia',
-      localWasteClassificationId: '20 01 01',
+        'nenhum: a categoria CDM 8.4 não é aceita pela metodologia',
+      localWasteClassificationId: '20 01 11',
       subtype: 'Paper',
     });
   });
