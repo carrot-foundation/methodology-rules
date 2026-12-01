@@ -35,7 +35,7 @@ export interface PreventedEmissionsTestCase extends RuleTestCase {
   massIDDocumentsParams?: StubBoldDocumentParameters;
   massIDDocumentValue?: number;
   resultContent: AnyObject | undefined;
-  subtype: NonNullable<BoldDocument['subtype']>;
+  subtype: MassIDOrganicSubtype;
 }
 
 const {
@@ -55,6 +55,7 @@ const {
 } = BoldDocumentEventName;
 
 const subtype = MassIDOrganicSubtype.FOOD_FOOD_WASTE_AND_BEVERAGES;
+const paperSubtype = 'Pulp, Paper and Cardboard';
 const baseline = BoldBaseline.LANDFILLS_WITH_FLARING_OF_METHANE_GAS;
 const exceedingEmissionCoefficient = 0.02;
 const massIDDocumentValue = 100;
@@ -176,39 +177,35 @@ export const preventedEmissionsTestCases: PreventedEmissionsTestCase[] = [
       [BoldBaseline.LANDFILLS_WITHOUT_FLARING_OF_METHANE_GAS, 2.021_634],
       [BoldBaseline.OPEN_AIR_DUMP, 1.591_29],
     ] as const
-  ).map(([paperBaseline, paperFactor]) => {
-    const paperSubtype = 'Pulp, Paper and Cardboard';
-
-    return {
-      accreditationDocuments: makeAccreditationDocuments([
-        [EXCEEDING_EMISSION_COEFFICIENT, 0],
-        [GREENHOUSE_GAS_TYPE, 'Methane (CH4)'],
-        [BASELINES, { [paperSubtype]: paperBaseline, [subtype]: baseline }],
-      ]),
-      externalCreatedAt: massIDDocument.externalCreatedAt,
-      massIDDocumentValue: 1,
-      resultComment: RESULT_COMMENTS.passed.EMISSIONS_CALCULATED(
-        paperFactor,
-        paperFactor,
-        0,
-        1,
-      ),
-      resultContent: {
+  ).map<PreventedEmissionsTestCase>(([paperBaseline, paperFactor]) => ({
+    accreditationDocuments: makeAccreditationDocuments([
+      [EXCEEDING_EMISSION_COEFFICIENT, 0],
+      [GREENHOUSE_GAS_TYPE, 'Methane (CH4)'],
+      [BASELINES, { [paperSubtype]: paperBaseline, [subtype]: baseline }],
+    ]),
+    externalCreatedAt: massIDDocument.externalCreatedAt,
+    massIDDocumentValue: 1,
+    resultComment: RESULT_COMMENTS.passed.EMISSIONS_CALCULATED(
+      paperFactor,
+      paperFactor,
+      0,
+      1,
+    ),
+    resultContent: {
+      gasType: 'Methane (CH4)',
+      preventedCo2e: paperFactor,
+      ruleSubject: {
+        baseline: paperBaseline,
+        exceedingEmissionCoefficient: 0,
         gasType: 'Methane (CH4)',
-        preventedCo2e: paperFactor,
-        ruleSubject: {
-          baseline: paperBaseline,
-          exceedingEmissionCoefficient: 0,
-          gasType: 'Methane (CH4)',
-          massIDDocumentValue: 1,
-          wasteSubtype: paperSubtype,
-        },
+        massIDDocumentValue: 1,
+        wasteSubtype: paperSubtype,
       },
-      resultStatus: 'PASSED' as const,
-      scenario: `the baseline for Pulp, Paper and Cardboard is "${paperBaseline}"`,
-      subtype: paperSubtype,
-    };
-  }),
+    },
+    resultStatus: 'PASSED',
+    scenario: `the baseline for ${paperSubtype} is "${paperBaseline}"`,
+    subtype: paperSubtype,
+  })),
   {
     accreditationDocuments: makeAccreditationDocuments([
       [EXCEEDING_EMISSION_COEFFICIENT, 0],
@@ -216,7 +213,7 @@ export const preventedEmissionsTestCases: PreventedEmissionsTestCase[] = [
       [
         BASELINES,
         {
-          'Pulp, Paper and Cardboard': BoldBaseline.OPEN_AIR_DUMP,
+          [paperSubtype]: BoldBaseline.OPEN_AIR_DUMP,
           [subtype]: baseline,
         },
       ],
