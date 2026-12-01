@@ -176,10 +176,11 @@ export const isLabelValueBlank = (
   }
 
   return !lines.some(
-    ({ boundingBox }) =>
-      boundingBox.left >= right &&
-      boundingBox.top + boundingBox.height / 2 > bottom &&
-      boundingBox.top < firstBelow.boundingBox.top,
+    (line) =>
+      line !== label &&
+      line.boundingBox.left + line.boundingBox.width > left &&
+      line.boundingBox.top + line.boundingBox.height > top &&
+      line.boundingBox.top < firstBelow.boundingBox.top,
   );
 };
 
