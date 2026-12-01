@@ -557,6 +557,12 @@ describe('scale-ticket-verification', () => {
     );
     const result = await verify(['layout-1'], Number.NaN);
 
+    const net = result.scaleTicketRead?.candidates?.find(
+      ({ role }) => role === 'net',
+    );
+
+    expect(net).toMatchObject({ kg: 200, unit: 'kg' });
+    expect(net).not.toHaveProperty('confidence');
     expect(result.scaleTicketRead?.candidates).not.toContainEqual(
       expect.objectContaining({
         confidence: expect.any(Number),

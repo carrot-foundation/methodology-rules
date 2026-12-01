@@ -116,6 +116,7 @@ describe('scale-ticket diagnostic reader', () => {
       line('Tara: 500,50 kg', 0.2),
       line('Peso líquido: 1,00 t', 0.3),
       line('Peso líquido corrigido: 900 kg', 0.4),
+      line('Peso líquido (para faturamento): 900 kg', 0.5),
     ]);
 
     expect(result).toMatchObject({
@@ -132,6 +133,26 @@ describe('scale-ticket diagnostic reader', () => {
         unit: 't',
       },
     ]);
+  });
+
+  it('recognizes the printed unit with a space before the colon', () => {
+    const result = read([page('one'), line('Líquido (kg) : 100')]);
+
+    expect(result.candidates).toContainEqual(
+      expect.objectContaining({ kg: 100, role: 'net', unit: 'kg' }),
+    );
+  });
+
+  it('does not round distinct printed weights into apparent agreement', () => {
+    const result = read([
+      page('one'),
+      line('Bruto: 8796093022208,001 kg', 0.1),
+      line('Tara: 0 kg', 0.2),
+      line('Líquido: 8796093022208,002 kg', 0.3),
+    ]);
+
+    expect(result.reasonCodes).toContain('INVALID_WEIGHT');
+    expect(result.wouldAccept).toBe(false);
   });
 
   it('keeps plausible alternatives and abstains when the net label is duplicated', () => {

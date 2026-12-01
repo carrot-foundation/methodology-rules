@@ -4,9 +4,9 @@ import type { NonEmptyString } from '@carrot-fndn/shared/types';
 import {
   blocksByPage,
   MATCH_THRESHOLDS,
-  parseBrazilianNumber,
   stripAccents,
 } from '@carrot-fndn/shared/document-extractor';
+import BigNumber from 'bignumber.js';
 
 export interface ScaleTicketLayoutDefinition {
   associations: readonly Association[];
@@ -249,9 +249,9 @@ const parseLabel = (
     }
 
     const tail = suffix.trimStart();
-    const printedUnit = /^\(([^()]*)\)/u.exec(tail);
+    const printedUnit = /^\(([a-z]{1,6})\)/u.exec(tail);
     const unit = printedUnit?.[1];
-    const rest = tail.slice(printedUnit?.[0].length ?? 0);
+    const rest = tail.slice(printedUnit?.[0].length ?? 0).trimStart();
     const remainder = rest.replace(/^:/u, '').trimStart();
 
     if (
@@ -360,15 +360,16 @@ const parseWeight = (
     return 'AMBIGUOUS_NUMBER';
   }
 
-  const original = parseBrazilianNumber(numberText);
-  const grams = Math.round(
-    Number(original) * GRAMS_PER_KG * (unit === 't' ? 1000 : 1),
+  const printed = new BigNumber(
+    numberText.replaceAll('.', '').replace(',', '.'),
   );
+  const weight = printed.times(unit === 't' ? 1000 : 1);
+  const kg = weight.toNumber();
 
   if (
-    !Number.isSafeInteger(grams) ||
-    grams < 0 ||
-    (label.role !== 'tare' && grams === 0)
+    weight.times(GRAMS_PER_KG).gt(Number.MAX_SAFE_INTEGER) ||
+    !weight.eq(kg) ||
+    (label.role !== 'tare' && weight.isZero())
   ) {
     return 'INVALID_WEIGHT';
   }
@@ -378,7 +379,7 @@ const parseWeight = (
   return {
     association,
     ...(confidence === undefined ? {} : { confidence }),
-    kg: grams / GRAMS_PER_KG,
+    kg,
     ...(page === undefined ? {} : { page }),
     role: label.role,
     unit,
@@ -726,8 +727,7 @@ const checkWeights = (
     net &&
     tare &&
     !ambiguous &&
-    Math.round(gross.kg * GRAMS_PER_KG) - Math.round(tare.kg * GRAMS_PER_KG) !==
-      Math.round(net.kg * GRAMS_PER_KG)
+    !new BigNumber(gross.kg).minus(tare.kg).eq(net.kg)
   ) {
     reasons.add('WEIGHTS_NOT_RECONCILED');
   }
