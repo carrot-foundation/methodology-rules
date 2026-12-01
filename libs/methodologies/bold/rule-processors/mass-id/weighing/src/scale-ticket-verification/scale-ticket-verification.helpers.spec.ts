@@ -1,9 +1,11 @@
 import type { AdditionalVerification } from '@carrot-fndn/shared/types';
 
 import {
+  readScaleTicketWeights,
   ScaleTicketLayout1Parser,
   ScaleTicketToledoGuardianParser,
 } from '@carrot-fndn/shared/document-extractor-scale-ticket';
+import * as scaleTicketReaders from '@carrot-fndn/shared/document-extractor-scale-ticket';
 import {
   stubTextExtractionResult,
   textExtractor,
@@ -562,6 +564,7 @@ describe('scale-ticket-verification', () => {
     );
     expect(result.scaleTicketRead).not.toHaveProperty('matchesEvent');
     const serialized = JSON.stringify(result.scaleTicketRead);
+
     expect(JSON.parse(serialized)).toStrictEqual(result.scaleTicketRead);
   });
 
@@ -618,6 +621,96 @@ describe('scale-ticket-verification', () => {
     expect(result.scaleTicketRead?.reasonCodes).toContain(
       'LEGACY_NET_READ_UNCERTAIN',
     );
+  });
+
+  it('retains the configured pass and surfaces conflicting weights', async () => {
+    vi.spyOn(textExtractor, 'extractText').mockResolvedValue(
+      replay(
+        [
+          'Ticket de pesagem 100',
+          'Bruto: 300 kg',
+          'Tara: 50 kg',
+          'Peso Líquido: 100 kg',
+        ],
+        96,
+      ),
+    );
+
+    const result = await verify(['layout-1']);
+
+    expect(result.errors).toEqual([]);
+    expect(result.scaleTicketRead).toMatchObject({
+      reasonCodes: ['WEIGHTS_NOT_RECONCILED'],
+      wouldReview: true,
+    });
+  });
+
+  it('distinguishes no matching parser from a failed OCR call in a mixed configuration', async () => {
+    vi.spyOn(textExtractor, 'extractText').mockResolvedValue(
+      replay(['Documento de exemplo'], 96),
+    );
+
+    const result = await verify(['layout-1', 'unregistered-example']);
+
+    expect(result.errors.map(({ finding }) => finding.code)).toEqual([
+      'weighing.INVALID.SCALE_TICKET_EXTRACTION_FAILED',
+    ]);
+    expect(result.scaleTicketRead?.reasonCodes).toContain(
+      'NO_CONFIGURED_LAYOUT_MATCH',
+    );
+    expect(result.scaleTicketRead?.reasonCodes).not.toContain(
+      'EXTRACTION_FAILED',
+    );
+  });
+
+  it.each([
+    { event: 100.1, matchesEvent: true },
+    { event: 100, matchesEvent: false },
+  ])(
+    'reports event comparison at decimal precision for $event without affecting the finding',
+    async ({ event, matchesEvent }) => {
+      vi.spyOn(textExtractor, 'extractText').mockResolvedValue(
+        replay(['Bruto: 150,2 kg', 'Tara: 50 kg', 'Líquido: 100,2 kg'], 96),
+      );
+
+      const result = await verify(['layout-1'], event);
+
+      expect(result.errors.map(({ finding }) => finding.code)).toEqual([
+        'weighing.INVALID.SCALE_TICKET_LAYOUT_NOT_RECOGNIZED',
+      ]);
+      expect(result.scaleTicketRead).toMatchObject({
+        matchesEvent,
+        wouldAccept: true,
+      });
+    },
+  );
+
+  it('rejects private reader extras and non-JSON values before callback serialization', async () => {
+    const text = replay(
+      ['Bruto: 150 kg', 'Tara: 50 kg', 'Líquido: 100 kg'],
+      96,
+    );
+
+    vi.spyOn(textExtractor, 'extractText').mockResolvedValue(text);
+    const malformed = {
+      ...readScaleTicketWeights(text),
+      extra: 1n,
+      rawText: 'synthetic-only',
+    };
+
+    vi.spyOn(scaleTicketReaders, 'readScaleTicketWeights').mockReturnValue(
+      malformed,
+    );
+
+    const result = await verify(['layout-1']);
+
+    expect(result.errors.map(({ finding }) => finding.code)).toEqual([
+      'weighing.INVALID.SCALE_TICKET_LAYOUT_NOT_RECOGNIZED',
+    ]);
+    expect(result.scaleTicketRead).toEqual({
+      reasonCodes: ['DIAGNOSTIC_FAILED'],
+    });
+    expect(() => JSON.stringify(result)).not.toThrow();
   });
 
   it('should build a scale ticket verification context', () => {

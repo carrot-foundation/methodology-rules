@@ -3,7 +3,6 @@ import type { NonEmptyString } from '@carrot-fndn/shared/types';
 
 import {
   blocksByPage,
-  isLabelValueBlank,
   MATCH_THRESHOLDS,
   parseBrazilianNumber,
   stripAccents,
@@ -15,6 +14,7 @@ export interface ScaleTicketLayoutDefinition {
   id: NonEmptyString;
   markers: readonly string[];
   numberFormat?: 'pt-BR';
+  rowHeading?: string;
 }
 export interface ScaleTicketWeightRead {
   candidates: WeightCandidate[];
@@ -23,17 +23,27 @@ export interface ScaleTicketWeightRead {
   wouldAccept: boolean;
 }
 export type WeightReadReason =
-  | 'AMBIGUOUS_WEIGHT'
-  | 'CANDIDATE_LIMIT'
-  | 'LAYOUT_MARKERS_MISSING'
-  | 'LOW_OCR_CONFIDENCE'
-  | 'NET_WEIGHT_BLANK'
-  | 'NET_WEIGHT_NOT_OBSERVED'
-  | 'PAGE_UNVERIFIED'
-  | 'WEIGHINGS_MISSING'
-  | 'WEIGHTS_NOT_RECONCILED'
-  | 'WEIGHTS_ON_DIFFERENT_PAGES'
-  | CandidateReason;
+  (typeof SCALE_TICKET_WEIGHT_READ_REASONS)[number];
+
+export const SCALE_TICKET_WEIGHT_READ_REASONS = [
+  'AMBIGUOUS_NUMBER',
+  'AMBIGUOUS_WEIGHT',
+  'CANDIDATE_LIMIT',
+  'INVALID_WEIGHT',
+  'LAYOUT_MARKERS_MISSING',
+  'LAYOUT_SECTION_UNVERIFIED',
+  'LOW_OCR_CONFIDENCE',
+  'NET_WEIGHT_BLANK',
+  'NET_WEIGHT_NOT_OBSERVED',
+  'PAGE_UNVERIFIED',
+  'UNIT_CONFLICT',
+  'UNIT_MISSING',
+  'WEIGHINGS_MISSING',
+  'WEIGHING_GROUP_UNCLEAR',
+  'WEIGHTS_NOT_RECONCILED',
+  'WEIGHTS_ON_DIFFERENT_PAGES',
+] as const;
+
 type Association = 'below' | 'inline' | 'right';
 type Block = TextExtractionResult['blocks'][number];
 type Box = NonNullable<Block['boundingBox']>;
@@ -111,10 +121,12 @@ const GENERIC_LAYOUT = {
 
 const CANDIDATES_PER_ROLE = 3;
 const GRAMS_PER_KG = 1000;
+const BLANK_MARKER = /^[-_–—]{2,}$/u;
+const STARTS_WITH_NUMBER = /^[+\-\d.,]/u;
 const ROLES = ['gross', 'net', 'tare'] as const;
 const WEIGHT_TEXT = /^(?<weight>[\d.,]+)\s*(?<unit>kg|t)?$/u;
 const NUMERIC_GRAMMAR = /^(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,3})?$/u;
-const SINGLE_DOT_WITH_THREE_DIGITS = /^\d{1,3}\.\d{3}$/u;
+const SINGLE_SEPARATOR_WITH_THREE_DIGITS = /^\d{1,3}[.,]\d{3}$/u;
 
 const normalize = (text: string): string =>
   stripAccents(text).toLowerCase().replaceAll(/\s+/gu, ' ').trim();
@@ -143,7 +155,7 @@ const matchingPages = (
     ({ lines, number }) =>
       number !== undefined &&
       definition.markers.every((marker) =>
-        lines.some(({ text }) => normalizeHeading(text) === marker),
+        lines.some((line) => matchesMarker(line, marker, definition)),
       ),
   );
 
@@ -176,17 +188,29 @@ const linesInSection = (
     return lines;
   }
 
+  const beforeNet = (line: TicketLine) =>
+    parseLabel(line, { aliases: [section.before], role: 'net' }) !== undefined;
+  const markers = new Set([section.startsAt, ...section.endsAt]);
+
+  if (
+    lines.some(
+      (line) =>
+        (markers.has(normalizeHeading(line.text)) || beforeNet(line)) &&
+        !boxesAreUsable(line.block.boundingBox),
+    )
+  ) {
+    return [];
+  }
   const boxed = boxedLines(lines);
-  const [boundary, otherBoundary] = boxed.filter(
-    ({ text }) => text === section.before,
-  );
+  const [boundary, otherBoundary] = boxed.filter((line) => beforeNet(line));
 
   if (!boundary || otherBoundary) {
     return [];
   }
 
   const [heading, otherHeading] = boxed.filter(
-    ({ box, text }) => text === section.startsAt && box.top < boundary.box.top,
+    ({ box, text }) =>
+      normalizeHeading(text) === section.startsAt && box.top < boundary.box.top,
   );
 
   if (!heading || otherHeading) {
@@ -197,12 +221,16 @@ const linesInSection = (
   let end = boundary.box.top;
 
   for (const { box, text } of boxed) {
-    if (box.top > start && section.endsAt.includes(text)) {
+    if (box.top > start && section.endsAt.includes(normalizeHeading(text))) {
       end = Math.min(end, box.top);
     }
   }
 
-  return boxed.filter(({ box }) => box.top > start && box.top < end);
+  return withScopeConfidence(
+    boxed.filter(({ box }) => box.top > start && box.top < end),
+    heading,
+    boundary,
+  );
 };
 
 const parseLabel = (
@@ -223,12 +251,15 @@ const parseLabel = (
     const tail = suffix.trimStart();
     const printedUnit = /^\((kg|t)\)/u.exec(tail);
     const unit = printedUnit?.[1];
-    const remainder = tail
-      .slice(printedUnit?.[0].length ?? 0)
-      .replace(/^:/u, '')
-      .trimStart();
+    const rest = tail.slice(printedUnit?.[0].length ?? 0);
+    const remainder = rest.replace(/^:/u, '').trimStart();
 
-    if (remainder && !/^[+\-\d.,]/u.test(remainder)) {
+    if (
+      remainder &&
+      !rest.startsWith(':') &&
+      !STARTS_WITH_NUMBER.test(remainder) &&
+      !BLANK_MARKER.test(remainder)
+    ) {
       continue;
     }
 
@@ -243,18 +274,51 @@ const parseLabel = (
   return undefined;
 };
 
+const validConfidence = (
+  confidence: number | undefined,
+): confidence is number =>
+  confidence !== undefined && confidence >= 0 && confidence <= 100;
+
+const matchesMarker = (
+  line: TicketLine,
+  marker: string,
+  definition: ScaleTicketLayoutDefinition,
+): boolean =>
+  normalizeHeading(line.text) === marker ||
+  definition.fields.some(
+    (field) =>
+      field.aliases.includes(marker) &&
+      parseLabel(line, { ...field, aliases: [marker] }) !== undefined,
+  );
+
 const confidenceOf = (
   label: TicketLine,
   value: TicketLine,
 ): number | undefined => {
-  const minimum = Math.min(
-    Number(label.block.confidence),
-    Number(value.block.confidence),
-  );
+  const { confidence: labelConfidence } = label.block;
+  const { confidence: valueConfidence } = value.block;
 
-  return Number.isFinite(minimum) && minimum >= 0 && minimum <= 100
-    ? minimum
+  return validConfidence(labelConfidence) && validConfidence(valueConfidence)
+    ? Math.min(labelConfidence, valueConfidence)
     : undefined;
+};
+
+const withScopeConfidence = (
+  lines: TicketLine[],
+  first: TicketLine,
+  last: TicketLine,
+): TicketLine[] => {
+  const scope = confidenceOf(first, last) ?? Number.NaN;
+
+  return lines.map((line) => ({
+    ...line,
+    block: {
+      ...line.block,
+      confidence: validConfidence(line.block.confidence)
+        ? Math.min(line.block.confidence, scope)
+        : Number.NaN,
+    },
+  }));
 };
 
 const parseWeight = (
@@ -286,7 +350,7 @@ const parseWeight = (
 
   if (
     numberFormat === undefined &&
-    SINGLE_DOT_WITH_THREE_DIGITS.test(numberText)
+    SINGLE_SEPARATOR_WITH_THREE_DIGITS.test(numberText)
   ) {
     return 'AMBIGUOUS_NUMBER';
   }
@@ -321,10 +385,13 @@ const centerY = (box: Box): number => box.top + box.height / 2;
 const onSameRow = (a: Box, b: Box): boolean =>
   Math.abs(centerY(a) - centerY(b)) <= Math.max(a.height, b.height);
 
+const onSameColumn = (a: Box, b: Box): boolean =>
+  Math.abs(a.left + a.width / 2 - (b.left + b.width / 2)) <=
+  Math.max(a.width, b.width) / 2;
+
 const pairedValues = (
   label: Label,
   lines: TicketLine[],
-  labels: Label[],
   modes: readonly Association[],
 ): { association: Association; value: TicketLine }[] => {
   const box = label.block.boundingBox;
@@ -335,17 +402,22 @@ const pairedValues = (
 
   const right = box.left + box.width;
   const bottom = box.top + box.height;
+  const boxed = boxedLines(lines);
+  const printedFields = boxed.filter(
+    (line) => !STARTS_WITH_NUMBER.test(line.text),
+  );
   const nextLabelRight = Math.min(
-    ...labels.flatMap(({ block }) =>
-      boxesAreUsable(block.boundingBox) &&
-      block.boundingBox.left >= right &&
-      onSameRow(box, block.boundingBox)
-        ? [block.boundingBox.left]
-        : [],
+    ...printedFields.flatMap(({ box: printed }) =>
+      printed.left >= right && onSameRow(box, printed) ? [printed.left] : [],
     ),
   );
-  const numericLines = boxedLines(lines).filter(({ text }) =>
-    /^[+\-\d.,]/u.test(text),
+  const nextLabelBelow = Math.min(
+    ...printedFields.flatMap(({ box: printed }) =>
+      printed.top >= bottom && onSameColumn(box, printed) ? [printed.top] : [],
+    ),
+  );
+  const numericLines = boxed.filter(({ text }) =>
+    STARTS_WITH_NUMBER.test(text),
   );
 
   return numericLines.flatMap<{ association: Association; value: TicketLine }>(
@@ -362,16 +434,12 @@ const pairedValues = (
         return [{ association: 'right', value: line }];
       }
 
-      const x = value.left + value.width / 2;
-      const labelCenter = box.left + box.width / 2;
-      const sameColumn =
-        Math.abs(x - labelCenter) <= Math.max(box.width, value.width) / 2;
-
       if (
         modes.includes('below') &&
         value.top >= bottom &&
+        value.top < nextLabelBelow &&
         value.top - bottom <= box.height * 3 &&
-        sameColumn
+        onSameColumn(box, value)
       ) {
         return [{ association: 'below', value: line }];
       }
@@ -384,7 +452,6 @@ const pairedValues = (
 const associatedValues = (
   label: Label,
   lines: TicketLine[],
-  allLabels: Label[],
   modes: readonly Association[],
   page: TicketPage,
 ): { association: Association; value: TicketLine }[] => {
@@ -394,34 +461,65 @@ const associatedValues = (
       : [];
   }
 
-  return page.number === undefined
-    ? []
-    : pairedValues(label, lines, allLabels, modes);
+  return page.number === undefined ? [] : pairedValues(label, lines, modes);
 };
 
-const isBlankNet = (
-  label: Label,
-  lines: TicketLine[],
+const scopedTable = (
   page: TicketPage,
-): boolean => {
-  if (
-    label.role !== 'net' ||
-    label.remainder !== '' ||
-    page.number === undefined
-  ) {
-    return false;
+  definition: ScaleTicketLayoutDefinition,
+): TicketPage | undefined => {
+  const boxed = boxedLines(page.lines);
+  const [title, repeatedTitle] = boxed.filter(
+    ({ text }) => normalizeHeading(text) === definition.rowHeading,
+  );
+
+  if (!title || repeatedTitle) {
+    return undefined;
   }
 
-  const literalLabel = label.text.replaceAll(
-    /[.*+?^$(){}|[\]\\]/gu,
-    String.raw`\$&`,
+  const fieldLabels = boxed.filter(
+    (line) =>
+      line.box.top > title.box.top &&
+      definition.fields.some((field) => parseLabel(line, field) !== undefined),
   );
+  const first = fieldLabels.at(0);
 
-  return isLabelValueBlank(
-    lines.map(({ block, text }) => ({ ...block, text })),
-    new RegExp(['^', literalLabel, '$'].join(''), 'u'),
+  if (
+    !first ||
+    fieldLabels.length !== definition.fields.length ||
+    fieldLabels.some(
+      ({ box }) =>
+        Math.abs(centerY(box) - centerY(first.box)) >
+        Math.max(box.height, first.box.height) * 2,
+    )
+  ) {
+    return undefined;
+  }
+
+  const top = Math.min(...fieldLabels.map(({ box }) => box.top));
+  const bottom = Math.max(
+    ...fieldLabels.map(({ box }) => box.top + box.height * 4),
   );
+  const lines = boxed.filter(({ box }) => box.top >= top && box.top <= bottom);
+
+  return { ...page, lines: withScopeConfidence(lines, title, first) };
 };
+
+const hasUninterruptedWeights = (
+  lines: TicketLine[],
+  ids: Set<string>,
+): boolean => {
+  const first = lines.findIndex(({ block }) => ids.has(block.id));
+  const last = lines.findLastIndex(({ block }) => ids.has(block.id));
+
+  return lines.slice(first, last + 1).every(({ block }) => ids.has(block.id));
+};
+
+const isReliableBlankNet = (label: Label): boolean =>
+  label.role === 'net' &&
+  BLANK_MARKER.test(label.remainder) &&
+  validConfidence(label.block.confidence) &&
+  label.block.confidence >= MATCH_THRESHOLDS.textractConfidence;
 
 const readPage = (
   page: TicketPage,
@@ -429,11 +527,22 @@ const readPage = (
 ): {
   blankNet: boolean;
   candidates: WeightCandidate[];
-  netAmbiguous: boolean;
+  netLabels: number;
   reasons: WeightReadReason[];
 } => {
+  const scoped = definition.rowHeading ? scopedTable(page, definition) : page;
+
+  if (!scoped) {
+    return {
+      blankNet: false,
+      candidates: [],
+      netLabels: 0,
+      reasons: ['LAYOUT_SECTION_UNVERIFIED'],
+    };
+  }
+
   const anchors = definition.fields.flatMap((field) => {
-    const lines = linesInSection(page.lines, field.section);
+    const lines = linesInSection(scoped.lines, field.section);
 
     return lines.flatMap((line) => {
       const label = parseLabel(line, field);
@@ -443,19 +552,25 @@ const readPage = (
   });
   const labels = anchors.map(({ label }) => label);
   const reasons = new Set<WeightReadReason>();
-  const positiveReads: { candidate: WeightCandidate; id: string }[] = [];
+  const positiveReads: {
+    candidate: WeightCandidate;
+    id: string;
+    labelId: string;
+  }[] = [];
   let blankNet = false;
 
   for (const { label, lines } of anchors) {
+    if (isReliableBlankNet(label)) {
+      blankNet = true;
+      continue;
+    }
+
     const values = associatedValues(
       label,
       lines,
-      labels,
       definition.associations,
       page,
     );
-
-    blankNet ||= values.length === 0 && isBlankNet(label, lines, page);
 
     for (const { association, value } of values) {
       const candidate = parseWeight(
@@ -470,7 +585,11 @@ const readPage = (
       if (typeof candidate === 'string') {
         reasons.add(candidate);
       } else {
-        positiveReads.push({ candidate, id: value.block.id });
+        positiveReads.push({
+          candidate,
+          id: value.block.id,
+          labelId: label.block.id,
+        });
       }
     }
   }
@@ -486,10 +605,21 @@ const readPage = (
     reasons.add('AMBIGUOUS_WEIGHT');
   }
 
+  if (
+    definition.markers.length === 0 &&
+    positiveReads.length === ROLES.length &&
+    !hasUninterruptedWeights(
+      scoped.lines,
+      new Set(positiveReads.flatMap(({ id, labelId }) => [id, labelId])),
+    )
+  ) {
+    reasons.add('WEIGHING_GROUP_UNCLEAR');
+  }
+
   return {
     blankNet,
     candidates: positiveReads.map(({ candidate }) => candidate),
-    netAmbiguous: duplicatedRoles.includes('net'),
+    netLabels: labels.filter(({ role }) => role === 'net').length,
     reasons: [...reasons],
   };
 };
@@ -595,9 +725,19 @@ export const readScaleTicketWeights = (
     candidates.filter((candidate) => candidate.role === role),
   );
   const net = candidates.filter(({ role }) => role === 'net');
+  let netLabels = 0;
+
+  for (const result of results) {
+    netLabels += result.netLabels;
+  }
+  const netAmbiguous = net.length > 1 || netLabels > 1;
+
+  if (netAmbiguous) {
+    reasons.add('AMBIGUOUS_WEIGHT');
+  }
   const state = stateOfNet(
     net[0],
-    net.length > 1 || results.some((result) => result.netAmbiguous),
+    netAmbiguous,
     results.some((result) => result.blankNet),
   );
 

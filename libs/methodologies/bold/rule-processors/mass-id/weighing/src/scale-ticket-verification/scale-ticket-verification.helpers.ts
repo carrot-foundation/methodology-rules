@@ -19,6 +19,7 @@ import {
 } from '@carrot-fndn/shared/document-extractor-scale-ticket';
 import { isNonEmptyArray, logger } from '@carrot-fndn/shared/helpers';
 import { textExtractor } from '@carrot-fndn/shared/text-extractor';
+import BigNumber from 'bignumber.js';
 
 import type {
   ScaleTicketReadDetails,
@@ -30,6 +31,7 @@ import type {
 
 import { NET_WEIGHT_CALCULATION_TOLERANCE } from '../weighing.constants';
 import { WEIGHING_FINDINGS } from '../weighing.findings';
+import { ScaleTicketReadDetailsSchema } from './scale-ticket-verification.types';
 
 const documentExtractor = createDocumentExtractor(textExtractor);
 
@@ -89,9 +91,10 @@ const describeReader = (
     ...(includeCandidates && { candidates }),
     ...(net !== undefined &&
       Number.isFinite(expectedNetWeight) && {
-        matchesEvent:
-          Math.abs(net.kg - expectedNetWeight) <=
-          NET_WEIGHT_CALCULATION_TOLERANCE,
+        matchesEvent: new BigNumber(net.kg)
+          .minus(expectedNetWeight)
+          .abs()
+          .lte(NET_WEIGHT_CALCULATION_TOLERANCE),
       }),
   };
 };
@@ -142,16 +145,24 @@ const configuredLayoutReasons = (
   );
   const reasons = new Set<ScaleTicketReadReason>();
 
-  if (baselineReason) {
-    reasons.add(parsers.length === 0 ? 'NO_REGISTERED_LAYOUT' : baselineReason);
-  }
-
-  if (parsers.length > 0 && parsers.length < distinctLayouts.length) {
-    reasons.add('LAYOUT_ID_IGNORED');
-  }
-
+  const hasIgnoredIds =
+    parsers.length > 0 && parsers.length < distinctLayouts.length;
   const scores = parsers.map((parser) => parser.getMatchScore(text));
   const bestScore = Math.max(...scores);
+
+  if (baselineReason) {
+    if (parsers.length === 0) {
+      reasons.add('NO_REGISTERED_LAYOUT');
+    } else if (hasIgnoredIds && bestScore < MATCH_THRESHOLDS.layout) {
+      reasons.add('NO_CONFIGURED_LAYOUT_MATCH');
+    } else {
+      reasons.add(baselineReason);
+    }
+  }
+
+  if (hasIgnoredIds) {
+    reasons.add('LAYOUT_ID_IGNORED');
+  }
 
   if (
     bestScore >= MATCH_THRESHOLDS.layout &&
@@ -199,6 +210,14 @@ const buildReadDetails = ({
     reasons.add('LEGACY_NET_READ_UNCERTAIN');
   }
 
+  if (
+    layoutId === 'layout-1' &&
+    generic.reasonCodes.length === 1 &&
+    generic.reasonCodes.includes('WEIGHTS_NOT_RECONCILED')
+  ) {
+    reasons.add('WEIGHTS_NOT_RECONCILED');
+  }
+
   const profiles = diagnosticScaleTicketProfiles.flatMap((profile) =>
     profile.getMatchScore(text) === 1
       ? [
@@ -213,13 +232,14 @@ const buildReadDetails = ({
         ]
       : [],
   );
-  const wouldReview = [...reasons].some(
-    (reason) => reason !== 'LAYOUT_ID_IGNORED',
-  );
 
   if (profiles.length > 1) {
     reasons.add('EXPERIMENTAL_LAYOUT_TIE');
   }
+
+  const wouldReview = [...reasons].some(
+    (reason) => reason !== 'LAYOUT_ID_IGNORED',
+  );
 
   return {
     ...(hasFailures && describeReader(generic, expectedNetWeight, true)),
@@ -312,14 +332,16 @@ export const verifyScaleTicketNetWeight = async ({
   try {
     return {
       ...baseline,
-      scaleTicketRead: buildReadDetails({
-        baselineReason,
-        expectedNetWeight,
-        hasFailures: baseline.errors.length > 0,
-        layoutIds,
-        output,
-        text,
-      }),
+      scaleTicketRead: ScaleTicketReadDetailsSchema.parse(
+        buildReadDetails({
+          baselineReason,
+          expectedNetWeight,
+          hasFailures: baseline.errors.length > 0,
+          layoutIds,
+          output,
+          text,
+        }),
+      ),
     };
   } catch {
     return {

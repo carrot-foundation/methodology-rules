@@ -35,7 +35,7 @@ describe('scale-ticket diagnostic reader', () => {
       page('one'),
       line('Peso bruto: 1.500,50 kg', 0.1),
       line('Tara: 500,50 kg', 0.2),
-      line('Peso líquido: 1,000 t', 0.3),
+      line('Peso líquido: 1,00 t', 0.3),
       line('Peso líquido corrigido: 900 kg', 0.4),
     ]);
 
@@ -180,15 +180,116 @@ describe('scale-ticket diagnostic reader', () => {
     expect(result.state).toBe('ambiguous');
   });
 
-  it('distinguishes a visible blank from an unobserved net', () => {
-    const result = read([
+  it('distinguishes an explicit blank marker from an unobserved value', () => {
+    const blank = read([page('one'), line('Líquido: ---')]);
+    const uncertain = read([
       page('one'),
       line('Líquido', 0.2),
-      line('Observações', 0.24),
+      line('Ilegível', 0.24),
+    ]);
+    const weakMarker = read([page('one'), line('Líquido: ---', 0.1, 0.1, 20)]);
+    const invalidMarker = read([
+      page('one'),
+      line('Líquido: ---', 0.1, 0.1, Number.POSITIVE_INFINITY),
     ]);
 
-    expect(result.state).toBe('blank');
-    expect(result.reasonCodes).toContain('NET_WEIGHT_BLANK');
+    expect(blank.state).toBe('blank');
+    expect(blank.reasonCodes).toContain('NET_WEIGHT_BLANK');
+    expect(uncertain.state).toBe('unobserved');
+    expect(weakMarker.state).toBe('unobserved');
+    expect(invalidMarker.state).toBe('unobserved');
+  });
+
+  it.each([
+    [
+      line('Líquido (kg)', 0.4),
+      line('Pedido', 0.4, 0.2),
+      line('100', 0.4, 0.32),
+    ],
+    [
+      line('Líquido (kg)', 0.4),
+      line('Peso líquido corrigido', 0.43),
+      line('100', 0.46),
+    ],
+  ])(
+    'does not cross another printed field to bind its value',
+    (...netLines) => {
+      const result = read([
+        page('one'),
+        line('Bruto: 150 kg', 0.2),
+        line('Tara: 50 kg', 0.3),
+        ...netLines,
+      ]);
+
+      expect(result.candidates.map(({ role }) => role)).toEqual([
+        'gross',
+        'tare',
+      ]);
+      expect(result.wouldAccept).toBe(false);
+    },
+  );
+
+  it('does not qualify an unrelated trio just because its arithmetic reconciles', () => {
+    const result = read([
+      page('one'),
+      line('Carga A', 0.1),
+      line('Bruto: 150 kg', 0.2),
+      line('Carga B', 0.3),
+      line('Tara: 50 kg', 0.4),
+      line('Líquido: 100 kg', 0.5),
+    ]);
+
+    expect(result.reasonCodes).toContain('WEIGHING_GROUP_UNCLEAR');
+    expect(result.wouldAccept).toBe(false);
+  });
+
+  it.each([
+    [page('two'), line('Líquido: ---', 0.6)],
+    [line('Líquido: ilegível', 0.6)],
+  ])(
+    'does not ignore another printed net field without a legible weight',
+    (...extraLines) => {
+      const result = read([
+        page('one'),
+        line('Bruto: 150 kg', 0.2),
+        line('Tara: 50 kg', 0.3),
+        line('Líquido: 100 kg', 0.4),
+        ...extraLines,
+      ]);
+
+      expect(result.state).toBe('ambiguous');
+      expect(result.reasonCodes).toContain('AMBIGUOUS_WEIGHT');
+      expect(result.wouldAccept).toBe(false);
+    },
+  );
+
+  it('abstains from assigning a locale to English weights with ambiguous comma separators', () => {
+    const result = read([
+      page('one'),
+      line('Gross weight: 5,000 kg', 0.2),
+      line('Tare weight: 2,000 kg', 0.3),
+      line('Net weight: 3,000 kg', 0.4),
+    ]);
+
+    expect(result.reasonCodes).toContain('AMBIGUOUS_NUMBER');
+    expect(result.wouldAccept).toBe(false);
+  });
+
+  it('does not let valid label confidence mask an invalid value confidence', () => {
+    const result = read([
+      page('one'),
+      line('Líquido (kg)', 0.4),
+      line('100', 0.4, 0.23, Number.POSITIVE_INFINITY),
+    ]);
+
+    expect(result.candidates).toContainEqual({
+      association: 'right',
+      kg: 100,
+      page: 1,
+      role: 'net',
+      unit: 'kg',
+    });
+    expect(result.reasonCodes).toContain('LOW_OCR_CONFIDENCE');
   });
 
   it('contains no fabricated confidence or page on old OCR output', () => {
@@ -267,6 +368,29 @@ describe('experimental scale ticket profiles', () => {
     });
   });
 
+  it('uses the same sections boundaries with an inline net and reports an explicit blank without a weight', () => {
+    const body = sectionLines.slice(0, 6);
+    const inline = extraction([
+      page('one'),
+      ...body,
+      line('Peso líquido: 1000 kg', 0.34),
+    ]);
+    const blank = extraction([
+      page('one'),
+      ...body,
+      line('Peso líquido: ---', 0.34),
+    ]);
+
+    expect(sectionProfile.getMatchScore(inline)).toBe(1);
+    expect(sectionProfile.parse(inline).data.netWeight?.parsed.value).toBe(
+      1000,
+    );
+    expect(sectionProfile.parse(blank).data).toMatchObject({
+      blankFields: ['netWeight'],
+    });
+    expect(sectionProfile.parse(blank).data).not.toHaveProperty('netWeight');
+  });
+
   it('abstains when required markers are absent or two pages match the profile', () => {
     const missing = extraction([page('one'), ...sectionLines.slice(0, 3)]);
     const duplicated = extraction([
@@ -312,6 +436,50 @@ describe('experimental scale ticket profiles', () => {
     );
   });
 
+  it('does not qualify from unreliable section headings or location-unknown duplicates', () => {
+    const lowConfidence = extraction([
+      page('one'),
+      ...sectionLines.map((entry) =>
+        entry.text === 'Saída' ? { ...entry, confidence: 4 } : entry,
+      ),
+    ]);
+    const duplicate = extraction([
+      page('one'),
+      ...sectionLines,
+      { blockType: 'LINE', id: 'unboxed', text: 'Saída' },
+    ]);
+
+    expect(sectionProfile.diagnose(lowConfidence).reasonCodes).toContain(
+      'LOW_OCR_CONFIDENCE',
+    );
+    expect(sectionProfile.diagnose(lowConfidence).wouldAccept).toBe(false);
+    expect(sectionProfile.diagnose(duplicate).wouldAccept).toBe(false);
+  });
+
+  it('requires unique bounded headings and valid confidence for all evidence', () => {
+    const duplicate = extraction([
+      page('one'),
+      ...sectionLines,
+      line('Entrada', 0.13),
+    ]);
+    const missingConfidence = extraction([
+      page('one'),
+      ...sectionLines.map((entry) =>
+        entry.text === 'Saída' || entry.text === '2.200'
+          ? { ...entry, confidence: Number.NaN }
+          : entry,
+      ),
+    ]);
+
+    expect(sectionProfile.diagnose(duplicate).reasonCodes).toContain(
+      'WEIGHINGS_MISSING',
+    );
+    expect(sectionProfile.diagnose(missingConfidence).reasonCodes).toContain(
+      'LOW_OCR_CONFIDENCE',
+    );
+    expect(sectionProfile.diagnose(missingConfidence).wouldAccept).toBe(false);
+  });
+
   it('respects a profile that accepts only spatially distinct values', () => {
     const Profile = createScaleTicketProfileParser({
       associations: ['right'],
@@ -353,6 +521,50 @@ describe('experimental scale ticket profiles', () => {
       wouldAccept: false,
     });
     expect(profile.diagnose(input).reasonCodes).toContain('UNIT_MISSING');
+  });
+
+  it('qualifies only a complete aligned row under the layout heading', () => {
+    const profile = diagnosticScaleTicketProfiles.find(
+      ({ layoutId }) => layoutId === 'scale-ticket-entry-exit-columns',
+    )!;
+    const markers = [
+      line('Entrada balança', 0.1),
+      line('Saída balança', 0.1, 0.5),
+      line('Peso manual', 0.2),
+    ];
+    const table = extraction([
+      page('one'),
+      ...markers,
+      line('Entrada (kg)', 0.3, 0.1),
+      line('150', 0.34, 0.1),
+      line('Saída (kg)', 0.3, 0.35),
+      line('50', 0.34, 0.35),
+      line('Líquido (kg)', 0.3, 0.6),
+      line('100', 0.34, 0.6),
+    ]);
+    const unrelated = extraction([
+      page('one'),
+      ...markers,
+      line('Entrada: 150 kg', 0.45),
+      line('Saída: 50 kg', 0.55),
+      line('Líquido: 100 kg', 0.65),
+    ]);
+
+    expect(profile.diagnose(table)).toMatchObject({
+      state: 'read',
+      wouldAccept: true,
+    });
+    expect(profile.diagnose(unrelated).reasonCodes).toContain(
+      'LAYOUT_SECTION_UNVERIFIED',
+    );
+    expect(profile.diagnose(unrelated).wouldAccept).toBe(false);
+    const duplicateTitle = extraction([
+      ...table.blocks,
+      line('Peso manual', 0.22, 0.2),
+    ]);
+    expect(profile.diagnose(duplicateTitle).reasonCodes).toContain(
+      'LAYOUT_SECTION_UNVERIFIED',
+    );
   });
 
   it('can register a new definition as an ordinary parser without changing the engine', async () => {

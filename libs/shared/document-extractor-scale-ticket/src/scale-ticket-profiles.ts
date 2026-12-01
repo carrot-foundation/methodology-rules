@@ -40,13 +40,22 @@ export const createScaleTicketProfileParser = (
       const netWeight = weight
         ? createHighConfidenceField({ unit: 'kg', value: weight.kg })
         : undefined;
+      const partialData: Partial<ScaleTicketExtractedData> = {};
+
+      if (netWeight) {
+        partialData.netWeight = netWeight;
+      }
+
+      if (reading.state === 'blank') {
+        partialData.blankFields = ['netWeight'];
+      }
 
       return finalizeExtraction<ScaleTicketExtractedData>({
         allFields: ['netWeight'],
         confidenceFields: [netWeight],
         documentType: this.documentType,
         matchScore: this.getMatchScore(extraction),
-        partialData: netWeight ? { netWeight } : {},
+        partialData,
         rawText: extraction.rawText,
       });
     }
@@ -86,6 +95,7 @@ const experimentalLayouts = [
     id: 'scale-ticket-entry-exit-columns',
     markers: ['entrada balanca', 'saida balanca', 'peso manual'],
     numberFormat: 'pt-BR',
+    rowHeading: 'peso manual',
   },
 ] as const satisfies readonly ScaleTicketLayoutDefinition[];
 
