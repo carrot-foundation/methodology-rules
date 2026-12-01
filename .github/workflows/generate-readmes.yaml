@@ -67,8 +67,9 @@ jobs:
     # This workflow runs on every branch, so it must not reference the CI App
     # key: that App bypasses the main ruleset, and any branch can edit this file
     # to read a secret it names. GITHUB_TOKEN can push to the feature branch but
-    # not to main. The key belongs only in the production environment's secrets,
-    # which branch jobs cannot read.
+    # not to main. The key should live only in the production environment's
+    # secrets, which branch jobs cannot read; until it moves there it is an
+    # organization secret this repository can still read.
     permissions:
       contents: write
 
@@ -101,6 +102,6 @@ jobs:
             exit 1
           }
           git push || {
-            echo "::error::Failed to push auto-generated READMEs. Possible causes: concurrent push, a branch rule, or a missing contents: write permission on GITHUB_TOKEN. Re-run the workflow or push manually."
+            echo "::error::Failed to push auto-generated READMEs. Possible causes: concurrent push, a branch rule, or a repository setting limiting GITHUB_TOKEN to read-only. Re-run the workflow or push manually."
             exit 1
           }
