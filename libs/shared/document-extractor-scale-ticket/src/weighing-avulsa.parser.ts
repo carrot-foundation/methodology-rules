@@ -69,28 +69,14 @@ const matchesPrintedRows = (
     side * direction * (column(value.boundingBox) - column(label.boundingBox)) >
       0;
 
-  const columnWidth = (box: BoundingBox): number =>
-    upright ? box.width : box.height;
-  const hasUniqueWeight = ({ label, value }: WeightRow): boolean => {
-    const weightBox = value.boundingBox;
-
-    return (
-      weightBox !== undefined &&
-      matchesRow({ label, value }, -1) &&
-      !tableLines.some((candidate) => {
-        const box = candidate.boundingBox;
-
-        return (
-          candidate !== value &&
-          box !== undefined &&
-          WEIGHT_OBSERVATION.test(candidate.text) &&
-          matchesRow({ label, value: candidate }, -1) &&
-          Math.abs(column(box) - column(weightBox)) <
-            (columnWidth(box) + columnWidth(weightBox)) / 2
-        );
-      })
+  const hasUniqueWeight = ({ label, value }: WeightRow): boolean =>
+    matchesRow({ label, value }, -1) &&
+    !tableLines.some(
+      (candidate) =>
+        candidate !== value &&
+        WEIGHT_OBSERVATION.test(candidate.text) &&
+        matchesRow({ label, value: candidate }, -1),
     );
-  };
 
   // The weight column precedes the dates. The printed net follows its label.
   return (

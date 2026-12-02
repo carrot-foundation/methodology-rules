@@ -361,16 +361,23 @@ describe('additional scale ticket layouts', () => {
   );
 
   it.each([
-    { duplicate: '12.391', rotated: false, weight: '12.390' },
-    { duplicate: '28.946', rotated: true, weight: '28.945' },
+    { duplicate: '12.391', offset: 0, rotated: false, weight: '12.390' },
+    { duplicate: '28.946', offset: 0, rotated: true, weight: '28.945' },
+    { duplicate: '12.391', offset: 0.06, rotated: false, weight: '12.390' },
+    { duplicate: '28.946', offset: 0.06, rotated: true, weight: '28.945' },
   ])(
-    'should abstain when a boxed weighing row has a second weight (rotation=$rotated)',
-    async ({ duplicate, rotated, weight }) => {
+    'should abstain when a boxed weighing row has a second weight (rotation=$rotated, offset=$offset)',
+    async ({ duplicate, offset, rotated, weight }) => {
       const extraction = stubBoxedAvulsa(rotated);
       const index = extraction.blocks.findIndex(({ text }) => text === weight);
+      const block = extraction.blocks[index]!;
+      const box = block.boundingBox!;
 
       extraction.blocks.splice(index, 0, {
-        ...extraction.blocks[index]!,
+        ...block,
+        boundingBox: rotated
+          ? { ...box, top: box.top - offset }
+          : { ...box, left: box.left - offset },
         id: 'competing-weighing',
         text: duplicate,
       });
