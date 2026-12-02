@@ -32,8 +32,10 @@ type TextBlock = TextExtractionResult['blocks'][number];
 
 interface TextPoint {
   confidence?: number;
+  height: number;
   text: string;
   verticalText: boolean;
+  width: number;
   x: number;
   y: number;
 }
@@ -54,8 +56,10 @@ const textPoints = (page: TextBlock[]): TextPoint[] =>
     return [
       {
         ...(confidence !== undefined && { confidence }),
+        height: boundingBox.height,
         text: stripAccents(text).trim(),
         verticalText: boundingBox.height > boundingBox.width,
+        width: boundingBox.width,
         x: boundingBox.left + boundingBox.width / 2,
         y: boundingBox.top + boundingBox.height / 2,
       },
@@ -116,8 +120,12 @@ const readNetWeight = ({
     pattern: RegExp,
   ): undefined | WeightReading => {
     const inline = label.text.replace(pattern, '').trim();
+    // An inline date can shift a joined label's center past its weight.
+    const labelLength = horizontal ? label.height : label.width;
+    const inlineOffset = inline ? labelLength / 2 : 0;
     const forwardPosition = (point: TextPoint): number =>
-      orientation * (readingPosition(point) - readingPosition(label));
+      orientation * (readingPosition(point) - readingPosition(label)) +
+      inlineOffset;
     const rowPoints = points.filter(
       (point) =>
         forwardPosition(point) > 0 &&
@@ -145,12 +153,15 @@ const readNetWeight = ({
 
     if (inline) {
       return candidates.length === 0
-        ? readWeighingTicketWeight(getWeightText(inline), label.confidence)
+        ? readWeighingTicketWeight(getWeightText(inline), label.confidence ?? 0)
         : undefined;
     }
 
     return candidates.length === 1
-      ? readWeighingTicketWeight(candidates[0]!.text, candidates[0]!.confidence)
+      ? readWeighingTicketWeight(
+          candidates[0]!.text,
+          candidates[0]!.confidence ?? 0,
+        )
       : undefined;
   };
 

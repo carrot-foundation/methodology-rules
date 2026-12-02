@@ -43,6 +43,13 @@ const stubAvulsaTicket = () =>
     '-16.555',
   ].join('\n');
 
+const withOcrConfidence = (
+  extraction: TextExtractionResult,
+): TextExtractionResult => ({
+  ...extraction,
+  blocks: extraction.blocks.map((block) => ({ ...block, confidence: 99 })),
+});
+
 const stubBoxedAvulsa = (rotated = false) => {
   const box = (left: number, top: number, width: number) =>
     rotated
@@ -58,14 +65,16 @@ const stubBoxedAvulsa = (rotated = false) => {
   ]);
   const rawText = stubAvulsaTicket();
 
-  return stubTextExtractionResultWithBlocks(rawText, [
-    { blockType: 'WORD', text: 'Pesagem' },
-    ...rawText.split('\n').map((text) => {
-      const boundingBox = boxes.get(text);
+  return withOcrConfidence(
+    stubTextExtractionResultWithBlocks(rawText, [
+      { blockType: 'WORD', text: 'Pesagem' },
+      ...rawText.split('\n').map((text) => {
+        const boundingBox = boxes.get(text);
 
-      return { ...(boundingBox && { boundingBox }), text };
-    }),
-  ]);
+        return { ...(boundingBox && { boundingBox }), text };
+      }),
+    ]),
+  );
 };
 
 const WEIGHT_ROWS = [
@@ -102,14 +111,16 @@ const stubTareGrossTicket = (
       : [block(label, position, 0.11, 0.1), block(value, position, 0.3, 0.06)],
   );
 
-  return stubTextExtractionResultWithBlocks(
-    [
-      'Ticket: 001234/25',
-      'Peso Nota Fiscal:',
-      ...blocks.map(({ text }) => text),
-      'Quebra: 18.670 kg',
-    ].join('\n'),
-    blocks,
+  return withOcrConfidence(
+    stubTextExtractionResultWithBlocks(
+      [
+        'Ticket: 001234/25',
+        'Peso Nota Fiscal:',
+        ...blocks.map(({ text }) => text),
+        'Quebra: 18.670 kg',
+      ].join('\n'),
+      blocks,
+    ),
   );
 };
 
@@ -349,6 +360,27 @@ describe('additional scale ticket layouts', () => {
     },
   );
 
+  it.each([
+    { duplicate: '12.391', rotated: false, weight: '12.390' },
+    { duplicate: '28.946', rotated: true, weight: '28.945' },
+  ])(
+    'should abstain when a boxed weighing row has a second weight (rotation=$rotated)',
+    async ({ duplicate, rotated, weight }) => {
+      const extraction = stubBoxedAvulsa(rotated);
+      const index = extraction.blocks.findIndex(({ text }) => text === weight);
+
+      extraction.blocks.splice(index, 0, {
+        ...extraction.blocks[index]!,
+        id: 'competing-weighing',
+        text: duplicate,
+      });
+
+      const result = await extract(extraction, [AVULSA_LAYOUT]);
+
+      expect(result.data.netWeight).toBeUndefined();
+    },
+  );
+
   it('should abstain when OCR swaps the detached net and first weighing', async () => {
     const extraction = stubBoxedAvulsa();
     const first = extraction.blocks.findIndex(({ text }) => text === '12.390');
@@ -488,6 +520,37 @@ describe('additional scale ticket layouts', () => {
     expect(result.data.netWeight).toBeUndefined();
   });
 
+  it.each([false, true])(
+    'should abstain for a competing value before a wide inline net center (rotation=%s)',
+    async (rotated) => {
+      const rows = WEIGHT_ROWS.map((row) =>
+        row.value === '18.670 kg'
+          ? { ...row, inline: true, value: '18.670 kg 22/04/2025 07:04' }
+          : row,
+      );
+      const extraction = stubTareGrossTicket(rows, rotated);
+      const net = extraction.blocks.find(({ text }) =>
+        text?.startsWith('Peso Líquido:'),
+      )!;
+
+      net.boundingBox = rotated
+        ? { height: 0.75, left: 0.48, top: 0.11, width: 0.012 }
+        : { height: 0.012, left: 0.11, top: 0.52, width: 0.75 };
+      extraction.blocks.push({
+        blockType: 'LINE',
+        boundingBox: rotated
+          ? { height: 0.06, left: 0.48, top: 0.3, width: 0.012 }
+          : { height: 0.012, left: 0.3, top: 0.52, width: 0.06 },
+        id: 'competing-inline-net',
+        text: '18.671 kg',
+      });
+
+      const result = await extract(extraction, [TARE_GROSS_LAYOUT]);
+
+      expect(result.data.netWeight).toBeUndefined();
+    },
+  );
+
   it('should keep complete legacy weighings when competing boxed markers are present', async () => {
     const extraction = stubTareGrossTicket();
 
@@ -503,6 +566,36 @@ describe('additional scale ticket layouts', () => {
     expect(result.layoutId).toBe('layout-1');
     expect(result.data.netWeight?.parsed.value).toBe(5000);
   });
+
+  it.each([
+    [AVULSA_LAYOUT, stubBoxedAvulsa(), '12.390'],
+    [TARE_GROSS_LAYOUT, stubTareGrossTicket(), '18.670 kg'],
+    [
+      TARE_GROSS_LAYOUT,
+      stubTareGrossTicket(
+        WEIGHT_ROWS.map((row) => ({
+          ...row,
+          inline: row.value === '18.670 kg',
+        })),
+      ),
+      'Peso Líquido: 18.670 kg',
+    ],
+  ] as const)(
+    'should abstain when a boxed OCR value lacks confidence in %s',
+    async (layout, extraction, weight) => {
+      const weightBlock = extraction.blocks.find(
+        ({ text }) => text === weight,
+      )!;
+
+      delete weightBlock.confidence;
+
+      const result = await extract(extraction, [layout]);
+
+      expect(result.data.netWeight).toBeUndefined();
+      expect(result.data.lowConfidenceFields).toContain('netWeight');
+      expect(result.reviewRequired).toBe(true);
+    },
+  );
 
   it.each([
     [AVULSA_LAYOUT, stubBoxedAvulsa(), '12.390'],

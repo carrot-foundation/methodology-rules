@@ -44,6 +44,7 @@ const matchesPrintedRows = (
   first: WeightRow,
   second: WeightRow,
   net: WeightRow,
+  tableLines: ReadingLine[],
 ): boolean => {
   const firstDate = first.label.boundingBox;
   const secondDate = second.label.boundingBox;
@@ -68,12 +69,40 @@ const matchesPrintedRows = (
     side * direction * (column(value.boundingBox) - column(label.boundingBox)) >
       0;
 
+  const columnWidth = (box: BoundingBox): number =>
+    upright ? box.width : box.height;
+  const hasUniqueWeight = ({ label, value }: WeightRow): boolean => {
+    const weightBox = value.boundingBox;
+
+    return (
+      weightBox !== undefined &&
+      matchesRow({ label, value }, -1) &&
+      !tableLines.some((candidate) => {
+        const box = candidate.boundingBox;
+
+        return (
+          candidate !== value &&
+          box !== undefined &&
+          WEIGHT_OBSERVATION.test(candidate.text) &&
+          matchesRow({ label, value: candidate }, -1) &&
+          Math.abs(column(box) - column(weightBox)) <
+            (columnWidth(box) + columnWidth(weightBox)) / 2
+        );
+      })
+    );
+  };
+
   // The weight column precedes the dates. The printed net follows its label.
-  return matchesRow(first, -1) && matchesRow(second, -1) && matchesRow(net, 1);
+  return (
+    hasUniqueWeight(first) && hasUniqueWeight(second) && matchesRow(net, 1)
+  );
 };
 
-const readRowWeight = ({ value }: WeightRow) =>
-  readWeighingTicketWeight(value.text, value.confidence);
+const readRowWeight = ({ value }: WeightRow, boxed: boolean) =>
+  readWeighingTicketWeight(
+    value.text,
+    boxed ? (value.confidence ?? 0) : undefined,
+  );
 
 const readNetWeight = (text: string, blocks: TextBlock[]) => {
   const boxedLines: ReadingLine[] = blocks.flatMap((block) =>
@@ -123,17 +152,16 @@ const readNetWeight = (text: string, blocks: TextBlock[]) => {
   const [firstRow, secondRow] = datedReadings;
   const netRow = { label: lines.at(net)!, value: netValues[0]! };
 
-  if (
-    boxedLines.length > 0 &&
-    !matchesPrintedRows(firstRow!, secondRow!, netRow)
-  ) {
+  const boxed = boxedLines.length > 0;
+
+  if (boxed && !matchesPrintedRows(firstRow!, secondRow!, netRow, tableLines)) {
     return;
   }
 
   return corroborateWeighingTicketNet(
-    readRowWeight(firstRow!),
-    readRowWeight(secondRow!),
-    readRowWeight(netRow),
+    readRowWeight(firstRow!, boxed),
+    readRowWeight(secondRow!, boxed),
+    readRowWeight(netRow, boxed),
     true,
   );
 };
