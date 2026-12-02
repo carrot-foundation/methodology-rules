@@ -251,6 +251,12 @@ describe('recycling-manifest-cross-validation.helpers', () => {
         },
         {
           appendToDate: '',
+          event: '73101',
+          printedNumber: '73101/2024.\n/7',
+          scenario: 'punctuation precedes the wrapped slash continuation',
+        },
+        {
+          appendToDate: '',
           event: '73101/20247',
           printedNumber: '73101/20247',
           scenario: 'the declared number has the continuation',
@@ -283,6 +289,9 @@ describe('recycling-manifest-cross-validation.helpers', () => {
       );
 
       it.each([
+        '+01',
+        '-01',
+        '−01',
         '101',
         '99/01',
         '99//01',
@@ -291,6 +300,7 @@ describe('recycling-manifest-cross-validation.helpers', () => {
         'ID-01',
         '31.01',
         '31..01',
+        '31:01',
       ])(
         'should report the mismatch when the printed issue day is %s',
         (printedDay) => {
