@@ -3,6 +3,8 @@ import type { NonEmptyString } from '@carrot-fndn/shared/types';
 import { createDocumentExtractor } from '@carrot-fndn/shared/document-extractor';
 import {
   stubTextExtractionResult,
+  stubTextExtractionResultWithBlocks,
+  type TextExtractionResult,
   type TextExtractor,
 } from '@carrot-fndn/shared/text-extractor';
 
@@ -19,7 +21,67 @@ const ALL_LAYOUTS = [
   'layout-1',
   'pesagem-manual',
   'toledo-guardian',
+  'net-invoice-comparison',
+  'peso-manual-columns',
 ] as NonEmptyString[];
+
+const INVOICE_LAYOUT = 'net-invoice-comparison';
+const MANUAL_COLUMNS_LAYOUT = 'peso-manual-columns';
+
+const stubInvoiceComparison = () =>
+  [
+    'Ticket de pesagem',
+    'ENTRADA',
+    'Data: 01/02/2025',
+    '28440',
+    'Peso (kg):',
+    'SAÍDA',
+    'Peso (kg):',
+    '13760',
+    'PESO LÍQUIDO (COMPARAR COM A NF)',
+    'Peso Líquido',
+    '14680',
+    '(Kg):',
+    'Peso da NF(kg): 14500',
+    'Diferença de origem(kg): 180',
+  ].join('\n');
+
+const MANUAL_LABELS = [
+  'PESO MANUAL',
+  'Entrada Balança:',
+  'Saída Balança:',
+  'Peso',
+];
+const MANUAL_COLUMNS = [
+  { column: 0.1, text: 'Entrada:' },
+  { column: 0.4, text: 'Saída:' },
+  { column: 0.7, text: 'Líquido:' },
+  { column: 0.85, text: '6.400' },
+  { column: 0.25, text: '19.825' },
+  { column: 0.55, text: '13.425' },
+];
+
+const stubManualColumns = (
+  entries: Array<{
+    column: number;
+    row?: number;
+    text: string;
+  }> = MANUAL_COLUMNS,
+  rotated = false,
+) =>
+  stubTextExtractionResultWithBlocks(
+    [...MANUAL_LABELS, ...entries.map(({ text }) => text)].join('\n'),
+    [
+      { blockType: 'PAGE', text: '' },
+      { text: 'Observação' },
+      ...entries.map(({ column, row = 0.5, text }) => ({
+        boundingBox: rotated
+          ? { height: 0.05, left: row, top: column, width: 0.01 }
+          : { height: 0.01, left: column, top: row, width: 0.05 },
+        text,
+      })),
+    ],
+  );
 
 describe('scale ticket layout selection', () => {
   const textExtractor: TextExtractor = {
@@ -27,13 +89,17 @@ describe('scale ticket layout selection', () => {
   };
   const extractor = createDocumentExtractor(textExtractor);
 
-  const extract = (rawText: string, layouts: NonEmptyString[]) =>
+  const extract = (
+    text: string | TextExtractionResult,
+    layouts: NonEmptyString[],
+  ) =>
     extractor.extract<ScaleTicketExtractedData>(
       { filePath: 'ticket.jpg' },
       {
         documentType: 'scaleTicket',
         layouts,
-        textExtractionResult: stubTextExtractionResult(rawText),
+        textExtractionResult:
+          typeof text === 'string' ? stubTextExtractionResult(text) : text,
       },
     );
 
@@ -74,5 +140,125 @@ describe('scale ticket layout selection', () => {
 
     expect(allLayouts).toEqual(layout1Only);
     expect(allLayouts.data.netWeight?.parsed.value).toBe(5000);
+  });
+
+  it('should read the net weight in the invoice comparison section', async () => {
+    const result = await extract(stubInvoiceComparison(), ALL_LAYOUTS);
+
+    expect(result.layoutId).toBe(INVOICE_LAYOUT);
+    expect(result.data.netWeight).toMatchObject({
+      confidence: 'high',
+      parsed: { unit: 'kg', value: 14_680 },
+    });
+  });
+
+  it('should read a corroborated weight when a weighing label is missing', async () => {
+    const text = stubInvoiceComparison()
+      .replace('Peso (kg):', 'Observação')
+      .replace('Peso (kg):\n13760', 'Peso (kg): 13.760 kg\n0')
+      .replace('Peso Líquido\n14680\n(Kg):', 'Peso Líquido (kg): 14.680');
+
+    const result = await extract(text, ALL_LAYOUTS.toReversed());
+
+    expect(result.layoutId).toBe(INVOICE_LAYOUT);
+    expect(result.data.netWeight?.parsed.value).toBe(14_680);
+  });
+
+  it.each([
+    ['a missing entry heading', 'ENTRADA', ''],
+    ['a missing exit heading', 'SAÍDA', ''],
+    ['a missing comparison heading', 'PESO LÍQUIDO (COMPARAR COM A NF)', ''],
+    [
+      'missing invoice boundaries',
+      'Peso da NF(kg): 14500\nDiferença de origem(kg): 180',
+      '',
+    ],
+    ['a missing net label', 'Peso Líquido\n', ''],
+    ['a mismatched net', '14680', '14681'],
+    ['a malformed weight', '14680', '14.68'],
+    ['an unsafe integer', '14680', '9007199254740993'],
+    ['zero net', '14680', '0'],
+  ])(
+    'should abstain for %s on an invoice comparison form',
+    async (_name, from, to) => {
+      const text = stubInvoiceComparison().replace(from, to);
+      const result = await extract(text, [INVOICE_LAYOUT]);
+
+      expect(result.data.netWeight).toBeUndefined();
+    },
+  );
+
+  it('should abstain when two invoice-comparison net candidates reconcile', async () => {
+    const text = stubInvoiceComparison()
+      .replace('28440', '28440\n42199')
+      .replace('Peso Líquido\n14680', 'Peso Líquido (kg): 14680\n28439');
+
+    const result = await extract(text, [INVOICE_LAYOUT]);
+
+    expect(result.data.netWeight).toBeUndefined();
+  });
+
+  it.each([false, true])(
+    'should read the net column in OCR line order with rotation=%s',
+    async (rotated) => {
+      const extraction = stubManualColumns(
+        [...MANUAL_COLUMNS, { column: 0.82, row: 0.56, text: '7.200' }],
+        rotated,
+      );
+
+      const result = await extract(extraction, ALL_LAYOUTS.toReversed());
+
+      expect(result.layoutId).toBe(MANUAL_COLUMNS_LAYOUT);
+      expect(result.data.netWeight).toMatchObject({
+        confidence: 'high',
+        parsed: { unit: 'kg', value: 6400 },
+      });
+    },
+  );
+
+  it.each([
+    ['missing net label', 'Líquido:', 'Observação:', 0.7, 0.5],
+    ['misordered exit column', 'Saída:', 'Saída:', 0.8, 0.5],
+    ['misaligned exit column', 'Saída:', 'Saída:', 0.4, 0.56],
+    ['unbalanced reading', '6.400', '6.600', 0.85, 0.5],
+    ['zero net', '6.400', '0', 0.85, 0.5],
+    ['missing entry value', '19.825', 'Observação', 0.25, 0.5],
+    ['missing exit value', '13.425', 'Observação', 0.55, 0.5],
+    ['missing net value', '6.400', 'Observação', 0.85, 0.5],
+  ])(
+    'should abstain for %s on a manual-column ticket',
+    async (_name, from, text, column, row) => {
+      const entries = MANUAL_COLUMNS.map((entry) =>
+        entry.text === from ? { column, row, text } : entry,
+      );
+
+      const result = await extract(stubManualColumns(entries), [
+        MANUAL_COLUMNS_LAYOUT,
+      ]);
+
+      expect(result.data.netWeight).toBeUndefined();
+    },
+  );
+
+  it('should abstain when more than one number overlaps the net column', async () => {
+    const extraction = stubManualColumns([
+      ...MANUAL_COLUMNS,
+      { column: 0.91, text: '7.200' },
+    ]);
+    const result = await extract(extraction, [MANUAL_COLUMNS_LAYOUT]);
+
+    expect(result.data.netWeight).toBeUndefined();
+  });
+
+  it('should abstain from a manually configured layout lacking its form signature', async () => {
+    const extraction = stubManualColumns();
+
+    extraction.rawText = extraction.rawText.replace(
+      'PESO MANUAL',
+      'OUTRO FORMULÁRIO',
+    );
+    const result = await extract(extraction, [MANUAL_COLUMNS_LAYOUT]);
+
+    expect(result.data.netWeight).toBeUndefined();
   });
 });
