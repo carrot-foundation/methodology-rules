@@ -43,9 +43,7 @@ export const createCdfTokenField = (
 
   const hasDatePrefix =
     isIssueDate &&
-    /[\p{L}\p{N}_](?:[.\p{Pd}]|[\p{Zs}\t]*\/[\p{Zs}\t]*)?$/u.test(
-      match.input.slice(0, start),
-    );
+    /(?:[\p{L}\p{N}_][.\p{Pd}]*|\/\s*)$/u.test(match.input.slice(0, start));
   const hasContinuation =
     /^(?:[.,;:"'\p{Pe}\p{Pf}]*(?=[^\s.,;:"'\p{Pe}\p{Pf}])|\s+\/)/u.test(
       match.input.slice(end),

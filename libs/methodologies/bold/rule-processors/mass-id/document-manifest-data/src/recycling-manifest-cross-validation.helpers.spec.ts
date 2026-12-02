@@ -282,7 +282,16 @@ describe('recycling-manifest-cross-validation.helpers', () => {
         },
       );
 
-      it.each(['101', '99/01', 'ID01', 'ID-01', '31.01'])(
+      it.each([
+        '101',
+        '99/01',
+        '99//01',
+        '99/\n01',
+        'ID01',
+        'ID-01',
+        '31.01',
+        '31..01',
+      ])(
         'should report the mismatch when the printed issue day is %s',
         (printedDay) => {
           const extraction = parser.parse(
