@@ -263,17 +263,25 @@ describe('CdfSinfatParser', () => {
 
     it.each([
       {
-        lines: ['CDF Alterado em: 07/01/2025', '31/12/2024'],
-        order: 'before',
+        lines: ['Declaração', 'CDF Alterado em: 07/01/2025', '31/12/2024'],
+        scenario: 'the alteration date first',
       },
       {
-        lines: ['31/12/2024', 'CDF Alterado em: 07/01/2025'],
-        order: 'after',
+        lines: ['Declaração', '31/12/2024', 'CDF Alterado em: 07/01/2025'],
+        scenario: 'the issue date first',
+      },
+      {
+        lines: ['Declaracao.', '31/12/2024', 'CDF Alterado em: 07/01/2025'],
+        scenario: 'a period after the heading',
+      },
+      {
+        lines: ['Declaração: 31/12/2024', 'CDF Alterado em: 07/01/2025'],
+        scenario: 'the issue date on the heading line',
       },
     ])(
-      'should read a bare declaration date with an alteration date $order it',
+      'should read a bare declaration date in an altered CDF with $scenario',
       ({ lines }) => {
-        const text = ['CDF 54321/2024', 'Declaração', ...lines].join('\n');
+        const text = ['CDF 54321/2024', ...lines].join('\n');
 
         expect(
           parser.parse(stubTextExtractionResult(text)).data.issueDate,

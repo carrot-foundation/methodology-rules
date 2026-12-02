@@ -36,7 +36,7 @@ const CDF_ALTERATION_LINE = /^[ \t]*CDF\s+Alterado\s+em\b[^\r\n]*/gim;
 const CDF_WRAPPED_ALTERATION_LINE =
   /^[ \t]*CDF\s+Alterado\s+em[ \t:]*\r?\n[ \t]*\d[^\r\n]*/gim;
 const CDF_ISSUE_DATE_PREFIX =
-  /^[ \t]*(?:(?!CDF\b)[a-z][a-z\d ./'’-]*,|Declaracao[ \t]*:?)\s*/gim;
+  /^[ \t]*(?:(?!CDF\b)[a-z][a-z\d ./'’-]*,|Declaracao[ \t]*[.:]?)\s*/gim;
 const CDF_NUMERIC_DATE = /\d{2}\/\d{2}\/\d{4}/g;
 
 const maskExceptWhitespace = (text: string): string =>
