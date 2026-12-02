@@ -191,6 +191,11 @@ describe('scale ticket layout selection', () => {
     ],
     ['a mismatched net', '14680', '14681'],
     [
+      'competing inline and detached net readings',
+      'Peso Líquido\n14680\n(Kg):',
+      'Peso Líquido: 14680 kg\n14681',
+    ],
+    [
       'two detached net readings',
       'Peso Líquido\n14680\n(Kg):',
       'Peso Líquido\n14680\n14681\n(Kg):',

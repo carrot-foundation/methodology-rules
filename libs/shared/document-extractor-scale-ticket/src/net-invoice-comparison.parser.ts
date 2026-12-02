@@ -44,7 +44,9 @@ const readPrintedNet = (lines: string[]): undefined | WeightReading => {
   const inline = lines.at(index)!.replace(NET_LABEL, '').trim();
 
   if (inline) {
-    return readWholeKilograms(inline);
+    return lines.some((line) => readWholeKilograms(line) !== undefined)
+      ? undefined
+      : readWholeKilograms(inline);
   }
 
   const detached = readUniqueWeight(lines);
