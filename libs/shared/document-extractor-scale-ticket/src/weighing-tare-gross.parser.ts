@@ -20,11 +20,13 @@ import {
 const TARE = /^(?:(?:peso|eso|so|o) )?tara:/im;
 const GROSS = /^(?:(?:peso|eso|so|o) )?bruto:/im;
 const NET = /^(?:(?:peso|eso|so|o) )?liquido:/im;
-const LOSS = /^quebra:/im;
-const INVOICE = /^peso nota fiscal:/im;
+const LOSS = /^quebra\b/im;
+const INVOICE = /^peso nota fiscal\b/im;
 const DATE_SUFFIX = / \d\d\/\d\d\//;
 const WEIGHT_WITH_UNIT = /^\d[\d.,]* ?kg$/i;
-const GROUPED_WEIGHT = /^\d{1,3}(?:\.\d\d\d)+$/;
+const WEIGHT_TEXT = /^\d[\d.,]*$/;
+const WEIGHT_SEPARATOR = /[.,]/;
+const LEGACY_WEIGHINGS = [/^pesagem inicial:/im, /^pesagem final:/im];
 
 type TextBlock = TextExtractionResult['blocks'][number];
 
@@ -40,7 +42,8 @@ const isTareGrossTicket = (text: string): boolean =>
   TARE.test(text) &&
   GROSS.test(text) &&
   NET.test(text) &&
-  (INVOICE.test(text) || LOSS.test(text));
+  (INVOICE.test(text) || LOSS.test(text)) &&
+  !LEGACY_WEIGHINGS.every((pattern) => pattern.test(text));
 
 const textPoints = (page: TextBlock[]): TextPoint[] =>
   page.flatMap(({ blockType, boundingBox, confidence, text }) => {
@@ -134,7 +137,8 @@ const readNetWeight = ({
       // Grouped values can lose their unit in a crop. A bare integer is
       // not enough to distinguish a weight from another numeric field.
       return forwardPosition(point) < boundary &&
-        (WEIGHT_WITH_UNIT.test(text) || GROUPED_WEIGHT.test(text))
+        (WEIGHT_WITH_UNIT.test(text) ||
+          (WEIGHT_SEPARATOR.test(text) && WEIGHT_TEXT.test(text)))
         ? [{ ...point, text }]
         : [];
     });

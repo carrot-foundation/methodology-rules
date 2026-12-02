@@ -258,19 +258,22 @@ describe('additional scale ticket layouts', () => {
     },
   );
 
-  it('should abstain when a separate reading competes with the net weight', async () => {
-    const extraction = stubTareGrossTicket();
+  it.each(['0 kg', '18,671', '18.671,0'])(
+    'should abstain when a separate %s reading competes with the net weight',
+    async (reading) => {
+      const extraction = stubTareGrossTicket();
 
-    extraction.blocks.push({
-      blockType: 'LINE',
-      boundingBox: { height: 0.012, left: 0.4, top: 0.52, width: 0.06 },
-      id: 'competing-net',
-      text: '0 kg',
-    });
-    const result = await extract(extraction, [TARE_GROSS_LAYOUT]);
+      extraction.blocks.push({
+        blockType: 'LINE',
+        boundingBox: { height: 0.012, left: 0.4, top: 0.52, width: 0.06 },
+        id: 'competing-net',
+        text: reading,
+      });
+      const result = await extract(extraction, [TARE_GROSS_LAYOUT]);
 
-    expect(result.data.netWeight).toBeUndefined();
-  });
+      expect(result.data.netWeight).toBeUndefined();
+    },
+  );
 
   it.each([
     'Peso Tara:',
@@ -439,7 +442,7 @@ describe('additional scale ticket layouts', () => {
     expect(result.data.netWeight?.parsed.value).toBe(18_670);
   });
 
-  it.each(['Peso Nota Fiscal:', 'Quebra:'])(
+  it.each(['Peso Nota Fiscal:', 'Peso Nota Fiscal', 'Quebra:', 'Quebra'])(
     'should abstain if the only detached value in the net row follows %s',
     async (label) => {
       const rows = WEIGHT_ROWS.map((row) =>
@@ -485,18 +488,33 @@ describe('additional scale ticket layouts', () => {
     expect(result.data.netWeight).toBeUndefined();
   });
 
+  it('should keep complete legacy weighings when competing boxed markers are present', async () => {
+    const extraction = stubTareGrossTicket();
+    extraction.rawText = [
+      stubLayout1TicketText(),
+      'Peso Tara:',
+      'Peso Bruto:',
+      'Peso Nota Fiscal:',
+    ].join('\n');
+
+    const result = await extract(extraction, [TARE_GROSS_LAYOUT, 'layout-1']);
+
+    expect(result.layoutId).toBe('layout-1');
+    expect(result.data.netWeight?.parsed.value).toBe(5000);
+  });
+
   it.each([
-    [AVULSA_LAYOUT, stubBoxedAvulsa(), ['28.945', '16.555']],
-    [TARE_GROSS_LAYOUT, stubTareGrossTicket(), ['29.230 kg', '18.670 kg']],
+    [AVULSA_LAYOUT, stubBoxedAvulsa(), '12.390'],
+    [AVULSA_LAYOUT, stubBoxedAvulsa(), '28.945'],
+    [AVULSA_LAYOUT, stubBoxedAvulsa(), '16.555'],
+    [TARE_GROSS_LAYOUT, stubTareGrossTicket(), '10.560 kg'],
+    [TARE_GROSS_LAYOUT, stubTareGrossTicket(), '29.230 kg'],
+    [TARE_GROSS_LAYOUT, stubTareGrossTicket(), '18.670 kg'],
   ] as const)(
     'should abstain on low-confidence corroborating OCR in %s',
-    async (layout, extraction, weights) => {
-      const lowConfidenceWeights = new Set<string>(weights);
-
+    async (layout, extraction, weight) => {
       extraction.blocks = extraction.blocks.map((block) =>
-        lowConfidenceWeights.has(block.text ?? '')
-          ? { ...block, confidence: 45 }
-          : block,
+        block.text === weight ? { ...block, confidence: 45 } : block,
       );
       const result = await extract(extraction, [layout]);
 
