@@ -13,7 +13,7 @@ import {
 import type { ScaleTicketExtractedData } from './scale-ticket.types';
 
 import {
-  findInvoiceComparisonSections,
+  findInvoiceComparisonLayout,
   INVOICE_COMPARISON_WEIGHING_LABEL,
 } from './net-invoice-comparison.layout';
 import {
@@ -43,9 +43,16 @@ const readPrintedNet = (lines: string[]): undefined | WeightReading => {
 
   const inline = lines.at(index)!.replace(NET_LABEL, '').trim();
 
-  return inline
-    ? readWholeKilograms(inline)
-    : readUniqueWeight(lines.slice(Math.max(0, index - 1), index + 2));
+  if (inline) {
+    return readWholeKilograms(inline);
+  }
+
+  const detached = readUniqueWeight(lines);
+
+  return detached &&
+    [lines[index + 1], lines[index - 1]].includes(detached.rawMatch)
+    ? detached
+    : undefined;
 };
 
 const readWeighingSection = (lines: string[]): undefined | WeightReading => {
@@ -96,7 +103,7 @@ export class ScaleTicketNetInvoiceComparisonParser implements DocumentParser<Sca
 
   getMatchScore({ rawText }: TextExtractionResult): number {
     return Number(
-      findInvoiceComparisonSections(stripAccents(rawText)) !== undefined,
+      findInvoiceComparisonLayout(stripAccents(rawText)) !== undefined,
     );
   }
 
@@ -104,7 +111,8 @@ export class ScaleTicketNetInvoiceComparisonParser implements DocumentParser<Sca
     extractionResult: TextExtractionResult,
   ): ExtractionOutput<ScaleTicketExtractedData> {
     const { blocks, rawText } = extractionResult;
-    const sections = findInvoiceComparisonSections(stripAccents(rawText));
+    const layout = findInvoiceComparisonLayout(stripAccents(rawText));
+    const sections = layout?.sections;
     const netWeight =
       sections &&
       !sections.hasRepeatedSection &&
@@ -120,7 +128,7 @@ export class ScaleTicketNetInvoiceComparisonParser implements DocumentParser<Sca
       allFields: ['netWeight'],
       confidenceFields: [netWeight],
       documentType: this.documentType,
-      matchScore: Number(sections !== undefined),
+      matchScore: Number(layout !== undefined),
       partialData: netWeight ? { netWeight } : {},
       rawText,
     });

@@ -190,7 +190,17 @@ describe('scale ticket layout selection', () => {
       'Peso (kg):\nilegível\nPeso (kg): 28440',
     ],
     ['a mismatched net', '14680', '14681'],
+    [
+      'two detached net readings',
+      'Peso Líquido\n14680\n(Kg):',
+      'Peso Líquido\n14680\n14681\n(Kg):',
+    ],
     ['a malformed weight', '14680', '14.68'],
+    [
+      'a detached number separated from the net label',
+      'Peso Líquido\n14680\n(Kg):',
+      'Peso Líquido\nObservação\n14680\n(Kg):',
+    ],
     ['an unsafe integer', '14680', '9007199254740993'],
     ['missing entry weight', '28440', 'Observação'],
     ['missing exit weight', '13760', 'Observação'],
@@ -305,6 +315,24 @@ describe('scale ticket layout selection', () => {
     expect(reversed).toEqual(forward);
   });
 
+  it.each(['ENTRADA', 'SAÍDA'])(
+    'should abstain on an invoice form missing the %s section heading',
+    async (heading) => {
+      const text = stubInvoiceComparison()
+        .replace(heading, 'Observação')
+        .replace('Peso Líquido\n14680\n(Kg):', 'Peso Líquido: 14681 kg');
+
+      const forward = await extract(text, ALL_LAYOUTS);
+      const reversed = await extract(text, ALL_LAYOUTS.toReversed());
+      const legacyOnly = await extract(text, ['layout-1']);
+
+      expect(forward.layoutId).toBe(INVOICE_LAYOUT);
+      expect(forward.data.netWeight).toBeUndefined();
+      expect(reversed).toEqual(forward);
+      expect(legacyOnly.data.netWeight).toBeUndefined();
+    },
+  );
+
   it('should abstain on an invoice form when only the legacy layout is configured', async () => {
     const text = stubInvoiceComparison().replace(
       'Peso Líquido\n14680\n(Kg):',
@@ -315,11 +343,13 @@ describe('scale ticket layout selection', () => {
     expect(result.data.netWeight).toBeUndefined();
   });
 
-  it('should preserve the legacy reading when only the invoice header is present', async () => {
+  it.each([
+    { headings: '', name: 'only the header' },
+    { headings: 'ENTRADA\nSAÍDA', name: 'the header and section headings' },
+  ])('should preserve the legacy reading for $name', async ({ headings }) => {
     const text = [
       stubLayout1TicketText(),
-      'ENTRADA',
-      'SAÍDA',
+      headings,
       'PESO LÍQUIDO (COMPARAR COM A NF)',
     ].join('\n');
     const result = await extract(text, ALL_LAYOUTS.toReversed());

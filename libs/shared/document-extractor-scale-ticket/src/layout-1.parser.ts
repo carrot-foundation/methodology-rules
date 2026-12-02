@@ -19,7 +19,7 @@ import type {
   WeightData,
 } from './scale-ticket.types';
 
-import { findInvoiceComparisonSections } from './net-invoice-comparison.layout';
+import { findInvoiceComparisonLayout } from './net-invoice-comparison.layout';
 
 const LAYOUT_1_PATTERNS = {
   finalDateTime: /Data \/ Hora:\s*(\d{2}\/\d{2}\/\d{4})\s+(\d{2}:\d{2})/,
@@ -189,7 +189,7 @@ export class ScaleTicketLayout1Parser implements DocumentParser<ScaleTicketExtra
 
     // Both forms can have a ticket heading and a kilogram net label.
     // Give the more specific form its own reconciliation path.
-    return findInvoiceComparisonSections(text)
+    return findInvoiceComparisonLayout(text)
       ? 0
       : calculateMatchScore(text, SIGNATURE_PATTERNS);
   }
