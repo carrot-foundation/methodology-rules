@@ -388,6 +388,23 @@ describe('additional scale ticket layouts', () => {
     },
   );
 
+  it('should keep a boxed reading when a different numeric column is far from the weight', async () => {
+    const extraction = stubBoxedAvulsa();
+    const index = extraction.blocks.findIndex(({ text }) => text === '12.390');
+
+    extraction.blocks.splice(index, 0, {
+      blockType: 'LINE',
+      boundingBox: { height: 0.012, left: 0.04, top: 0.41, width: 0.02 },
+      confidence: 99,
+      id: 'previous-column',
+      text: '27',
+    });
+
+    const result = await extract(extraction, [AVULSA_LAYOUT]);
+
+    expect(result.data.netWeight?.parsed.value).toBe(16_555);
+  });
+
   it('should abstain when OCR swaps the detached net and first weighing', async () => {
     const extraction = stubBoxedAvulsa();
     const first = extraction.blocks.findIndex(({ text }) => text === '12.390');

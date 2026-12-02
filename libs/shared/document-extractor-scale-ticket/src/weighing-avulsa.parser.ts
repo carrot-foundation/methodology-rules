@@ -61,26 +61,47 @@ const matchesPrintedRows = (
   const gap = row(secondDate) - row(firstDate);
   const direction = Math.sign(gap);
 
-  const matchesRow = ({ label, value }: WeightRow, side: number): boolean =>
-    label.boundingBox !== undefined &&
-    value.boundingBox !== undefined &&
-    Math.abs(row(value.boundingBox) - row(label.boundingBox)) <
-      Math.abs(gap) / 2 &&
-    side * direction * (column(value.boundingBox) - column(label.boundingBox)) >
-      0;
+  const matchesRow = (
+    label: BoundingBox,
+    value: BoundingBox,
+    side: number,
+  ): boolean =>
+    Math.abs(row(value) - row(label)) < Math.abs(gap) / 2 &&
+    side * direction * (column(value) - column(label)) > 0;
+  const hasUniqueWeight = (label: BoundingBox, value: ReadingLine): boolean => {
+    const weightBox = value.boundingBox;
 
-  const hasUniqueWeight = ({ label, value }: WeightRow): boolean =>
-    matchesRow({ label, value }, -1) &&
-    !tableLines.some(
-      (candidate) =>
+    if (!weightBox || !matchesRow(label, weightBox, -1)) {
+      return false;
+    }
+
+    const weightColumn = column(weightBox);
+    const dateDistance = Math.abs(column(label) - weightColumn);
+
+    // Mirror the spacing to the date so the preceding ordinal column
+    // stays separate from neighboring observations in the weight column.
+    return !tableLines.some((candidate) => {
+      const box = candidate.boundingBox;
+
+      return (
         candidate !== value &&
+        box !== undefined &&
         WEIGHT_OBSERVATION.test(candidate.text) &&
-        matchesRow({ label, value: candidate }, -1),
-    );
+        matchesRow(label, box, -1) &&
+        Math.abs(column(box) - weightColumn) < dateDistance
+      );
+    });
+  };
 
-  // The weight column precedes the dates. The printed net follows its label.
+  const netLabel = net.label.boundingBox;
+  const netWeight = net.value.boundingBox;
+
   return (
-    hasUniqueWeight(first) && hasUniqueWeight(second) && matchesRow(net, 1)
+    hasUniqueWeight(firstDate, first.value) &&
+    hasUniqueWeight(secondDate, second.value) &&
+    netLabel !== undefined &&
+    netWeight !== undefined &&
+    matchesRow(netLabel, netWeight, 1)
   );
 };
 
