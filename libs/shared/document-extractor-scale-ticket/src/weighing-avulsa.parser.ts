@@ -22,7 +22,7 @@ const NET_LABEL = /^peso liquido$/im;
 const INVOICE_LABEL = /^peso da n\.f\.$/im;
 const DATE_TIME = /^\d\d\/\d\d\/\d{4} \d\d:\d\d/;
 const WEIGHT_OBSERVATION = /^\d[\d.,]* ?(?:kg)?$/i;
-const WEIGHT_NOTATION = /[.,]|kg/i;
+const SHORT_BARE_NUMBER = /^\d{1,2}$/;
 
 const isAvulsaTicket = (text: string): boolean =>
   TITLE.test(text) && TABLE_HEADER.test(text) && INVOICE_LABEL.test(text);
@@ -69,19 +69,30 @@ const matchesPrintedRows = (
   ): boolean =>
     Math.abs(row(value) - row(label)) < Math.abs(gap) / 2 &&
     side * direction * (column(value) - column(label)) > 0;
-  const hasUniqueWeight = (label: BoundingBox, value: ReadingLine): boolean => {
-    const weightBox = value.boundingBox;
+  const firstWeight = first.value.boundingBox;
+  const secondWeight = second.value.boundingBox;
 
-    if (!weightBox || !matchesRow(label, weightBox, -1)) {
+  if (!firstWeight || !secondWeight) {
+    return false;
+  }
+
+  const weightColumnDistance = Math.max(
+    Math.abs(column(firstDate) - column(firstWeight)),
+    Math.abs(column(secondDate) - column(secondWeight)),
+  );
+  const hasUniqueWeight = (
+    label: BoundingBox,
+    value: ReadingLine,
+    weightBox: BoundingBox,
+  ): boolean => {
+    if (!matchesRow(label, weightBox, -1)) {
       return false;
     }
 
     const weightColumn = column(weightBox);
-    const dateDistance = Math.abs(column(label) - weightColumn);
-    const weightDigits = value.text.replaceAll(/\D/g, '').length;
 
-    // A weight-like value still competes when OCR moves the reading closest
-    // to the date. A short bare number can be a separate ordinal column.
+    // Use both rows to locate short bare numbers that could be ordinals.
+    // Other weight observations compete anywhere before the date in this row.
     return !tableLines.some((candidate) => {
       const box = candidate.boundingBox;
 
@@ -90,9 +101,8 @@ const matchesPrintedRows = (
         box !== undefined &&
         WEIGHT_OBSERVATION.test(candidate.text) &&
         matchesRow(label, box, -1) &&
-        (WEIGHT_NOTATION.test(candidate.text) ||
-          candidate.text.length >= weightDigits ||
-          Math.abs(column(box) - weightColumn) < dateDistance)
+        (!SHORT_BARE_NUMBER.test(candidate.text) ||
+          Math.abs(column(box) - weightColumn) < weightColumnDistance)
       );
     });
   };
@@ -101,8 +111,8 @@ const matchesPrintedRows = (
   const netWeight = net.value.boundingBox;
 
   return (
-    hasUniqueWeight(firstDate, first.value) &&
-    hasUniqueWeight(secondDate, second.value) &&
+    hasUniqueWeight(firstDate, first.value, firstWeight) &&
+    hasUniqueWeight(secondDate, second.value, secondWeight) &&
     netLabel !== undefined &&
     netWeight !== undefined &&
     matchesRow(netLabel, netWeight, 1)

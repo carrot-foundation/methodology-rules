@@ -344,14 +344,14 @@ describe('additional scale ticket layouts', () => {
     },
   );
 
-  it.each(['22/04/2025 06:12:34', '22/04/2025 07:04:20'])(
-    'should abstain when the date line %s lacks a bounding box',
-    async (date) => {
+  it.each(['22/04/2025 06:12:34', '22/04/2025 07:04:20', '12.390', '28.945'])(
+    'should abstain when the weighing line %s lacks a bounding box',
+    async (line) => {
       const extraction = stubBoxedAvulsa();
 
       extraction.blocks = extraction.blocks.map((block) =>
-        block.text === date
-          ? { blockType: 'LINE', id: block.id, text: date }
+        block.text === line
+          ? { blockType: 'LINE', id: block.id, text: line }
           : block,
       );
       const result = await extract(extraction, [AVULSA_LAYOUT]);
@@ -390,11 +390,12 @@ describe('additional scale ticket layouts', () => {
   );
 
   it.each([
-    { duplicate: '12.391', rotated: false, selected: '12.390' },
-    { duplicate: '12391', rotated: true, selected: '12390' },
+    { duplicate: '12.391', net: '16.555', rotated: false, selected: '12.390' },
+    { duplicate: '12391', net: '16.555', rotated: true, selected: '12390' },
+    { duplicate: '9999', net: '18.945', rotated: false, selected: '10000' },
   ])(
-    'should abstain when the last number moves closer to the date (rotation=$rotated)',
-    async ({ duplicate, rotated, selected }) => {
+    'should abstain when $selected moves closer to the date (rotation=$rotated)',
+    async ({ duplicate, net, rotated, selected }) => {
       const extraction = stubBoxedAvulsa(rotated);
       const index = extraction.blocks.findIndex(
         ({ text }) => text === '12.390',
@@ -403,7 +404,11 @@ describe('additional scale ticket layouts', () => {
       const date = extraction.blocks[index + 1]!;
       const weightBox = weight.boundingBox!;
       const dateBox = date.boundingBox!;
+      const printedNet = extraction.blocks.find(
+        ({ text }) => text === '16.555',
+      )!;
 
+      printedNet.text = net;
       weight.boundingBox = rotated
         ? { ...weightBox, top: 0.4 }
         : { ...weightBox, left: 0.4 };
