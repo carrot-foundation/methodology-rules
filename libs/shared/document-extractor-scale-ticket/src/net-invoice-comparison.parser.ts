@@ -12,13 +12,15 @@ import {
 
 import type { ScaleTicketExtractedData } from './scale-ticket.types';
 
-import { findInvoiceComparisonSections } from './net-invoice-comparison.layout';
+import {
+  findInvoiceComparisonSections,
+  INVOICE_COMPARISON_WEIGHING_LABEL,
+} from './net-invoice-comparison.layout';
 import {
   readWholeKilograms,
   type WeightReading,
 } from './scale-ticket-weight.helpers';
 
-const WEIGHING_LABEL = /^peso(?: \(kg\)|\(kg\))? ?:/i;
 const NET_LABEL = /^peso liquido\b(?: \(kg\)|\(kg\))? ?:?/i;
 
 const readUniqueWeight = (lines: string[]): undefined | WeightReading => {
@@ -48,13 +50,17 @@ const readPrintedNet = (lines: string[]): undefined | WeightReading => {
 
 const readWeighingSection = (lines: string[]): undefined | WeightReading => {
   const inline = lines
-    .filter((line) => WEIGHING_LABEL.test(line))
-    .map((line) => line.replace(WEIGHING_LABEL, '').trim())
+    .filter((line) => INVOICE_COMPARISON_WEIGHING_LABEL.test(line))
+    .map((line) => line.replace(INVOICE_COMPARISON_WEIGHING_LABEL, '').trim())
     .filter((text) => text.length > 0);
 
   // An unlabeled number can be a detached invoice identifier. Only
   // fall back to unlabeled text when the section contains one reading.
-  return inline.length > 0 ? readUniqueWeight(inline) : readUniqueWeight(lines);
+  if (inline.length === 0) {
+    return readUniqueWeight(lines);
+  }
+
+  return inline.length === 1 ? readWholeKilograms(inline[0]!) : undefined;
 };
 
 const readNetWeight = (
@@ -98,7 +104,7 @@ export class ScaleTicketNetInvoiceComparisonParser implements DocumentParser<Sca
     const sections = findInvoiceComparisonSections(stripAccents(rawText));
     const netWeight =
       sections &&
-      !sections.multipleComparisons &&
+      !sections.hasRepeatedSection &&
       blocksByPage(blocks).length === 1
         ? readNetWeight(
             sections.entryLines,

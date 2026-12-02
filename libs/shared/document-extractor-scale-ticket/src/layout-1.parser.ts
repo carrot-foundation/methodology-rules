@@ -201,7 +201,8 @@ export class ScaleTicketLayout1Parser implements DocumentParser<ScaleTicketExtra
     const text = stripAccents(rawText);
     const matchScore = this.getMatchScore(extractionResult);
 
-    const netWeightExtracted = extractNetWeight(text);
+    const netWeightExtracted =
+      matchScore > 0 ? extractNetWeight(text) : undefined;
     const transporterExtracted = extractTransporter(text);
     const initialWeightExtracted = extractWeightWithTimestamp(
       text,

@@ -99,10 +99,12 @@ const readPageNetWeight = (page: TextBlock[]): undefined | WeightReading => {
 
       const reading = readWholeKilograms(point.text);
 
-      return reading && reading.valueInKg > 0 ? [reading] : [];
+      return reading ? [reading] : [];
     });
 
-    return readings.length === 1 ? readings[0] : undefined;
+    return readings.length === 1 && readings[0]!.valueInKg > 0
+      ? readings[0]
+      : undefined;
   };
 
   const entryWeight = readColumn(0, exitPosition);

@@ -218,6 +218,16 @@ describe('scale ticket layout selection', () => {
     expect(result.data.netWeight).toBeUndefined();
   });
 
+  it('should abstain when a labeled weighing has two conflicting observations', async () => {
+    const text = stubInvoiceComparison().replace(
+      '28440\nPeso (kg):',
+      'Peso (kg): ilegível\nPeso (kg): 28440',
+    );
+    const result = await extract(text, [INVOICE_LAYOUT]);
+
+    expect(result.data.netWeight).toBeUndefined();
+  });
+
   it('should abstain when the invoice form has two unmatched weighing candidates', async () => {
     const text = stubInvoiceComparison().replace('28440', '28440\n28441');
     const result = await extract(text, [INVOICE_LAYOUT]);
@@ -232,6 +242,19 @@ describe('scale ticket layout selection', () => {
 
     expect(result.data.netWeight).toBeUndefined();
   });
+
+  it.each(['ENTRADA', 'SAÍDA'])(
+    'should abstain when a partial invoice form repeats its %s section',
+    async (heading) => {
+      const text = stubInvoiceComparison().replace(
+        heading,
+        `${heading}\nObservação\n${heading}`,
+      );
+      const result = await extract(text, [INVOICE_LAYOUT]);
+
+      expect(result.data.netWeight).toBeUndefined();
+    },
+  );
 
   it('should abstain when the weighing sections span pages', async () => {
     const extraction = stubTextExtractionResultWithBlocks(
@@ -260,6 +283,29 @@ describe('scale ticket layout selection', () => {
     expect(forward.layoutId).toBe(INVOICE_LAYOUT);
     expect(forward.data.netWeight).toBeUndefined();
     expect(reversed).toEqual(forward);
+  });
+
+  it('should abstain in both layout orders when the footer of an invoice form is cropped', async () => {
+    const text = stubInvoiceComparison()
+      .replace('Peso Líquido\n14680\n(Kg):', 'Peso Líquido: 14681 kg')
+      .split('\nPeso da NF')[0]!;
+
+    const forward = await extract(text, ALL_LAYOUTS);
+    const reversed = await extract(text, ALL_LAYOUTS.toReversed());
+
+    expect(forward.layoutId).toBe(INVOICE_LAYOUT);
+    expect(forward.data.netWeight).toBeUndefined();
+    expect(reversed).toEqual(forward);
+  });
+
+  it('should abstain on an invoice form when only the legacy layout is configured', async () => {
+    const text = stubInvoiceComparison().replace(
+      'Peso Líquido\n14680\n(Kg):',
+      'Peso Líquido: 14681 kg',
+    );
+    const result = await extract(text, ['layout-1']);
+
+    expect(result.data.netWeight).toBeUndefined();
   });
 
   it('should preserve the legacy reading when only the invoice header is present', async () => {
@@ -321,6 +367,16 @@ describe('scale ticket layout selection', () => {
     const extraction = stubManualColumns([
       ...MANUAL_COLUMNS,
       { column: 0.91, text: '7.200' },
+    ]);
+    const result = await extract(extraction, [MANUAL_COLUMNS_LAYOUT]);
+
+    expect(result.data.netWeight).toBeUndefined();
+  });
+
+  it('should abstain when zero and a positive reading overlap one weight column', async () => {
+    const extraction = stubManualColumns([
+      ...MANUAL_COLUMNS,
+      { column: 0.28, text: '0' },
     ]);
     const result = await extract(extraction, [MANUAL_COLUMNS_LAYOUT]);
 
