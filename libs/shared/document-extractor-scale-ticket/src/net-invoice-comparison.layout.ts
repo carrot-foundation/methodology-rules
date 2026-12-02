@@ -22,21 +22,25 @@ export const findInvoiceComparisonLayout = (
   const lines = text
     .split('\n')
     .map((line) => line.trim().replaceAll(/\s+/g, ' '));
-  const comparison = lines.findIndex((line) => COMPARISON_HEADER.test(line));
+  const comparisonHeaders = lines.flatMap((line, index) =>
+    COMPARISON_HEADER.test(line) ? [index] : [],
+  );
+  const [firstComparison] = comparisonHeaders;
 
-  if (comparison === -1) {
+  if (firstComparison === undefined) {
     return undefined;
   }
 
   const invoice = lines.findIndex(
-    (line, index) => index > comparison && INVOICE_LABEL.test(line),
+    (line, index) => index > firstComparison && INVOICE_LABEL.test(line),
   );
   const entry = lines.findIndex((line) => ENTRY_HEADER.test(line));
   const exit = lines.findIndex(
     (line, index) => index > entry && EXIT_HEADER.test(line),
   );
+  const comparison = comparisonHeaders.find((index) => index > exit);
 
-  if (entry === -1 || exit === -1 || exit > comparison) {
+  if (entry === -1 || exit === -1 || comparison === undefined) {
     return invoice === -1 ? undefined : {};
   }
 
@@ -52,7 +56,11 @@ export const findInvoiceComparisonLayout = (
     return undefined;
   }
 
-  const body = lines.slice(entry, invoice === -1 ? comparison + 1 : invoice);
+  const hasInvoiceAfterComparison = invoice > comparison;
+  const body = lines.slice(
+    entry,
+    hasInvoiceAfterComparison ? invoice : comparison + 1,
+  );
 
   return {
     sections: {
@@ -61,10 +69,10 @@ export const findInvoiceComparisonLayout = (
       hasRepeatedSection:
         [ENTRY_HEADER, EXIT_HEADER].some(
           (heading) => body.filter((line) => heading.test(line)).length > 1,
-        ) ||
-        lines.findLastIndex((line) => COMPARISON_HEADER.test(line)) !==
-          comparison,
-      netLines: invoice === -1 ? [] : lines.slice(comparison + 1, invoice),
+        ) || comparisonHeaders.length > 1,
+      netLines: hasInvoiceAfterComparison
+        ? lines.slice(comparison + 1, invoice)
+        : [],
     },
   };
 };

@@ -315,6 +315,20 @@ describe('scale ticket layout selection', () => {
     expect(reversed).toEqual(forward);
   });
 
+  it('should abstain when a cropped invoice form repeats its comparison heading before weighing', async () => {
+    const text = stubInvoiceComparison()
+      .replace('ENTRADA', 'PESO LÍQUIDO (COMPARAR COM A NF)\nENTRADA')
+      .replace('Peso Líquido\n14680\n(Kg):', 'Peso Líquido: 14681 kg')
+      .split('\nPeso da NF')[0]!;
+
+    const forward = await extract(text, ALL_LAYOUTS);
+    const reversed = await extract(text, ALL_LAYOUTS.toReversed());
+
+    expect(forward.data.netWeight).toBeUndefined();
+    expect(forward.layoutId).toBe(INVOICE_LAYOUT);
+    expect(reversed).toEqual(forward);
+  });
+
   it.each(['ENTRADA', 'SAÍDA'])(
     'should abstain on an invoice form missing the %s section heading',
     async (heading) => {
