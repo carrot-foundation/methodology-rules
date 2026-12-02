@@ -232,6 +232,12 @@ describe('recycling-manifest-cross-validation.helpers', () => {
         },
         {
           appendToDate: '',
+          event: '73101',
+          printedNumber: '73101/2024 /7',
+          scenario: 'the printed number has a spaced slash continuation',
+        },
+        {
+          appendToDate: '',
           event: '73101/20247',
           printedNumber: '73101/20247',
           scenario: 'the declared number has the continuation',
@@ -263,27 +269,31 @@ describe('recycling-manifest-cross-validation.helpers', () => {
         },
       );
 
-      it('should report the mismatch when the printed issue day has a third digit', () => {
-        const extraction = parser.parse(
-          stubTextExtractionResult(
-            `CDF 73101/2024\n${printedDate.replace('01', '101')}`,
-          ),
-        );
-        const result = validateCdfExtractedData(extraction, {
-          ...baseEventData,
-          documentNumber: '73101',
-        });
+      it.each(['101', '99/01', 'ID01', '31.01'])(
+        'should report the mismatch when the printed issue day is %s',
+        (printedDay) => {
+          const extraction = parser.parse(
+            stubTextExtractionResult(
+              `CDF 73101/2024\n${printedDate.replace('01', printedDay)}`,
+            ),
+          );
+          const result = validateCdfExtractedData(extraction, {
+            ...baseEventData,
+            documentNumber: '73101',
+          });
 
-        expect(result.failReasons?.map(({ code }) => code)).toContain(
-          'DOCUMENT_NUMBER_MISMATCH',
-        );
-      });
+          expect(result.failReasons?.map(({ code }) => code)).toContain(
+            'DOCUMENT_NUMBER_MISMATCH',
+          );
+        },
+      );
 
       it.each(['73101', '73101/2024'])(
         'should match declared %s when punctuation follows the printed number',
         (documentNumber) => {
+          const punctuatedDate = printedDate.replace(/01[\s\S]*$/, '($&)');
           const extraction = parser.parse(
-            stubTextExtractionResult(`CDF 73101/2024.\n${printedDate}`),
+            stubTextExtractionResult(`(CDF 73101/2024).\n${punctuatedDate}`),
           );
           const result = validateCdfExtractedData(extraction, {
             ...baseEventData,

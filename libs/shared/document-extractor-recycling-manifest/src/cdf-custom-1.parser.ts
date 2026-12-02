@@ -448,7 +448,10 @@ export class CdfCustom1Parser implements DocumentParser<CdfExtractedData> {
       const formatted = parseLongDate(match[1], match[2], match[3]);
 
       if (formatted) {
-        partialData.issueDate = createCdfTokenField(match, match[0], formatted);
+        partialData.issueDate = createCdfTokenField(match, match[0], {
+          isIssueDate: true,
+          parsed: formatted,
+        });
       }
     }
   }

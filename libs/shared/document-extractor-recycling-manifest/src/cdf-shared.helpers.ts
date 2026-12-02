@@ -32,15 +32,27 @@ import {
 export const createCdfTokenField = (
   match: RegExpExecArray,
   token: string,
-  parsed = token,
+  {
+    isIssueDate = false,
+    parsed = token,
+  }: { isIssueDate?: boolean; parsed?: string } = {},
 ): CdfTokenField => {
   const start = match.index + match[0].lastIndexOf(token);
   const end = start + token.length;
   const field = createHighConfidenceField(parsed, match[0]);
 
+  const hasDatePrefix =
+    isIssueDate &&
+    /(?:[\p{L}\d_]|\d(?:[.-]|[ \t]*\/[ \t]*))$/u.test(
+      match.input.slice(0, start),
+    );
+  const hasContinuation =
+    /^(?:[.,;:\p{Pe}]*(?=[^\s.,;:\p{Pe}])|[ \t]+\/)/u.test(
+      match.input.slice(end),
+    );
+
   // Keep the existing extracted value for exact comparisons and record when it came from part of a token.
-  return /\d/.test(match.input.charAt(start - 1)) ||
-    /^[.,;:]*(?=[^\s.,;:])/.test(match.input.slice(end))
+  return hasDatePrefix || hasContinuation
     ? { ...field, hasIncompleteToken: true }
     : field;
 };
@@ -349,6 +361,7 @@ export const parseCdfDocument = (
       partialData.issueDate = createCdfTokenField(
         issueDateMatch,
         issueDateMatch[1],
+        { isIssueDate: true },
       );
 
       break;
