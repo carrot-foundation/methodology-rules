@@ -30,7 +30,7 @@ const CDF_SINFAT_CONFIG: CdfParseConfig = {
     /MTRs?\s+incluidos\s*\n([\s\S]*?)(?=\nNome\s+do\s+Responsavel|$)/i,
   patterns: {
     // eslint-disable-next-line sonarjs/slow-regex
-    documentNumber: /CDF\s*(?:n[°º])?\s*:?\s*(\d+(?:\/\S*)?)/i,
+    documentNumber: /CDF\s*(?:n[°º])?\s*:?\s*(\d+(?:\/\d{2,4})?)/i,
     // eslint-disable-next-line sonarjs/slow-regex
     environmentalLicense: /Licenca\s*Ambiental\s*:?\s*([a-z0-9\-/]+)/i,
 

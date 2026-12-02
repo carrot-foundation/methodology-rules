@@ -70,6 +70,22 @@ describe('CdfSinirParser', () => {
   ].join('\n');
 
   describe('parse', () => {
+    it('should flag partial tokens while preserving the number and date read', () => {
+      const text = 'CDF 73101/20247\nDeclaração\n101/01/2024';
+      const { data } = parser.parse(stubTextExtractionResult(text));
+
+      expect(data.documentNumber).toMatchObject({
+        confidence: 'high',
+        hasIncompleteToken: true,
+        parsed: '73101/2024',
+      });
+      expect(data.issueDate).toMatchObject({
+        confidence: 'high',
+        hasIncompleteToken: true,
+        parsed: '01/01/2024',
+      });
+    });
+
     it('should parse all fields from a valid SINIR CDF document', () => {
       const result = parser.parse(stubTextExtractionResult(validSinirCdfText));
 

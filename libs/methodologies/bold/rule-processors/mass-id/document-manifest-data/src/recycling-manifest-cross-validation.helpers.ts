@@ -100,6 +100,9 @@ const buildCdfPassMessage = (
 export const validateCdfExtractedData = (
   extractionResult: ExtractionOutput<BaseExtractedData>,
   eventData: CdfCrossValidationEventData,
+  {
+    allowOmittedCdfIssueYear = true,
+  }: { allowOmittedCdfIssueYear?: boolean } = {},
 ): CrossValidationResponse => {
   const extractedData = extractionResult.data as CdfExtractedData;
 
@@ -127,7 +130,9 @@ export const validateCdfExtractedData = (
   );
 
   const cdfIssueYear =
-    extractedData.issueDate?.confidence === 'high'
+    allowOmittedCdfIssueYear &&
+    extractedData.issueDate?.confidence === 'high' &&
+    !extractedData.issueDate.hasIncompleteToken
       ? /^(\d{4})-/.exec(
           normalizeDateToISO(extractedData.issueDate.parsed) ?? '',
         )?.[1]
@@ -140,6 +145,7 @@ export const validateCdfExtractedData = (
       compareFn: (extracted, event) =>
         extracted === event ||
         (cdfIssueYear !== undefined &&
+          !extractedData.documentNumber?.hasIncompleteToken &&
           extracted === `${event}/${cdfIssueYear}`) ||
         (hasRecyclingManifestException(
           eventData.approvedExceptions,
