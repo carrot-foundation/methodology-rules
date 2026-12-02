@@ -35,26 +35,29 @@ export const hasCdfAlterationNotice = (text: string): boolean =>
 const CDF_ALTERATION_LINE = /^[ \t]*CDF\s+Alterado\s+em\b[^\r\n]*/gim;
 const CDF_WRAPPED_ALTERATION_LINE =
   /^[ \t]*CDF\s+Alterado\s+em[ \t:]*\r?\n[ \t]*\d[^\r\n]*/gim;
-const CDF_ISSUE_DATE_PLACE = /^[ \t]*(?!CDF\b)[a-z][a-z\d ./'’-]*,\s*/gim;
+const CDF_ISSUE_DATE_PREFIX =
+  /^[ \t]*(?:(?!CDF\b)[a-z][a-z\d ./'’-]*,|Declaracao[ \t]*:?)\s*/gim;
 const CDF_NUMERIC_DATE = /\d{2}\/\d{2}\/\d{4}/g;
 
 const maskExceptWhitespace = (text: string): string =>
   text.replaceAll(/\S/g, ' ');
 
 const maskNonIssueDates = (text: string): string => {
-  const placeDateOffsets = new Set(
+  const textWithoutAlteration = text
+    .replaceAll(CDF_WRAPPED_ALTERATION_LINE, maskExceptWhitespace)
+    .replaceAll(CDF_ALTERATION_LINE, maskExceptWhitespace);
+  const issueDateOffsets = new Set(
     Array.from(
-      text.matchAll(CDF_ISSUE_DATE_PLACE),
-      (place) => place.index + place[0].length,
+      textWithoutAlteration.matchAll(CDF_ISSUE_DATE_PREFIX),
+      (prefix) => prefix.index + prefix[0].length,
     ),
   );
 
-  return text
-    .replaceAll(CDF_WRAPPED_ALTERATION_LINE, maskExceptWhitespace)
-    .replaceAll(CDF_ALTERATION_LINE, maskExceptWhitespace)
-    .replaceAll(CDF_NUMERIC_DATE, (date, offset: number) =>
-      placeDateOffsets.has(offset) ? date : maskExceptWhitespace(date),
-    );
+  return textWithoutAlteration.replaceAll(
+    CDF_NUMERIC_DATE,
+    (date, offset: number) =>
+      issueDateOffsets.has(offset) ? date : maskExceptWhitespace(date),
+  );
 };
 
 export const createCdfTokenField = (

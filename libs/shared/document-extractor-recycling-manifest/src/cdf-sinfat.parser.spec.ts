@@ -261,6 +261,26 @@ describe('CdfSinfatParser', () => {
       expect(result.data.issueDate?.parsed).toBe('15/06/2024');
     });
 
+    it.each([
+      {
+        lines: ['CDF Alterado em: 07/01/2025', '31/12/2024'],
+        order: 'before',
+      },
+      {
+        lines: ['31/12/2024', 'CDF Alterado em: 07/01/2025'],
+        order: 'after',
+      },
+    ])(
+      'should read a bare declaration date with an alteration date $order it',
+      ({ lines }) => {
+        const text = ['CDF 54321/2024', 'Declaração', ...lines].join('\n');
+
+        expect(
+          parser.parse(stubTextExtractionResult(text)).data.issueDate,
+        ).toMatchObject({ confidence: 'high', parsed: '31/12/2024' });
+      },
+    );
+
     it('should extract generator taxId when it is a CPF', () => {
       const text = [
         'CDF nº 100/2023',
