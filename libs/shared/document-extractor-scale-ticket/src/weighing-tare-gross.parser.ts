@@ -2,10 +2,8 @@ import type { TextExtractionResult } from '@carrot-fndn/shared/text-extractor';
 
 import {
   blocksByPage,
-  createHighConfidenceField,
   type DocumentParser,
   type ExtractionOutput,
-  finalizeExtraction,
   registerParser,
   stripAccents,
 } from '@carrot-fndn/shared/document-extractor';
@@ -13,6 +11,8 @@ import {
 import type { ScaleTicketExtractedData } from './scale-ticket.types';
 
 import {
+  corroborateWeighingTicketNet,
+  finalizeWeighingTicket,
   readWeighingTicketWeight,
   type WeightReading,
 } from './weighing-ticket-weight.helpers';
@@ -154,21 +154,11 @@ const readNetWeight = ({
       : undefined;
   };
 
-  const tare = readRow(tareLabel, TARE);
-  const gross = readRow(grossLabel, GROSS);
-  const net = readRow(netLabel, NET);
-
-  return tare &&
-    gross &&
-    net &&
-    tare.valueInKg > 0 &&
-    net.valueInKg > 0 &&
-    gross.valueInKg - tare.valueInKg === net.valueInKg
-    ? createHighConfidenceField(
-        { unit: 'kg', value: net.valueInKg },
-        net.rawMatch,
-      )
-    : undefined;
+  return corroborateWeighingTicketNet(
+    readRow(tareLabel, TARE),
+    readRow(grossLabel, GROSS),
+    readRow(netLabel, NET),
+  );
 };
 
 export class ScaleTicketTareGrossParser implements DocumentParser<ScaleTicketExtractedData> {
@@ -185,16 +175,13 @@ export class ScaleTicketTareGrossParser implements DocumentParser<ScaleTicketExt
   ): ExtractionOutput<ScaleTicketExtractedData> {
     const { rawText } = extractionResult;
     const ticket = findTicket(extractionResult);
-    const netWeight = ticket ? readNetWeight(ticket) : undefined;
+    const reading = ticket ? readNetWeight(ticket) : undefined;
 
-    return finalizeExtraction<ScaleTicketExtractedData>({
-      allFields: ['netWeight'],
-      confidenceFields: [netWeight],
-      documentType: this.documentType,
-      matchScore: Number(ticket !== undefined),
-      partialData: netWeight ? { netWeight } : {},
+    return finalizeWeighingTicket(
       rawText,
-    });
+      Number(ticket !== undefined),
+      reading,
+    );
   }
 }
 

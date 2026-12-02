@@ -490,6 +490,7 @@ describe('additional scale ticket layouts', () => {
 
   it('should keep complete legacy weighings when competing boxed markers are present', async () => {
     const extraction = stubTareGrossTicket();
+
     extraction.rawText = [
       stubLayout1TicketText(),
       'Peso Tara:',
@@ -519,6 +520,8 @@ describe('additional scale ticket layouts', () => {
       const result = await extract(extraction, [layout]);
 
       expect(result.data.netWeight).toBeUndefined();
+      expect(result.data.lowConfidenceFields).toContain('netWeight');
+      expect(result.reviewRequired).toBe(true);
     },
   );
 });

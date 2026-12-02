@@ -2,17 +2,19 @@ import type { TextExtractionResult } from '@carrot-fndn/shared/text-extractor';
 
 import {
   blocksByPage,
-  createHighConfidenceField,
   type DocumentParser,
   type ExtractionOutput,
-  finalizeExtraction,
   registerParser,
   stripAccents,
 } from '@carrot-fndn/shared/document-extractor';
 
 import type { ScaleTicketExtractedData } from './scale-ticket.types';
 
-import { readWeighingTicketWeight } from './weighing-ticket-weight.helpers';
+import {
+  corroborateWeighingTicketNet,
+  finalizeWeighingTicket,
+  readWeighingTicketWeight,
+} from './weighing-ticket-weight.helpers';
 
 const TITLE = /^pesagem avulsa$/im;
 const TABLE_HEADER = /^pesagem$/im;
@@ -128,22 +130,12 @@ const readNetWeight = (text: string, blocks: TextBlock[]) => {
     return;
   }
 
-  const first = readRowWeight(firstRow!);
-  const second = readRowWeight(secondRow!);
-  const printedNet = readRowWeight(netRow);
-
-  return first &&
-    second &&
-    printedNet &&
-    first.valueInKg > 0 &&
-    second.valueInKg > 0 &&
-    printedNet.valueInKg > 0 &&
-    Math.abs(first.valueInKg - second.valueInKg) === printedNet.valueInKg
-    ? createHighConfidenceField(
-        { unit: 'kg', value: printedNet.valueInKg },
-        printedNet.rawMatch,
-      )
-    : undefined;
+  return corroborateWeighingTicketNet(
+    readRowWeight(firstRow!),
+    readRowWeight(secondRow!),
+    readRowWeight(netRow),
+    true,
+  );
 };
 
 export class ScaleTicketPesagemAvulsaParser implements DocumentParser<ScaleTicketExtractedData> {
@@ -163,17 +155,10 @@ export class ScaleTicketPesagemAvulsaParser implements DocumentParser<ScaleTicke
   ): ExtractionOutput<ScaleTicketExtractedData> {
     const { blocks, rawText } = extractionResult;
     const matchScore = this.getMatchScore(extractionResult);
-    const netWeight =
+    const reading =
       matchScore > 0 ? readNetWeight(stripAccents(rawText), blocks) : undefined;
 
-    return finalizeExtraction<ScaleTicketExtractedData>({
-      allFields: ['netWeight'],
-      confidenceFields: [netWeight],
-      documentType: this.documentType,
-      matchScore,
-      partialData: netWeight ? { netWeight } : {},
-      rawText,
-    });
+    return finalizeWeighingTicket(rawText, matchScore, reading);
   }
 }
 
