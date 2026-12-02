@@ -60,7 +60,11 @@ const collectAnchors = (
   return anchors;
 };
 
-const fillGroup = (primary: FieldGroup, textLayer: FieldGroup): FieldGroup => {
+const fillGroup = (
+  primary: FieldGroup,
+  textLayer: FieldGroup,
+  textLayerBlankFields: readonly string[] = [],
+): FieldGroup => {
   const merged = { ...primary };
 
   for (const [key, candidate] of Object.entries(textLayer)) {
@@ -68,9 +72,20 @@ const fillGroup = (primary: FieldGroup, textLayer: FieldGroup): FieldGroup => {
     const current = primary[key];
 
     if (isExtractedField(candidate)) {
+      // Reconcile an explicit blank only when OCR found the label but no value.
+      const confirmsBlank =
+        textLayerBlankFields.includes(key) &&
+        candidate.blank === true &&
+        isExtractedField(current) &&
+        current.blank !== true &&
+        current.confidence === 'low' &&
+        current.parsed === '' &&
+        current.rawMatch === undefined;
+
       if (
-        isReadWithHighConfidence(candidate) &&
-        !isReadWithHighConfidence(current)
+        confirmsBlank ||
+        (isReadWithHighConfidence(candidate) &&
+          !isReadWithHighConfidence(current))
       ) {
         // eslint-disable-next-line security/detect-object-injection
         merged[key] = candidate;
@@ -89,10 +104,12 @@ const fillGroup = (primary: FieldGroup, textLayer: FieldGroup): FieldGroup => {
 export const mergeTextLayerFields = <T extends BaseExtractedData>(
   primary: T,
   textLayer: T,
+  textLayerBlankFields?: readonly string[],
 ): TextLayerMergeResult<T> => {
   const merged = fillGroup(
     primary as unknown as FieldGroup,
     textLayer as unknown as FieldGroup,
+    textLayerBlankFields,
   );
 
   if (isDeepStrictEqual(merged, primary)) {

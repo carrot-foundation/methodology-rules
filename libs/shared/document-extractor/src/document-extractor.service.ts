@@ -146,7 +146,11 @@ export class DocumentExtractor implements DocumentExtractorService {
       const textLayerData = parser.parse(
         normalizeAccents(await this.textLayerExtractor.extractText(input)),
       ).data;
-      const merge = mergeTextLayerFields(output.data, textLayerData);
+      const merge = mergeTextLayerFields(
+        output.data,
+        textLayerData,
+        parser.textLayerBlankFields,
+      );
 
       logger.info(
         {

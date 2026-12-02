@@ -83,6 +83,37 @@ describe('PdfTextLayerExtractor', () => {
     ]);
   });
 
+  it('should report raster and drawing regions alongside visible text on the same page', async () => {
+    const document = await PDFDocument.create();
+    const page = document.addPage([600, 800]);
+    const font = await document.embedFont(StandardFonts.Helvetica);
+    const [image] = await document.embedPdf(await stubImageOnlyPdf());
+
+    page.drawText('Text label', { font, size: 10, x: 40, y: 740 });
+    page.drawPage(image!, { height: 40, width: 60, x: 120, y: 600 });
+    page.drawRectangle({ height: 20, width: 60, x: 300, y: 600 });
+
+    const result = await extractor.extractText({
+      filePath: await writePdf(await document.save()),
+    });
+
+    expect(result.rawText).toBe('Text label');
+    const bounds = result.blocks.find(
+      ({ blockType }) => blockType === 'IMAGE',
+    )?.boundingBox;
+    expect(bounds?.left).toBeCloseTo(0.2);
+    expect(bounds?.top).toBeCloseTo(0.2);
+    expect(bounds?.width).toBeCloseTo(0.1);
+    expect(bounds?.height).toBeCloseTo(0.05);
+    const drawing = result.blocks.find(
+      ({ blockType }) => blockType === 'DRAWING',
+    )?.boundingBox;
+    expect(drawing?.left).toBeCloseTo(0.5);
+    expect(drawing?.top).toBeCloseTo(0.225);
+    expect(drawing?.width).toBeCloseTo(0.1);
+    expect(drawing?.height).toBeCloseTo(0.025);
+  });
+
   it('should read the document from S3', async () => {
     s3ClientMock.on(GetObjectCommand).resolves({
       Body: sdkStreamMixin(

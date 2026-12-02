@@ -11,6 +11,7 @@ import {
   type StubPdfLine,
   stubPdfWithLines,
   stubTextExtractionResult,
+  stubTextExtractionResultWithBlocks,
 } from '@carrot-fndn/shared/text-extractor';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -18,6 +19,7 @@ import path from 'node:path';
 
 import type { MtrExtractedData } from './transport-manifest.types';
 
+import { MtrSigorParser } from './mtr-sigor.parser';
 import { MtrSinfatParser } from './mtr-sinfat.parser';
 
 const GENERATOR_TAX_ID = '12.345.678/0001-90';
@@ -211,5 +213,267 @@ describe('MTR PDF text-layer fallback', () => {
       await extractOcrOnly(),
     );
     await expect(textLayerSpy.mock.results[0]?.value).rejects.toThrow();
+  });
+});
+
+describe('SIGOR transport date in the PDF text layer', () => {
+  const dateLabel = {
+    boundingBox: { height: 0.01, left: 0.71, top: 0.38, width: 0.12 },
+    text: 'Data do transporte:',
+  };
+  const signatureLabel = {
+    boundingBox: { height: 0.01, left: 0.73, top: 0.43, width: 0.14 },
+    text: 'assinatura do responsável',
+  };
+  type SigorLine = Parameters<
+    typeof stubTextExtractionResultWithBlocks
+  >[1][number] & {
+    confidence?: number;
+  };
+  const toExtraction = (lines: SigorLine[], number = '12345') => {
+    const extraction = stubTextExtractionResultWithBlocks(
+      [`MTR n° ${number}`, 'CETESB', ...lines.map(({ text }) => text)].join(
+        '\n',
+      ),
+      lines,
+    );
+
+    return {
+      ...extraction,
+      blocks: extraction.blocks.map((block, index) => ({
+        ...block,
+        confidence: lines.at(index)?.confidence ?? 99,
+      })),
+    };
+  };
+
+  beforeEach(() => {
+    clearRegistry();
+    registerParser('transportManifest', 'mtr-sigor', MtrSigorParser);
+  });
+
+  const extract = (
+    ocr: ReturnType<typeof toExtraction>,
+    textLayer = toExtraction([dateLabel, signatureLabel]),
+  ) =>
+    createDocumentExtractor(
+      { extractText: () => Promise.resolve(ocr) },
+      { extractText: () => Promise.resolve(textLayer) },
+    ).extract<MtrExtractedData>(
+      { filePath: 'unused' },
+      {
+        documentType: 'transportManifest',
+        layouts: ['mtr-sigor' as NonEmptyString],
+      },
+    );
+
+  it('should confirm a blank transport date when OCR cannot bound the date label', async () => {
+    const ocr = toExtraction([dateLabel]);
+
+    const ocrData = new MtrSigorParser().parse(ocr).data;
+
+    expect(ocrData.transportDate).toEqual({ confidence: 'low', parsed: '' });
+    expect(ocrData.blankFields).toBeUndefined();
+    expect(ocrData.lowConfidenceFields).toContain('transportDate');
+
+    const result = await extract(ocr);
+
+    expect(result.data.transportDate).toEqual({
+      blank: true,
+      confidence: 'low',
+      parsed: '',
+    });
+    expect(result.data.blankFields).toContain('transportDate');
+    expect(result.data.lowConfidenceFields).not.toContain('transportDate');
+    expect(result.reviewReasons.map(({ code }) => code)).toContain(
+      'BLANK_FIELD_TRANSPORT_DATE',
+    );
+    expect(result.reviewReasons.map(({ code }) => code)).not.toContain(
+      'LOW_CONFIDENCE_TRANSPORT_DATE',
+    );
+  });
+
+  it.each([
+    {
+      bbox: dateLabel.boundingBox,
+      scenario: 'inside the label block',
+      text: 'Data do transporte: 2?/01/2024',
+    },
+    {
+      bbox: { height: 0.01, left: 0.84, top: 0.38, width: 0.08 },
+      scenario: 'beside the label',
+      text: '2?/01/2024',
+    },
+    {
+      bbox: { height: 0.01, left: 0.72, top: 0.4, width: 0.08 },
+      scenario: 'below the label',
+      text: '2?/01/2024',
+    },
+    {
+      bbox: undefined,
+      scenario: 'with missing geometry',
+      text: '2?/01/2024',
+    },
+    {
+      bbox: { height: 0.01, left: 0.82, top: 0.38, width: 0.08 },
+      scenario: 'overlapping the end of the label',
+      text: '2?/01/2024',
+    },
+    {
+      bbox: { height: 0.01, left: 0.77, top: 0.38, width: 0.05 },
+      includeSignature: false,
+      scenario: 'inside the bounding box of a separate label block',
+      text: '2?/01/2024',
+    },
+    {
+      bbox: { height: 0.01, left: 0.7, top: 0.38, width: 0.08 },
+      includeSignature: false,
+      scenario: 'crossing the left edge of the label block',
+      text: '2?/01/2024',
+    },
+    {
+      bbox: { height: 0.01, left: 0.77, top: 0.386, width: 0.05 },
+      includeSignature: false,
+      scenario: 'crossing the bottom edge of the label block',
+      text: '2?/01/2024',
+    },
+    {
+      bbox: signatureLabel.boundingBox,
+      includeSignature: false,
+      scenario: 'in the same line as the signature caption',
+      text: `${signatureLabel.text} 2?/01/2024`,
+    },
+    {
+      bbox: { height: 0.01, left: 0.72, top: 0.4, width: 0.08 },
+      confidence: 80,
+      scenario: 'below the label with no recognized digits',
+      text: 'II/OI/ZOZZ',
+    },
+  ])(
+    'should retain review when OCR sees malformed text $scenario',
+    async ({ bbox, confidence, includeSignature = true, text }) => {
+      const value = {
+        ...(bbox && { boundingBox: bbox }),
+        ...(confidence && { confidence }),
+        text,
+      };
+      const lines = text.startsWith(dateLabel.text)
+        ? [value, signatureLabel]
+        : [dateLabel, value, ...(includeSignature ? [signatureLabel] : [])];
+      const result = await extract(toExtraction(lines));
+
+      expect(result.data.transportDate?.blank).toBeUndefined();
+      expect(result.reviewReasons.map(({ code }) => code)).toContain(
+        'LOW_CONFIDENCE_TRANSPORT_DATE',
+      );
+    },
+  );
+
+  it.each([
+    { blockType: 'LINE', scenario: 'malformed text', text: 'II/OI/ZOZZ' },
+    { blockType: 'IMAGE', scenario: 'a raster image', text: '' },
+    { blockType: 'DRAWING', scenario: 'a drawing', text: '' },
+    {
+      blockType: 'DRAWING',
+      height: 0,
+      scenario: 'a horizontal stroke',
+      text: '',
+    },
+    { blockType: 'DRAWING', scenario: 'a vertical stroke', text: '', width: 0 },
+  ])(
+    'should retain review when the PDF date box contains $scenario',
+    async ({ blockType, height = 0.01, text, width = 0.06 }) => {
+      const result = await extract(
+        toExtraction([dateLabel]),
+        toExtraction([
+          dateLabel,
+          {
+            blockType,
+            boundingBox: { height, left: 0.74, top: 0.4, width },
+            text,
+          },
+          signatureLabel,
+        ]),
+      );
+
+      expect(result.data.transportDate?.blank).toBeUndefined();
+      expect(result.reviewReasons.map(({ code }) => code)).toContain(
+        'LOW_CONFIDENCE_TRANSPORT_DATE',
+      );
+    },
+  );
+
+  it.each(['Telefone: 1000', 'Endereço: Rua Modelo, 101'])(
+    'should retain an unboxed OCR value after %s in another column',
+    async (text) => {
+      const ocr = toExtraction([
+        dateLabel,
+        {
+          boundingBox: { height: 0.01, left: 0.2, top: 0.4, width: 0.08 },
+          text,
+        },
+        { text: '2?/01/2024' },
+      ]);
+
+      const result = await extract(ocr);
+
+      expect(result.data.transportDate?.blank).toBeUndefined();
+      expect(result.reviewReasons.map(({ code }) => code)).toContain(
+        'LOW_CONFIDENCE_TRANSPORT_DATE',
+      );
+    },
+  );
+
+  it('should retain an unboxed OCR value that also appears boxed on another page', async () => {
+    const ocr = toExtraction([
+      { blockType: 'PAGE', text: '' },
+      dateLabel,
+      { text: '2?/01/2024' },
+      { blockType: 'PAGE', text: '' },
+      {
+        boundingBox: { height: 0.01, left: 0.2, top: 0.1, width: 0.08 },
+        text: '2?/01/2024',
+      },
+    ]);
+
+    const result = await extract(ocr);
+
+    expect(result.data.transportDate?.blank).toBeUndefined();
+    expect(result.reviewReasons.map(({ code }) => code)).toContain(
+      'LOW_CONFIDENCE_TRANSPORT_DATE',
+    );
+  });
+
+  it('should retain a boxed malformed OCR value when the date label has no geometry', async () => {
+    const ocr = toExtraction([
+      { text: dateLabel.text },
+      {
+        boundingBox: { height: 0.01, left: 0.74, top: 0.4, width: 0.06 },
+        text: '2?/01/2024',
+      },
+      signatureLabel,
+    ]);
+
+    const result = await extract(ocr);
+
+    expect(result.data.transportDate?.blank).toBeUndefined();
+    expect(result.reviewReasons.map(({ code }) => code)).toContain(
+      'LOW_CONFIDENCE_TRANSPORT_DATE',
+    );
+  });
+
+  it('should keep the date under review when the PDF document number disagrees with OCR', async () => {
+    const result = await extract(
+      toExtraction([dateLabel]),
+      toExtraction([dateLabel, signatureLabel], '67890'),
+    );
+
+    expect(result.data.transportDate?.blank).toBeUndefined();
+    expect(result.reviewReasons.map(({ code }) => code)).toEqual(
+      expect.arrayContaining([
+        'LOW_CONFIDENCE_TRANSPORT_DATE',
+        'TEXT_LAYER_MISMATCH',
+      ]),
+    );
   });
 });

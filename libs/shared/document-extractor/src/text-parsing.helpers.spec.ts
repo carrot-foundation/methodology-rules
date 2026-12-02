@@ -283,10 +283,182 @@ describe('text-parsing.helpers', () => {
 
       expect(result).toEqual({ confidence: 'low', parsed: '' });
     });
+
+    it('should retain the unread value when a following field bounds the value area', () => {
+      const result = extractFieldWithLabelFallback(
+        'Data:\n15/O3/2024\nEndereço:',
+        valuePattern,
+        labelPattern,
+        [labelLine, line('15/O3/2024', { top: 0.13 }), captionBelow],
+        /^Endereço:/i,
+      );
+
+      expect(result).toEqual({
+        confidence: 'low',
+        parsed: '',
+        rawMatch: '15/O3/2024',
+      });
+    });
+
+    it.each([
+      { rawMatch: 'Data: 15/O3/2024', text: 'Título\nData: 15/O3/2024' },
+      { rawMatch: undefined, text: 'Título\nData:' },
+    ])(
+      'should retain inline OCR evidence without geometry for $text',
+      ({ rawMatch, text }) => {
+        const result = extractFieldWithLabelFallback(
+          text,
+          valuePattern,
+          labelPattern,
+          [],
+          /^Endereço:/i,
+        );
+
+        expect(result?.confidence).toBe('low');
+        expect(result?.rawMatch).toBe(rawMatch);
+      },
+    );
+
+    it('should retain text after the label when that OCR line has no bounding box', () => {
+      const unreadValue = '15/O3/2024';
+      const result = extractFieldWithLabelFallback(
+        `Data:\nEndereço: Rua Modelo, 101\n${unreadValue}\nassinatura`,
+        valuePattern,
+        labelPattern,
+        [
+          { blockType: 'PAGE', id: 'page' },
+          { blockType: 'LINE', id: 'empty-line' },
+          labelLine,
+          line('Endereço: Rua Modelo, 101', { left: 0.1, top: 0.12 }),
+          { blockType: 'LINE', id: 'value', text: unreadValue },
+          captionBelow,
+        ],
+        /^(?:Endereço:|assinatura$)/i,
+      );
+
+      expect(result).toEqual({
+        confidence: 'low',
+        parsed: '',
+        rawMatch: unreadValue,
+      });
+    });
+
+    it('should keep a blank when the next text line has geometry in another column', () => {
+      const result = extractFieldWithLabelFallback(
+        'Data:\nTelefone: 1000\nassinatura',
+        valuePattern,
+        labelPattern,
+        [
+          labelLine,
+          line('Telefone: 1000', { left: 0.1, top: 0.13 }),
+          captionBelow,
+        ],
+        /^assinatura$/i,
+      );
+
+      expect(result).toEqual({ blank: true, confidence: 'low', parsed: '' });
+    });
+
+    it('should retain boxed text when the date label has no geometry', () => {
+      const unreadValue = '15/O3/2024';
+      const result = extractFieldWithLabelFallback(
+        `Data:\n${unreadValue}\nassinatura`,
+        valuePattern,
+        labelPattern,
+        [
+          { blockType: 'LINE', id: 'label', text: 'Data:' },
+          line(unreadValue, { top: 0.13 }),
+          captionBelow,
+        ],
+        /^assinatura$/i,
+      );
+
+      expect(result).toEqual({
+        confidence: 'low',
+        parsed: '',
+        rawMatch: unreadValue,
+      });
+    });
+
+    it('should ignore a known caption without geometry as date value evidence', () => {
+      const result = extractFieldWithLabelFallback(
+        'Data:\nassinatura',
+        valuePattern,
+        labelPattern,
+        undefined,
+        /^assinatura$/i,
+      );
+
+      expect(result).toEqual({ confidence: 'low', parsed: '' });
+    });
   });
 
   describe('isLabelValueBlank', () => {
     const labelPattern = /Data\s*:/i;
+
+    it('should require review when an image occupies the area bounded by the label and caption', () => {
+      expect(
+        isLabelValueBlank(
+          [
+            labelLine,
+            captionBelow,
+            {
+              blockType: 'IMAGE',
+              boundingBox: { height: 0.02, left: 0.52, top: 0.12, width: 0.08 },
+              id: 'value-image',
+            },
+          ],
+          labelPattern,
+          /^assinatura$/i,
+        ),
+      ).toBe(false);
+    });
+
+    it('should recognize a blank with a surrounding form frame and images outside the field', () => {
+      const image = {
+        blockType: 'IMAGE',
+        boundingBox: { height: 0.02, left: 0.1, top: 0.12, width: 0.08 },
+        id: 'logo',
+      };
+
+      expect(
+        isLabelValueBlank(
+          [
+            labelLine,
+            captionBelow,
+            image,
+            {
+              blockType: 'DRAWING',
+              boundingBox: { height: 0.2, left: 0.1, top: 0.05, width: 0.85 },
+              id: 'form-frame',
+            },
+            {
+              blockType: 'DRAWING',
+              boundingBox: { height: 0, left: 0.51, top: 0.145, width: 0.24 },
+              id: 'caption-line',
+            },
+            { blockType: 'PAGE', id: 'second-page' },
+            { ...image, boundingBox: { ...image.boundingBox, left: 0.52 } },
+          ],
+          labelPattern,
+          /^assinatura$/i,
+        ),
+      ).toBe(true);
+    });
+
+    it('should require review when a graphic has no bounding box', () => {
+      expect(
+        isLabelValueBlank(
+          [
+            labelLine,
+            captionBelow,
+            { blockType: 'DRAWING', id: 'unknown-graphic' },
+          ],
+          labelPattern,
+          /^assinatura$/i,
+        ),
+      ).toBe(false);
+    });
 
     it('should be blank when nothing follows the label on its row or below it in its column', () => {
       expect(isLabelValueBlank([labelLine, captionBelow], labelPattern)).toBe(

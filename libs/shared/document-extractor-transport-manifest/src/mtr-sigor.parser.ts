@@ -57,7 +57,8 @@ const MTR_PATTERNS = {
   companyName: /(?:Raz\S*\s*Social\s*:?|Social\s*:)\s*(.+)/i,
 } as const;
 
-const ADDRESS_LABEL_PATTERN = /^Endere[cç]o[ \t]*:/i;
+const TRANSPORT_DATE_FOLLOWING_FIELD_PATTERN =
+  /^(?:Endere[cç]o[ \t]*:|Assinatura do Respons[aá]vel:?$)/i;
 
 const SIGNATURE_PATTERNS = [
   /MTR/i,
@@ -353,6 +354,9 @@ const parseWasteRow = (
 export class MtrSigorParser implements DocumentParser<MtrExtractedData> {
   readonly documentType = 'transportManifest' as const;
   readonly layoutId = 'mtr-sigor' as NonEmptyString;
+  readonly textLayerBlankFields = [
+    'transportDate',
+  ] as const satisfies readonly (keyof MtrExtractedData)[];
   readonly textractMode = 'detect' as const;
 
   getMatchScore(extractionResult: TextExtractionResult): number {
@@ -375,12 +379,12 @@ export class MtrSigorParser implements DocumentParser<MtrExtractedData> {
     };
 
     this.extractDocumentNumber(text, partialData);
-    // The address printed below the transport date can contain a house number.
+    // The date sits above an address or signature caption, depending on the layout.
     extractMtrDates(
       text,
       extractionResult.blocks,
       partialData,
-      ADDRESS_LABEL_PATTERN,
+      TRANSPORT_DATE_FOLLOWING_FIELD_PATTERN,
     );
     this.extractEntities(text, partialData, extractionResult.blocks);
     extractHaulerFields(text, partialData, {

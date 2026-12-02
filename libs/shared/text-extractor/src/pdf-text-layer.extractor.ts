@@ -10,8 +10,8 @@ import type {
 } from './text-extractor.types';
 
 import {
-  extractVisibleWords,
-  type VisibleWord,
+  extractVisiblePage,
+  type VisiblePage,
 } from './pdf-visible-text.helpers';
 import { downloadS3Object } from './s3-object.helpers';
 import {
@@ -64,7 +64,7 @@ const mergeBoxes = (
 };
 
 const toPageBlocks = (
-  words: readonly VisibleWord[],
+  { graphics, words }: VisiblePage,
   pageNumber: number,
 ): TextBlock[] => {
   const id = (kind: string, index: number) =>
@@ -103,6 +103,11 @@ const toPageBlocks = (
       text: cell.map((word) => word.text).join(' '),
     })),
     ...wordBlocks,
+    ...graphics.map(({ rect: { bottom, left, right, top }, type }, index) => ({
+      blockType: type,
+      boundingBox: { height: bottom - top, left, top, width: right - left },
+      id: id('graphic', index),
+    })),
   ];
 };
 
@@ -123,11 +128,11 @@ export class PdfTextLayerExtractor implements TextExtractor {
       const blocks: TextBlock[] = [];
 
       for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
-        const words = await extractVisibleWords(
+        const page = await extractVisiblePage(
           await document.getPage(pageNumber),
         );
 
-        blocks.push(...toPageBlocks(words, pageNumber));
+        blocks.push(...toPageBlocks(page, pageNumber));
       }
 
       const rawText = blocks
