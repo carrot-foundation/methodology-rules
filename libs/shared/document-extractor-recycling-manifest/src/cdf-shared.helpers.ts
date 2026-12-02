@@ -29,26 +29,59 @@ import {
   type WasteEntry,
 } from './recycling-manifest.types';
 
+export const hasCdfAlterationNotice = (text: string): boolean =>
+  /\bCDF\s+Alterado\s+em\b/i.test(text);
+
+const CDF_ALTERATION_LINE = /^[ \t]*CDF\s+Alterado\s+em\b[^\r\n]*/gim;
+const CDF_WRAPPED_ALTERATION_LINE =
+  /^[ \t]*CDF\s+Alterado\s+em[ \t:]*\r?\n[ \t]*\d[^\r\n]*/gim;
+const CDF_ISSUE_DATE_PREFIX =
+  /^[ \t]*(?:(?!CDF\b)[a-z][a-z\d ./'’-]*,|Declaracao[ \t]*[.:]?)\s*/gim;
+const CDF_NUMERIC_DATE = /\d{2}\/\d{2}\/\d{4}/g;
+
+const maskExceptWhitespace = (text: string): string =>
+  text.replaceAll(/\S/g, ' ');
+
+const maskNonIssueDates = (text: string): string => {
+  const textWithoutAlteration = text
+    .replaceAll(CDF_WRAPPED_ALTERATION_LINE, maskExceptWhitespace)
+    .replaceAll(CDF_ALTERATION_LINE, maskExceptWhitespace);
+  const issueDateOffsets = new Set(
+    Array.from(
+      textWithoutAlteration.matchAll(CDF_ISSUE_DATE_PREFIX),
+      (prefix) => prefix.index + prefix[0].length,
+    ),
+  );
+
+  return textWithoutAlteration.replaceAll(
+    CDF_NUMERIC_DATE,
+    (date, offset: number) =>
+      issueDateOffsets.has(offset) ? date : maskExceptWhitespace(date),
+  );
+};
+
 export const createCdfTokenField = (
   match: RegExpExecArray,
   token: string,
   {
     isIssueDate = false,
     parsed = token,
-  }: { isIssueDate?: boolean; parsed?: string } = {},
+    sourceText = match.input,
+  }: { isIssueDate?: boolean; parsed?: string; sourceText?: string } = {},
 ): CdfTokenField => {
   const start = match.index + match[0].lastIndexOf(token);
   const end = start + token.length;
-  const field = createHighConfidenceField(parsed, match[0]);
+  const rawMatch = sourceText.slice(match.index, match.index + match[0].length);
+  const field = createHighConfidenceField(parsed, rawMatch);
 
   const hasDatePrefix =
     isIssueDate &&
     /(?:[\p{L}\p{N}_]\.*|\p{N}[,:;]+|[\p{Pd}\p{Sm}]|\/\s*)$/u.test(
-      match.input.slice(0, start),
+      sourceText.slice(0, start),
     );
   const hasContinuation =
     /^[.,;:"'\p{Pe}\p{Pf}]*(?:[^\s.,;:"'\p{Pe}\p{Pf}]|\s+\/)/u.test(
-      match.input.slice(end),
+      sourceText.slice(end),
     );
 
   // Keep the existing extracted value for exact comparisons and record when it came from part of a token.
@@ -354,14 +387,19 @@ export const parseCdfDocument = (
 
   partialData.generator = createExtractedEntityWithAddress(generatorExtracted);
 
+  // Keep the layout's date priority and line boundaries while excluding other dated fields.
+  const issueDateText = hasCdfAlterationNotice(text)
+    ? maskNonIssueDates(text)
+    : text;
+
   for (const pattern of config.issueDatePatterns) {
-    const issueDateMatch = pattern.exec(text);
+    const issueDateMatch = pattern.exec(issueDateText);
 
     if (issueDateMatch?.[1]) {
       partialData.issueDate = createCdfTokenField(
         issueDateMatch,
         issueDateMatch[1],
-        { isIssueDate: true },
+        { isIssueDate: true, sourceText: text },
       );
 
       break;

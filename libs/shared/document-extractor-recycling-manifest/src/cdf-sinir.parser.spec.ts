@@ -413,6 +413,18 @@ describe('CdfSinirParser', () => {
         scenario:
           'before Responsável in preference to the line after the legal statement',
       },
+      {
+        expected: '19/02/2025',
+        lines: [
+          'Período: 21/01/2025 a 31/01/2025',
+          'quantidades, sob as penas da lei.',
+          'Cidade Industrial, 18/02/2025',
+          'Outra Cidade, 19/02/2025',
+          'Responsável',
+          'CDF Alterado em: 07/01/2026',
+        ],
+        scenario: 'using the same signature priority with an alteration notice',
+      },
     ])('should extract the issue date $scenario', ({ expected, lines }) => {
       const text = [
         'CDF nº 100/2023',
@@ -426,18 +438,48 @@ describe('CdfSinirParser', () => {
       ).toMatchObject({ confidence: 'high', parsed: expected });
     });
 
-    it('should not read a date that is not on the line after the legal statement', () => {
+    it('should skip the alteration date before the signature when Declaração is absent', () => {
       const text = [
-        'CDF nº 100/2023',
-        'quantidades, sob as penas da lei.',
-        'Maria Exemplo',
-        'Cidade Industrial, 18/02/2025',
+        'CDF 54321/2024',
+        'Cidade Modelo, 01/01/2024',
+        'CDF Alterado em:',
+        '07/01/2025.',
+        'Responsável',
       ].join('\n');
 
       expect(
         parser.parse(stubTextExtractionResult(text)).data.issueDate?.parsed,
+      ).toBe('01/01/2024');
+    });
+
+    it('should leave the issue date absent when the signature follows only the alteration date', () => {
+      const text = [
+        'CDF 54321/2024',
+        'CDF Alterado em: 07/01/2025',
+        'Responsável',
+      ].join('\n');
+
+      expect(
+        parser.parse(stubTextExtractionResult(text)).data.issueDate,
       ).toBeUndefined();
     });
+
+    it.each(['', 'CDF Alterado em: 07/01/2026'])(
+      'should not read an out-of-position issue date with footer %j',
+      (footer) => {
+        const text = [
+          'CDF nº 100/2023',
+          'quantidades, sob as penas da lei.',
+          'Maria Exemplo',
+          'Cidade Industrial, 18/02/2025',
+          footer,
+        ].join('\n');
+
+        expect(
+          parser.parse(stubTextExtractionResult(text)).data.issueDate?.parsed,
+        ).toBeUndefined();
+      },
+    );
 
     it('should set low confidence when recycler preamble is missing', () => {
       const noRecyclerText = [

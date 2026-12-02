@@ -30,6 +30,7 @@ import {
 import {
   createCdfTokenField,
   finalizeCdfExtraction,
+  hasCdfAlterationNotice,
 } from './cdf-shared.helpers';
 import {
   type CdfExtractedData,
@@ -252,7 +253,7 @@ const CDF_PATTERNS = {
   generatorCompany:
     // eslint-disable-next-line sonarjs/slow-regex
     /Empresa\s+Geradora\s*:\s*(.+?)(?=\n|$)/i,
-  issueDate: /(\d{1,2})\s+de\s+([a-z]+)\s+de\s+(\d{4})/i,
+  issueDate: /((\d{1,2})\s+de\s+([a-z]+)\s+de\s+(\d{4}))/i,
   receiverCompany:
     // eslint-disable-next-line sonarjs/slow-regex
     /Empresa\s+Recebedora\s*:\s*(.+?)(?=\n|$)/i,
@@ -262,6 +263,9 @@ const CDF_PATTERNS = {
     // eslint-disable-next-line sonarjs/slow-regex
     /atraves\s+d[aeo]\s+(.+?),?\s+certifica/i,
 } as const;
+
+const CDF_ALTERED_ISSUE_DATE =
+  /^[ \t]*(?!CDF\b)[a-z][a-z\d ./'’-]*,\s*((\d{1,2})\s+de\s+([a-z]+)\s+de\s+(\d{4}))/im;
 
 const SIGNATURE_PATTERNS = [
   /CDF/i,
@@ -442,13 +446,16 @@ export class CdfCustom1Parser implements DocumentParser<CdfExtractedData> {
     rawText: string,
     partialData: Partial<CdfExtractedData>,
   ): void {
-    const match = CDF_PATTERNS.issueDate.exec(rawText);
+    const pattern = hasCdfAlterationNotice(rawText)
+      ? CDF_ALTERED_ISSUE_DATE
+      : CDF_PATTERNS.issueDate;
+    const match = pattern.exec(rawText);
 
-    if (match?.[1] && match[2] && match[3]) {
-      const formatted = parseLongDate(match[1], match[2], match[3]);
+    if (match?.[1] && match[2] && match[3] && match[4]) {
+      const formatted = parseLongDate(match[2], match[3], match[4]);
 
       if (formatted) {
-        partialData.issueDate = createCdfTokenField(match, match[0], {
+        partialData.issueDate = createCdfTokenField(match, match[1], {
           isIssueDate: true,
           parsed: formatted,
         });
