@@ -22,6 +22,7 @@ const NET_LABEL = /^peso liquido$/im;
 const INVOICE_LABEL = /^peso da n\.f\.$/im;
 const DATE_TIME = /^\d\d\/\d\d\/\d{4} \d\d:\d\d/;
 const WEIGHT_OBSERVATION = /^\d[\d.,]* ?(?:kg)?$/i;
+const WEIGHT_NOTATION = /[.,]|kg/i;
 
 const isAvulsaTicket = (text: string): boolean =>
   TITLE.test(text) && TABLE_HEADER.test(text) && INVOICE_LABEL.test(text);
@@ -77,9 +78,10 @@ const matchesPrintedRows = (
 
     const weightColumn = column(weightBox);
     const dateDistance = Math.abs(column(label) - weightColumn);
+    const weightDigits = value.text.replaceAll(/\D/g, '').length;
 
-    // Mirror the spacing to the date so the preceding ordinal column
-    // stays separate from neighboring observations in the weight column.
+    // A weight-like value still competes when OCR moves the reading closest
+    // to the date. A short bare number can be a separate ordinal column.
     return !tableLines.some((candidate) => {
       const box = candidate.boundingBox;
 
@@ -88,7 +90,9 @@ const matchesPrintedRows = (
         box !== undefined &&
         WEIGHT_OBSERVATION.test(candidate.text) &&
         matchesRow(label, box, -1) &&
-        Math.abs(column(box) - weightColumn) < dateDistance
+        (WEIGHT_NOTATION.test(candidate.text) ||
+          candidate.text.length >= weightDigits ||
+          Math.abs(column(box) - weightColumn) < dateDistance)
       );
     });
   };

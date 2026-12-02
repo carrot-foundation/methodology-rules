@@ -365,6 +365,7 @@ describe('additional scale ticket layouts', () => {
     { duplicate: '28.946', offset: 0, rotated: true, weight: '28.945' },
     { duplicate: '12.391', offset: 0.06, rotated: false, weight: '12.390' },
     { duplicate: '28.946', offset: 0.06, rotated: true, weight: '28.945' },
+    { duplicate: '0', offset: 0.03, rotated: false, weight: '12.390' },
   ])(
     'should abstain when a boxed weighing row has a second weight (rotation=$rotated, offset=$offset)',
     async ({ duplicate, offset, rotated, weight }) => {
@@ -379,6 +380,41 @@ describe('additional scale ticket layouts', () => {
           ? { ...box, top: box.top - offset }
           : { ...box, left: box.left - offset },
         id: 'competing-weighing',
+        text: duplicate,
+      });
+
+      const result = await extract(extraction, [AVULSA_LAYOUT]);
+
+      expect(result.data.netWeight).toBeUndefined();
+    },
+  );
+
+  it.each([
+    { duplicate: '12.391', rotated: false, selected: '12.390' },
+    { duplicate: '12391', rotated: true, selected: '12390' },
+  ])(
+    'should abstain when the last number moves closer to the date (rotation=$rotated)',
+    async ({ duplicate, rotated, selected }) => {
+      const extraction = stubBoxedAvulsa(rotated);
+      const index = extraction.blocks.findIndex(
+        ({ text }) => text === '12.390',
+      );
+      const weight = extraction.blocks[index]!;
+      const date = extraction.blocks[index + 1]!;
+      const weightBox = weight.boundingBox!;
+      const dateBox = date.boundingBox!;
+
+      weight.boundingBox = rotated
+        ? { ...weightBox, top: 0.4 }
+        : { ...weightBox, left: 0.4 };
+      weight.text = selected;
+      date.boundingBox = rotated
+        ? { ...dateBox, height: 0.1 }
+        : { ...dateBox, width: 0.1 };
+      extraction.blocks.splice(index, 0, {
+        ...weight,
+        boundingBox: weightBox,
+        id: 'alternative-row-weight',
         text: duplicate,
       });
 
