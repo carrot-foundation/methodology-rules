@@ -243,7 +243,7 @@ const MONTHS: Record<string, string> = {
 const CDF_PATTERNS = {
   // eslint-disable-next-line sonarjs/slow-regex
   cnpj: /CNPJ\s*:?\s*(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})/gi,
-  documentNumber: /(?:CDF|N[°º])\s*(\d+\/\d{2,4})/i,
+  documentNumber: /(?:CDF|N[°º])\s*(\d+\/\S*)/i,
   // eslint-disable-next-line sonarjs/slow-regex
   environmentalLicense: /licenca\s+n[°º]\s*:?\s*(\d+)/i,
   generatorCompany:
