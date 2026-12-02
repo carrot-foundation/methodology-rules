@@ -45,14 +45,15 @@ export const findInvoiceComparisonSections = (
     return undefined;
   }
 
+  const body = lines.slice(entry, invoice === -1 ? comparison + 1 : invoice);
+
   return {
     entryLines,
     exitLines,
     hasRepeatedSection:
-      lines
-        .slice(entry + 1, comparison)
-        .some((line) => ENTRY_HEADER.test(line)) ||
-      exitLines.some((line) => EXIT_HEADER.test(line)) ||
+      [ENTRY_HEADER, EXIT_HEADER].some(
+        (heading) => body.filter((line) => heading.test(line)).length > 1,
+      ) ||
       lines.findLastIndex((line) => COMPARISON_HEADER.test(line)) !==
         comparison,
     netLines: invoice === -1 ? [] : lines.slice(comparison + 1, invoice),

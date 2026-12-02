@@ -228,6 +228,16 @@ describe('scale ticket layout selection', () => {
     expect(result.data.netWeight).toBeUndefined();
   });
 
+  it('should abstain when one of two weighing labels has a detached reading', async () => {
+    const text = stubInvoiceComparison().replace(
+      '28440\nPeso (kg):',
+      'Peso (kg):\nilegível\nPeso (kg): 28440',
+    );
+    const result = await extract(text, [INVOICE_LAYOUT]);
+
+    expect(result.data.netWeight).toBeUndefined();
+  });
+
   it('should abstain when the invoice form has two unmatched weighing candidates', async () => {
     const text = stubInvoiceComparison().replace('28440', '28440\n28441');
     const result = await extract(text, [INVOICE_LAYOUT]);
@@ -249,6 +259,19 @@ describe('scale ticket layout selection', () => {
       const text = stubInvoiceComparison().replace(
         heading,
         `${heading}\nObservação\n${heading}`,
+      );
+      const result = await extract(text, [INVOICE_LAYOUT]);
+
+      expect(result.data.netWeight).toBeUndefined();
+    },
+  );
+
+  it.each(['ENTRADA', 'SAÍDA'])(
+    'should abstain when a second %s heading interrupts the net section',
+    async (heading) => {
+      const text = stubInvoiceComparison().replace(
+        'Peso Líquido\n14680',
+        `${heading}\nObservação\nPeso Líquido\n14680`,
       );
       const result = await extract(text, [INVOICE_LAYOUT]);
 

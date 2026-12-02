@@ -49,18 +49,21 @@ const readPrintedNet = (lines: string[]): undefined | WeightReading => {
 };
 
 const readWeighingSection = (lines: string[]): undefined | WeightReading => {
-  const inline = lines
-    .filter((line) => INVOICE_COMPARISON_WEIGHING_LABEL.test(line))
-    .map((line) => line.replace(INVOICE_COMPARISON_WEIGHING_LABEL, '').trim())
-    .filter((text) => text.length > 0);
+  const labels = lines.filter((line) =>
+    INVOICE_COMPARISON_WEIGHING_LABEL.test(line),
+  );
+
+  if (labels.length > 1) {
+    return undefined;
+  }
+
+  const inline = labels[0]
+    ?.replace(INVOICE_COMPARISON_WEIGHING_LABEL, '')
+    .trim();
 
   // An unlabeled number can be a detached invoice identifier. Only
   // fall back to unlabeled text when the section contains one reading.
-  if (inline.length === 0) {
-    return readUniqueWeight(lines);
-  }
-
-  return inline.length === 1 ? readWholeKilograms(inline[0]!) : undefined;
+  return inline ? readWholeKilograms(inline) : readUniqueWeight(lines);
 };
 
 const readNetWeight = (
