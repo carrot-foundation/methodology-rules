@@ -426,6 +426,32 @@ describe('CdfSinirParser', () => {
       ).toMatchObject({ confidence: 'high', parsed: expected });
     });
 
+    it('should skip the alteration date before the signature when Declaração is absent', () => {
+      const text = [
+        'CDF 54321/2024',
+        'Cidade Modelo, 01/01/2024',
+        'CDF Alterado em:',
+        '07/01/2025',
+        'Responsável',
+      ].join('\n');
+
+      expect(
+        parser.parse(stubTextExtractionResult(text)).data.issueDate?.parsed,
+      ).toBe('01/01/2024');
+    });
+
+    it('should leave the issue date absent when the signature follows only the alteration date', () => {
+      const text = [
+        'CDF 54321/2024',
+        'CDF Alterado em: 07/01/2025',
+        'Responsável',
+      ].join('\n');
+
+      expect(
+        parser.parse(stubTextExtractionResult(text)).data.issueDate,
+      ).toBeUndefined();
+    });
+
     it('should not read a date that is not on the line after the legal statement', () => {
       const text = [
         'CDF nº 100/2023',

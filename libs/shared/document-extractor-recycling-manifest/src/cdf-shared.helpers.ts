@@ -29,6 +29,21 @@ import {
   type WasteEntry,
 } from './recycling-manifest.types';
 
+const maskExceptWhitespace = (text: string): string =>
+  text.replaceAll(/\S/g, ' ');
+
+export const maskCdfAlterationDates = (text: string): string =>
+  // Keep the original line breaks for issue-date patterns that use the signature layout.
+  text
+    .replaceAll(
+      /\bCDF\s+Alterado\s+em[\s:]*\d+\/\d+\/\d+/gi,
+      maskExceptWhitespace,
+    )
+    .replaceAll(
+      /\bCDF\s+Alterado\s+em[\s:]*\d+\s+de\s+[a-z]+\s+de\s+\d+/gi,
+      maskExceptWhitespace,
+    );
+
 export const createCdfTokenField = (
   match: RegExpExecArray,
   token: string,
@@ -354,8 +369,10 @@ export const parseCdfDocument = (
 
   partialData.generator = createExtractedEntityWithAddress(generatorExtracted);
 
+  const issueDateText = maskCdfAlterationDates(text);
+
   for (const pattern of config.issueDatePatterns) {
-    const issueDateMatch = pattern.exec(text);
+    const issueDateMatch = pattern.exec(issueDateText);
 
     if (issueDateMatch?.[1]) {
       partialData.issueDate = createCdfTokenField(

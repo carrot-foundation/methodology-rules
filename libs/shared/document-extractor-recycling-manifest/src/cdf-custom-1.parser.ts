@@ -30,6 +30,7 @@ import {
 import {
   createCdfTokenField,
   finalizeCdfExtraction,
+  maskCdfAlterationDates,
 } from './cdf-shared.helpers';
 import {
   type CdfExtractedData,
@@ -442,7 +443,7 @@ export class CdfCustom1Parser implements DocumentParser<CdfExtractedData> {
     rawText: string,
     partialData: Partial<CdfExtractedData>,
   ): void {
-    const match = CDF_PATTERNS.issueDate.exec(rawText);
+    const match = CDF_PATTERNS.issueDate.exec(maskCdfAlterationDates(rawText));
 
     if (match?.[1] && match[2] && match[3]) {
       const formatted = parseLongDate(match[1], match[2], match[3]);

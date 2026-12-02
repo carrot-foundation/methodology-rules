@@ -208,6 +208,116 @@ describe('recycling-manifest-cross-validation.helpers', () => {
 
     describe.each([
       {
+        alterationDate: '07/01/2025',
+        issueDateLine: 'Cidade Modelo, 01/01/2024',
+        layout: 'SINIR',
+        parser: new CdfSinirParser(),
+      },
+      {
+        alterationDate: '07/01/2025',
+        issueDateLine: 'Cidade Modelo, 01/01/2024',
+        layout: 'SINFAT',
+        parser: new CdfSinfatParser(),
+      },
+      {
+        alterationDate: '07 de Janeiro de 2025',
+        issueDateLine: 'Cidade Modelo, 01 de Janeiro de 2024',
+        layout: 'custom CDF',
+        parser: new CdfCustom1Parser(),
+      },
+    ])(
+      '$layout alteration dates',
+      ({ alterationDate, issueDateLine, parser }) => {
+        const alterationLine = `CDF Alterado em: ${alterationDate}`;
+
+        it.each([
+          { lines: [alterationLine, issueDateLine], order: 'before' },
+          { lines: [issueDateLine, alterationLine], order: 'after' },
+        ])(
+          'should use the issue date when the alteration date appears $order it',
+          ({ lines }) => {
+            const extraction = parser.parse(
+              stubTextExtractionResult(
+                ['CDF 54321/2024', 'Declaração', ...lines].join('\n'),
+              ),
+            );
+            const result = validateCdfExtractedData(extraction, {
+              ...baseEventData,
+              documentNumber: '54321',
+              issueDateAttribute: {
+                isPublic: false,
+                name: 'Issue Date',
+                value: '2024-01-01T12:00:00.000Z',
+              },
+            });
+
+            expect(extraction.data.issueDate?.parsed).toBe('01/01/2024');
+            expect(
+              (result.crossValidation as CdfCrossValidation).documentNumber
+                .isMatch,
+            ).toBe(true);
+            expect(result.failReasons ?? []).toHaveLength(0);
+          },
+        );
+
+        it('should report a real issue date mismatch when the event matches the alteration date', () => {
+          const extraction = parser.parse(
+            stubTextExtractionResult(
+              [
+                'CDF 54321/2024',
+                'Declaração',
+                alterationLine,
+                issueDateLine,
+              ].join('\n'),
+            ),
+          );
+          const result = validateCdfExtractedData(extraction, {
+            ...baseEventData,
+            documentNumber: '54321/2024',
+            issueDateAttribute: {
+              isPublic: false,
+              name: 'Issue Date',
+              value: '2025-01-07T12:00:00.000Z',
+            },
+          });
+
+          expect(result.failReasons?.map(({ code }) => code) ?? []).toContain(
+            'ISSUE_DATE_MISMATCH',
+          );
+        });
+
+        it('should require review when only the alteration date is printed', () => {
+          const extraction = parser.parse(
+            stubTextExtractionResult(
+              `CDF 54321/2025\nDeclaração\n${alterationLine}`,
+            ),
+          );
+          const result = validateCdfExtractedData(extraction, {
+            ...baseEventData,
+            documentNumber: '54321',
+            issueDateAttribute: {
+              isPublic: false,
+              name: 'Issue Date',
+              value: '2025-01-07T12:00:00.000Z',
+            },
+          });
+
+          expect(extraction.data.issueDate).toBeUndefined();
+          expect(
+            (result.crossValidation as CdfCrossValidation).issueDate.extracted,
+          ).toBeNull();
+          expect(result.reviewReasons?.map(({ code }) => code)).toContain(
+            'FIELD_NOT_EXTRACTED',
+          );
+          expect(result.failReasons?.map(({ code }) => code) ?? []).toContain(
+            'DOCUMENT_NUMBER_MISMATCH',
+          );
+        });
+      },
+    );
+
+    describe.each([
+      {
         layout: 'SINIR',
         parser: new CdfSinirParser(),
         printedDate: 'Declaração\n01/01/2024',
