@@ -27,7 +27,10 @@ import {
   normalizeMultiPageBlocks,
 } from '@carrot-fndn/shared/text-extractor';
 
-import { finalizeCdfExtraction } from './cdf-shared.helpers';
+import {
+  createCdfTokenField,
+  finalizeCdfExtraction,
+} from './cdf-shared.helpers';
 import {
   type CdfExtractedData,
   type ReceiptEntry,
@@ -382,12 +385,15 @@ export class CdfCustom1Parser implements DocumentParser<CdfExtractedData> {
       rawText,
     };
 
-    const documentNumber = extractFieldWithLabelFallback(
-      text,
-      CDF_PATTERNS.documentNumber,
-      LABEL_PATTERNS.documentNumber,
-      extractionResult.blocks,
-    );
+    const documentNumberMatch = CDF_PATTERNS.documentNumber.exec(text);
+    const documentNumber = documentNumberMatch?.[1]
+      ? createCdfTokenField(documentNumberMatch, documentNumberMatch[1])
+      : extractFieldWithLabelFallback(
+          text,
+          CDF_PATTERNS.documentNumber,
+          LABEL_PATTERNS.documentNumber,
+          extractionResult.blocks,
+        );
 
     if (documentNumber) {
       partialData.documentNumber = documentNumber;
@@ -442,7 +448,10 @@ export class CdfCustom1Parser implements DocumentParser<CdfExtractedData> {
       const formatted = parseLongDate(match[1], match[2], match[3]);
 
       if (formatted) {
-        partialData.issueDate = createHighConfidenceField(formatted, match[0]);
+        partialData.issueDate = createCdfTokenField(match, match[0], {
+          isIssueDate: true,
+          parsed: formatted,
+        });
       }
     }
   }

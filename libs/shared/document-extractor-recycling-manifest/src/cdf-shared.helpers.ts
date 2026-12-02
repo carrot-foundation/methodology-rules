@@ -25,8 +25,37 @@ import {
 import {
   CDF_ALL_FIELDS,
   type CdfExtractedData,
+  type CdfTokenField,
   type WasteEntry,
 } from './recycling-manifest.types';
+
+export const createCdfTokenField = (
+  match: RegExpExecArray,
+  token: string,
+  {
+    isIssueDate = false,
+    parsed = token,
+  }: { isIssueDate?: boolean; parsed?: string } = {},
+): CdfTokenField => {
+  const start = match.index + match[0].lastIndexOf(token);
+  const end = start + token.length;
+  const field = createHighConfidenceField(parsed, match[0]);
+
+  const hasDatePrefix =
+    isIssueDate &&
+    /(?:[\p{L}\p{N}_]\.*|\p{N}[,:;]+|[\p{Pd}\p{Sm}]|\/\s*)$/u.test(
+      match.input.slice(0, start),
+    );
+  const hasContinuation =
+    /^[.,;:"'\p{Pe}\p{Pf}]*(?:[^\s.,;:"'\p{Pe}\p{Pf}]|\s+\/)/u.test(
+      match.input.slice(end),
+    );
+
+  // Keep the existing extracted value for exact comparisons and record when it came from part of a token.
+  return hasDatePrefix || hasContinuation
+    ? { ...field, hasIncompleteToken: true }
+    : field;
+};
 
 export const extractRecyclerFromPreamble = (
   rawText: string,
@@ -301,15 +330,12 @@ export const parseCdfDocument = (
     rawText,
   };
 
-  const documentNumberExtracted = extractStringField(
-    text,
-    config.patterns.documentNumber,
-  );
+  const documentNumberMatch = config.patterns.documentNumber.exec(text);
 
-  if (documentNumberExtracted) {
-    partialData.documentNumber = createHighConfidenceField(
-      documentNumberExtracted.value,
-      documentNumberExtracted.rawMatch,
+  if (documentNumberMatch?.[1]) {
+    partialData.documentNumber = createCdfTokenField(
+      documentNumberMatch,
+      documentNumberMatch[1],
     );
   }
 
@@ -332,9 +358,10 @@ export const parseCdfDocument = (
     const issueDateMatch = pattern.exec(text);
 
     if (issueDateMatch?.[1]) {
-      partialData.issueDate = createHighConfidenceField(
+      partialData.issueDate = createCdfTokenField(
+        issueDateMatch,
         issueDateMatch[1],
-        issueDateMatch[0],
+        { isIssueDate: true },
       );
 
       break;

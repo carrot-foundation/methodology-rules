@@ -10,6 +10,7 @@ import {
 import {
   getTimezoneFromAddress,
   isNonEmptyString,
+  normalizeDateToISO,
 } from '@carrot-fndn/shared/helpers';
 import {
   BoldApprovedExceptionType,
@@ -99,6 +100,9 @@ const buildCdfPassMessage = (
 export const validateCdfExtractedData = (
   extractionResult: ExtractionOutput<BaseExtractedData>,
   eventData: CdfCrossValidationEventData,
+  {
+    allowOmittedCdfIssueYear = true,
+  }: { allowOmittedCdfIssueYear?: boolean } = {},
 ): CrossValidationResponse => {
   const extractedData = extractionResult.data as CdfExtractedData;
 
@@ -125,12 +129,24 @@ export const validateCdfExtractedData = (
     eventData.dropOffEvent?.address.countryState,
   );
 
+  const cdfIssueYear =
+    allowOmittedCdfIssueYear &&
+    extractedData.issueDate?.confidence === 'high' &&
+    !extractedData.issueDate.hasIncompleteToken
+      ? /^(\d{4})-/.exec(
+          normalizeDateToISO(extractedData.issueDate.parsed) ?? '',
+        )?.[1]
+      : undefined;
+
   const documentNumber = compareStringField(
     extractedData.documentNumber,
     eventData.documentNumber?.toString(),
     {
       compareFn: (extracted, event) =>
         extracted === event ||
+        (cdfIssueYear !== undefined &&
+          !extractedData.documentNumber?.hasIncompleteToken &&
+          extracted === `${event}/${cdfIssueYear}`) ||
         (hasRecyclingManifestException(
           eventData.approvedExceptions,
           BoldAttributeName.DOCUMENT_NUMBER,

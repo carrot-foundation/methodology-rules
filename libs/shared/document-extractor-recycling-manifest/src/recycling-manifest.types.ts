@@ -7,11 +7,11 @@ import type {
 import type { NonEmptyString } from '@carrot-fndn/shared/types';
 
 export interface CdfExtractedData extends BaseExtractedData {
-  documentNumber?: ExtractedField<NonEmptyString>;
+  documentNumber?: CdfTokenField;
   documentType: 'recyclingManifest';
   environmentalLicense?: ExtractedField<NonEmptyString>;
   generator?: ExtractedEntityWithAddressInfo;
-  issueDate?: ExtractedField<NonEmptyString>;
+  issueDate?: CdfTokenField;
   processingPeriod?: ExtractedField<NonEmptyString>;
   receiptEntries?: ExtractedField<ReceiptEntry[]>;
   recycler?: ExtractedEntityInfo;
@@ -19,6 +19,10 @@ export interface CdfExtractedData extends BaseExtractedData {
   treatmentMethod?: ExtractedField<NonEmptyString>;
   wasteEntries?: ExtractedField<WasteEntry[]>;
 }
+
+export type CdfTokenField = ExtractedField<NonEmptyString> & {
+  hasIncompleteToken?: true;
+};
 
 export interface ReceiptEntry {
   quantity: number;

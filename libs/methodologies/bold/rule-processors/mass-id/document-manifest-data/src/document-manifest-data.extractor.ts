@@ -137,17 +137,22 @@ const isMtrEventData = (
   'manifestType' in eventData &&
   (eventData as { manifestType: unknown }).manifestType === 'mtr';
 
-const validateManifestAttachments = async ({
-  attachmentInfos,
-  documentManifestEvents,
-  dropOffEvent,
-  haulerEvent,
-  mtrEventDocumentNumbers = [],
-  pickUpEvent,
-  recyclerEvent,
-  wasteGeneratorEvent,
-  weighingEvents,
-}: ManifestValidationInput): Promise<{
+const validateManifestAttachments = async (
+  {
+    attachmentInfos,
+    documentManifestEvents,
+    dropOffEvent,
+    haulerEvent,
+    mtrEventDocumentNumbers = [],
+    pickUpEvent,
+    recyclerEvent,
+    wasteGeneratorEvent,
+    weighingEvents,
+  }: ManifestValidationInput,
+  {
+    allowOmittedCdfIssueYear = true,
+  }: { allowOmittedCdfIssueYear?: boolean } = {},
+): Promise<{
   hasReadLowConfidencePlate: boolean;
   result: CrossValidationResult;
 }> => {
@@ -222,7 +227,9 @@ const validateManifestAttachments = async ({
 
         /* v8 ignore start -- all events are enriched as MTR or CDF above */
         if (isCdfEventData(eventData)) {
-          return validateCdfExtractedData(extractionResult, eventData);
+          return validateCdfExtractedData(extractionResult, eventData, {
+            allowOmittedCdfIssueYear,
+          });
         }
 
         return { failMessages: [] };
@@ -244,13 +251,16 @@ const recyclingManifestProvesReceipt = async (
     return false;
   }
 
-  const { result } = await validateManifestAttachments({
-    ...input,
-    ...recyclingManifests,
-    mtrEventDocumentNumbers: collectMtrDocumentNumbers(
-      input.documentManifestEvents,
-    ),
-  });
+  const { result } = await validateManifestAttachments(
+    {
+      ...input,
+      ...recyclingManifests,
+      mtrEventDocumentNumbers: collectMtrDocumentNumbers(
+        input.documentManifestEvents,
+      ),
+    },
+    { allowOmittedCdfIssueYear: false },
+  );
 
   return result.failMessages.length === 0 && !result.reviewRequired;
 };

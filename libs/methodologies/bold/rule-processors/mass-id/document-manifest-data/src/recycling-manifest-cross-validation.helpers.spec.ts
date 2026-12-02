@@ -2,10 +2,16 @@ import type {
   BaseExtractedData,
   ExtractionOutput,
 } from '@carrot-fndn/shared/document-extractor';
-import type { CdfExtractedData } from '@carrot-fndn/shared/document-extractor-recycling-manifest';
 import type { BoldDocumentEvent } from '@carrot-fndn/shared/methodologies/bold/types';
 
 import { createExtractedEntityWithAddress } from '@carrot-fndn/shared/document-extractor';
+import {
+  CdfCustom1Parser,
+  type CdfExtractedData,
+  CdfSinfatParser,
+  CdfSinirParser,
+} from '@carrot-fndn/shared/document-extractor-recycling-manifest';
+import { stubTextExtractionResult } from '@carrot-fndn/shared/text-extractor';
 import { ApprovedExceptionSchema } from '@carrot-fndn/shared/types';
 
 import type { CdfCrossValidation } from './document-manifest-data.result-content.types';
@@ -50,7 +56,9 @@ const baseCdfData = {
 const STUB_BR_ADDRESS = { countryCode: 'BR', countryState: 'SP' };
 
 const createExtractionResult = (
-  data: Partial<CdfExtractedData>,
+  data: Omit<Partial<CdfExtractedData>, 'issueDate'> & {
+    issueDate?: CdfExtractedData['issueDate'];
+  },
   layoutId?: string,
 ): ExtractionOutput<BaseExtractedData> =>
   ({
@@ -119,6 +127,268 @@ describe('recycling-manifest-cross-validation.helpers', () => {
       wasteGeneratorEvent: undefined,
       weighingEvents: [],
     };
+
+    it.each([
+      {
+        event: 'CDF-001',
+        extracted: 'CDF-001/2024',
+        match: true,
+        scenario: 'the suffix is the extracted issue year',
+      },
+      {
+        event: 'CDF-001',
+        extracted: 'CDF-001/ABCD',
+        match: false,
+        scenario: 'the suffix is not a year',
+      },
+      {
+        event: 'CDF-001',
+        extracted: 'CDF-001/2025',
+        match: false,
+        scenario: 'the suffix matches only the declared issue year',
+      },
+      {
+        event: 'CDF-001',
+        extracted: 'CDF-001/24',
+        match: false,
+        scenario: 'the suffix has two digits',
+      },
+      {
+        event: 'CDF-001/2024',
+        extracted: 'CDF-001',
+        match: false,
+        scenario: 'only the declared number has the year',
+      },
+      {
+        event: 'CDF-001',
+        extracted: 'CDF-002/2024',
+        match: false,
+        scenario: 'the document number has different digits',
+      },
+    ])(
+      'should compare CDF numbers when $scenario',
+      ({ event, extracted, match }) => {
+        const result = validateCdfExtractedData(
+          createExtractionResult({
+            documentNumber: {
+              confidence: 'high',
+              parsed: extracted,
+              rawMatch: extracted,
+            },
+            issueDate: {
+              confidence: 'high',
+              parsed: '01/01/2024',
+              rawMatch: '01/01/2024',
+            },
+          }),
+          {
+            ...baseEventData,
+            documentNumber: event,
+            issueDateAttribute: {
+              isPublic: false,
+              name: 'Issue Date',
+              value: '2025-01-01T12:00:00.000Z',
+            },
+          },
+        );
+
+        expect(
+          (result.crossValidation as CdfCrossValidation).documentNumber.isMatch,
+        ).toBe(match);
+        expect(
+          result.failReasons?.some(
+            (reason) => reason.code === 'DOCUMENT_NUMBER_MISMATCH',
+          ) ?? false,
+        ).toBe(!match);
+        expect(result.failReasons?.map(({ code }) => code)).toContain(
+          'ISSUE_DATE_MISMATCH',
+        );
+      },
+    );
+
+    describe.each([
+      {
+        layout: 'SINIR',
+        parser: new CdfSinirParser(),
+        printedDate: 'Declaração\n01/01/2024',
+      },
+      {
+        layout: 'SINFAT',
+        parser: new CdfSinfatParser(),
+        printedDate: 'Declaração\n01/01/2024',
+      },
+      {
+        layout: 'custom CDF',
+        parser: new CdfCustom1Parser(),
+        printedDate: 'Cidade Modelo, 01 de Janeiro de 2024',
+      },
+    ])('$layout extraction', ({ parser, printedDate }) => {
+      it.each([
+        {
+          appendToDate: '',
+          event: '73101',
+          printedNumber: '73101/20247',
+          scenario: 'the printed number has a continuation',
+        },
+        {
+          appendToDate: '',
+          event: '73101',
+          printedNumber: '73101/2024 /7',
+          scenario: 'the printed number has a spaced slash continuation',
+        },
+        {
+          appendToDate: '',
+          event: '73101',
+          printedNumber: '73101/2024\u00A0/7',
+          scenario:
+            'the printed number has a nonbreaking space before the slash',
+        },
+        {
+          appendToDate: '',
+          event: '73101',
+          printedNumber: '73101/2024\n/7',
+          scenario: 'the printed number has a wrapped slash continuation',
+        },
+        {
+          appendToDate: '',
+          event: '73101',
+          printedNumber: '73101/2024.\n/7',
+          scenario: 'punctuation precedes the wrapped slash continuation',
+        },
+        {
+          appendToDate: '',
+          event: '73101/20247',
+          printedNumber: '73101/20247',
+          scenario: 'the declared number has the continuation',
+        },
+        {
+          appendToDate: '7',
+          event: '73101',
+          printedNumber: '73101/2024',
+          scenario: 'the printed issue year has a fifth digit',
+        },
+      ])(
+        'should report the number mismatch when $scenario',
+        ({ appendToDate, event, printedNumber }) => {
+          const extraction = parser.parse(
+            stubTextExtractionResult(
+              `CDF ${printedNumber}\n${printedDate}${appendToDate}`,
+            ),
+          );
+          const result = validateCdfExtractedData(extraction, {
+            ...baseEventData,
+            documentNumber: event,
+          });
+
+          expect(
+            result.failReasons?.find(
+              ({ code }) => code === 'DOCUMENT_NUMBER_MISMATCH',
+            )?.comparedFields,
+          ).toEqual([{ event, extracted: '73101/2024', field: 'value' }]);
+        },
+      );
+
+      it.each([
+        '+01',
+        '-01',
+        '−01',
+        '101',
+        '99/01',
+        '99//01',
+        '99/\n01',
+        'ID01',
+        'ID-01',
+        '31.01',
+        '31..01',
+        '31:01',
+      ])(
+        'should report the mismatch when the printed issue day is %s',
+        (printedDay) => {
+          const extraction = parser.parse(
+            stubTextExtractionResult(
+              `CDF 73101/2024\n${printedDate.replace('01', printedDay)}`,
+            ),
+          );
+          const result = validateCdfExtractedData(extraction, {
+            ...baseEventData,
+            documentNumber: '73101',
+          });
+
+          expect(result.failReasons?.map(({ code }) => code)).toContain(
+            'DOCUMENT_NUMBER_MISMATCH',
+          );
+        },
+      );
+
+      it.each([
+        { closer: ').', documentNumber: '73101', opener: '(' },
+        { closer: ').', documentNumber: '73101/2024', opener: '(' },
+        { closer: '”', documentNumber: '73101', opener: '“' },
+      ])(
+        'should match declared $documentNumber when $closer follows the printed number',
+        ({ closer, documentNumber, opener }) => {
+          const punctuatedDate = printedDate.replace(
+            /01[\s\S]*$/,
+            `${opener}$&${closer}`,
+          );
+          const extraction = parser.parse(
+            stubTextExtractionResult(
+              `${opener}CDF 73101/2024${closer}\n${punctuatedDate}`,
+            ),
+          );
+          const result = validateCdfExtractedData(extraction, {
+            ...baseEventData,
+            documentNumber,
+          });
+
+          expect(result.failReasons ?? []).toHaveLength(0);
+        },
+      );
+    });
+
+    it('should find the custom CDF number after an unrelated address number', () => {
+      const extraction = new CdfCustom1Parser().parse(
+        stubTextExtractionResult('Rua Modelo Nº 90/A\nCDF 73101/2024'),
+      );
+      const result = validateCdfExtractedData(extraction, {
+        ...baseEventData,
+        documentNumber: '73101/2024',
+      });
+
+      expect(extraction.data.documentNumber?.parsed).toBe('73101/2024');
+      expect(result.failReasons ?? []).toHaveLength(0);
+    });
+
+    it.each([
+      { issueDate: undefined, scenario: 'missing' },
+      {
+        issueDate: { ...baseCdfData.issueDate, confidence: 'low' as const },
+        scenario: 'low confidence',
+      },
+      {
+        issueDate: { confidence: 'high' as const, parsed: '31/02/2024' },
+        scenario: 'invalid',
+      },
+    ])(
+      'should report the number mismatch when the extracted issue date is $scenario',
+      ({ issueDate }) => {
+        const result = validateCdfExtractedData(
+          createExtractionResult({
+            documentNumber: {
+              confidence: 'high',
+              parsed: 'CDF-001/2024',
+              rawMatch: 'CDF-001/2024',
+            },
+            issueDate,
+          }),
+          baseEventData,
+        );
+
+        expect(result.failReasons?.map(({ code }) => code)).toContain(
+          'DOCUMENT_NUMBER_MISMATCH',
+        );
+      },
+    );
 
     it.each([
       {

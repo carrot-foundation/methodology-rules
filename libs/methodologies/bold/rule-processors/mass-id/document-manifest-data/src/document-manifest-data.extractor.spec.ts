@@ -727,6 +727,16 @@ describe('crossValidateWithTextract', () => {
           proof: 'a CDF that passes cross-validation',
         },
         {
+          cdf: cdfExtraction({
+            documentNumber: { confidence: 'high', parsed: 'CDF-001/2024' },
+          }),
+          expectedFindings: [
+            'document-manifest-data.DOCUMENT_EXTRACTION.BLANK_FIELD',
+          ],
+          expectedObservations: [],
+          proof: 'a CDF number that matches only with the issue-year tolerance',
+        },
+        {
           cdf: undefined,
           expectedFindings: [
             'document-manifest-data.DOCUMENT_EXTRACTION.BLANK_FIELD',
