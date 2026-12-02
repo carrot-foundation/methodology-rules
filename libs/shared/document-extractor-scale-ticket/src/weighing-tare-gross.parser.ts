@@ -45,7 +45,7 @@ const isTareGrossTicket = (text: string): boolean =>
   GROSS.test(text) &&
   NET.test(text) &&
   (INVOICE.test(text) || LOSS.test(text)) &&
-  !LEGACY_WEIGHINGS.every((pattern) => pattern.test(text));
+  !LEGACY_WEIGHINGS.some((pattern) => pattern.test(text));
 
 const textPoints = (page: TextBlock[]): TextPoint[] =>
   page.flatMap(({ blockType, boundingBox, confidence, text }) => {

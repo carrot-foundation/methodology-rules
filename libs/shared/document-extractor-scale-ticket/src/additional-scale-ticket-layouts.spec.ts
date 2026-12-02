@@ -591,6 +591,42 @@ describe('additional scale ticket layouts', () => {
     expect(result.data.netWeight?.parsed.value).toBe(5000);
   });
 
+  it.each(['Inicial', 'Final'])(
+    'should preserve a legacy layout when only Pesagem %s remains',
+    async (label) => {
+      const rows = WEIGHT_ROWS.map((row) =>
+        row.value === '18.670 kg'
+          ? { ...row, inline: true, value: '5.000 kg' }
+          : { ...row, value: 'Observação' },
+      );
+      const extraction = stubTareGrossTicket(rows);
+      const legacyHeading = `Pesagem ${label}: 17.000 kg`;
+
+      extraction.rawText = [
+        'Ticket de pesagem',
+        legacyHeading,
+        extraction.rawText,
+      ].join('\n');
+      extraction.blocks.unshift(
+        { blockType: 'LINE', id: 'legacy-ticket', text: 'Ticket de pesagem' },
+        { blockType: 'LINE', id: 'legacy-weighing', text: legacyHeading },
+      );
+
+      const forward = await extract(extraction, [
+        TARE_GROSS_LAYOUT,
+        'layout-1',
+      ]);
+      const reversed = await extract(extraction, [
+        'layout-1',
+        TARE_GROSS_LAYOUT,
+      ]);
+
+      expect(forward.layoutId).toBe('layout-1');
+      expect(forward.data.netWeight?.parsed.value).toBe(5000);
+      expect(reversed).toEqual(forward);
+    },
+  );
+
   it.each([
     [AVULSA_LAYOUT, stubBoxedAvulsa(), '12.390'],
     [TARE_GROSS_LAYOUT, stubTareGrossTicket(), '18.670 kg'],
