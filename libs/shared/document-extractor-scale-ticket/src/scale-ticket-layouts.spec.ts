@@ -174,6 +174,21 @@ describe('scale ticket layout selection', () => {
       '',
     ],
     ['a missing net label', 'Peso Líquido\n', ''],
+    [
+      'a nearby number would override the printed net',
+      'Peso Líquido\n14680\n(Kg):',
+      'Peso Líquido (kg): 14681\n14680',
+    ],
+    [
+      'a labeled weighing has two conflicting observations',
+      '28440\nPeso (kg):',
+      'Peso (kg): ilegível\nPeso (kg): 28440',
+    ],
+    [
+      'one of two weighing labels has a detached reading',
+      '28440\nPeso (kg):',
+      'Peso (kg):\nilegível\nPeso (kg): 28440',
+    ],
     ['a mismatched net', '14680', '14681'],
     ['a malformed weight', '14680', '14.68'],
     ['an unsafe integer', '14680', '9007199254740993'],
@@ -197,42 +212,11 @@ describe('scale ticket layout selection', () => {
     },
   );
 
-  it('should abstain when a nearby number would override the printed net', async () => {
-    const text = stubInvoiceComparison().replace(
-      'Peso Líquido\n14680\n(Kg):',
-      'Peso Líquido (kg): 14681\n14680',
-    );
-
-    const result = await extract(text, [INVOICE_LAYOUT]);
-
-    expect(result.data.netWeight).toBeUndefined();
-  });
-
   it('should abstain when corroboration requires replacing a labeled weighing', async () => {
     const text = stubInvoiceComparison()
       .replace('28440\nPeso (kg):', 'Peso (kg): 28440\n28441')
       .replace('14680', '14681');
 
-    const result = await extract(text, [INVOICE_LAYOUT]);
-
-    expect(result.data.netWeight).toBeUndefined();
-  });
-
-  it('should abstain when a labeled weighing has two conflicting observations', async () => {
-    const text = stubInvoiceComparison().replace(
-      '28440\nPeso (kg):',
-      'Peso (kg): ilegível\nPeso (kg): 28440',
-    );
-    const result = await extract(text, [INVOICE_LAYOUT]);
-
-    expect(result.data.netWeight).toBeUndefined();
-  });
-
-  it('should abstain when one of two weighing labels has a detached reading', async () => {
-    const text = stubInvoiceComparison().replace(
-      '28440\nPeso (kg):',
-      'Peso (kg):\nilegível\nPeso (kg): 28440',
-    );
     const result = await extract(text, [INVOICE_LAYOUT]);
 
     expect(result.data.netWeight).toBeUndefined();

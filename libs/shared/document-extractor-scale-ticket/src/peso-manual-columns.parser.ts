@@ -113,9 +113,8 @@ const readPageNetWeight = (page: TextBlock[]): undefined | WeightReading => {
 
   return entryWeight &&
     exitWeight &&
-    netWeight &&
     Math.abs(entryWeight.valueInKg - exitWeight.valueInKg) ===
-      netWeight.valueInKg
+      netWeight?.valueInKg
     ? netWeight
     : undefined;
 };
