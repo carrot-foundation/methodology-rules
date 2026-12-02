@@ -53,9 +53,11 @@ const toTextPoints = (page: TextBlock[]): TextPoint[] =>
 
 const readPageNetWeight = (page: TextBlock[]): undefined | WeightReading => {
   const points = toTextPoints(page);
-  const [entry, exit, net] = COLUMN_LABELS.map((label) =>
-    points.find((point) => label.test(point.text)),
-  );
+  const [entry, exit, net] = COLUMN_LABELS.map((label) => {
+    const matches = points.filter((point) => label.test(point.text));
+
+    return matches.length === 1 ? matches[0] : undefined;
+  });
 
   if (!entry || !exit || !net) {
     return undefined;
@@ -97,7 +99,7 @@ const readPageNetWeight = (page: TextBlock[]): undefined | WeightReading => {
 
       const reading = readWholeKilograms(point.text);
 
-      return reading ? [reading] : [];
+      return reading && reading.valueInKg > 0 ? [reading] : [];
     });
 
     return readings.length === 1 ? readings[0] : undefined;
@@ -110,7 +112,6 @@ const readPageNetWeight = (page: TextBlock[]): undefined | WeightReading => {
   return entryWeight &&
     exitWeight &&
     netWeight &&
-    netWeight.valueInKg > 0 &&
     Math.abs(entryWeight.valueInKg - exitWeight.valueInKg) ===
       netWeight.valueInKg
     ? netWeight
@@ -140,13 +141,9 @@ export class ScaleTicketPesoManualColumnsParser implements DocumentParser<ScaleT
   ): ExtractionOutput<ScaleTicketExtractedData> {
     const { blocks, rawText } = extractionResult;
     const matchScore = this.getMatchScore(extractionResult);
-    const weights =
-      matchScore > 0
-        ? blocksByPage(blocks)
-            .map((page) => readPageNetWeight(page))
-            .filter((weight) => weight !== undefined)
-        : [];
-    const weight = weights.length === 1 ? weights[0] : undefined;
+    const pages = blocksByPage(blocks);
+    const page = pages.length === 1 ? pages[0] : undefined;
+    const weight = page && matchScore > 0 ? readPageNetWeight(page) : undefined;
     const netWeight = weight
       ? createHighConfidenceField(
           { unit: 'kg', value: weight.valueInKg },

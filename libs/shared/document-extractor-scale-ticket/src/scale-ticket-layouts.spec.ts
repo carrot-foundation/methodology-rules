@@ -177,7 +177,16 @@ describe('scale ticket layout selection', () => {
     ['a mismatched net', '14680', '14681'],
     ['a malformed weight', '14680', '14.68'],
     ['an unsafe integer', '14680', '9007199254740993'],
+    ['missing entry weight', '28440', 'Observação'],
+    ['missing exit weight', '13760', 'Observação'],
+    ['zero entry weight', '28440', '0'],
+    ['zero exit weight', '13760', '0'],
     ['zero net', '14680', '0'],
+    [
+      'two net labels',
+      'Peso Líquido\n14680',
+      'Peso Líquido\nPeso Líquido\n14680',
+    ],
   ])(
     'should abstain for %s on an invoice comparison form',
     async (_name, from, to) => {
@@ -188,14 +197,82 @@ describe('scale ticket layout selection', () => {
     },
   );
 
-  it('should abstain when two invoice-comparison net candidates reconcile', async () => {
-    const text = stubInvoiceComparison()
-      .replace('28440', '28440\n42199')
-      .replace('Peso Líquido\n14680', 'Peso Líquido (kg): 14680\n28439');
+  it('should abstain when a nearby number would override the printed net', async () => {
+    const text = stubInvoiceComparison().replace(
+      'Peso Líquido\n14680\n(Kg):',
+      'Peso Líquido (kg): 14681\n14680',
+    );
 
     const result = await extract(text, [INVOICE_LAYOUT]);
 
     expect(result.data.netWeight).toBeUndefined();
+  });
+
+  it('should abstain when corroboration requires replacing a labeled weighing', async () => {
+    const text = stubInvoiceComparison()
+      .replace('28440\nPeso (kg):', 'Peso (kg): 28440\n28441')
+      .replace('14680', '14681');
+
+    const result = await extract(text, [INVOICE_LAYOUT]);
+
+    expect(result.data.netWeight).toBeUndefined();
+  });
+
+  it('should abstain when the invoice form has two unmatched weighing candidates', async () => {
+    const text = stubInvoiceComparison().replace('28440', '28440\n28441');
+    const result = await extract(text, [INVOICE_LAYOUT]);
+
+    expect(result.data.netWeight).toBeUndefined();
+  });
+
+  it('should abstain when two complete invoice comparison sections are present', async () => {
+    const first = stubInvoiceComparison();
+    const second = first.replace('28440', '28441').replace('14680', '14681');
+    const result = await extract([first, second].join('\n'), [INVOICE_LAYOUT]);
+
+    expect(result.data.netWeight).toBeUndefined();
+  });
+
+  it('should abstain when the weighing sections span pages', async () => {
+    const extraction = stubTextExtractionResultWithBlocks(
+      stubInvoiceComparison(),
+      [
+        { blockType: 'PAGE', text: '' },
+        { text: 'ENTRADA' },
+        { blockType: 'PAGE', text: '' },
+        { text: 'SAÍDA' },
+      ],
+    );
+    const result = await extract(extraction, [INVOICE_LAYOUT]);
+
+    expect(result.data.netWeight).toBeUndefined();
+  });
+
+  it('should reconcile the invoice form regardless of configured layout order', async () => {
+    const text = stubInvoiceComparison().replace(
+      'Peso Líquido\n14680\n(Kg):',
+      'Peso Líquido: 14681 kg',
+    );
+
+    const forward = await extract(text, ALL_LAYOUTS);
+    const reversed = await extract(text, ALL_LAYOUTS.toReversed());
+
+    expect(forward.layoutId).toBe(INVOICE_LAYOUT);
+    expect(forward.data.netWeight).toBeUndefined();
+    expect(reversed).toEqual(forward);
+  });
+
+  it('should preserve the legacy reading when only the invoice header is present', async () => {
+    const text = [
+      stubLayout1TicketText(),
+      'ENTRADA',
+      'SAÍDA',
+      'PESO LÍQUIDO (COMPARAR COM A NF)',
+    ].join('\n');
+    const result = await extract(text, ALL_LAYOUTS.toReversed());
+
+    expect(result.layoutId).toBe('layout-1');
+    expect(result.data.netWeight?.parsed.value).toBe(5000);
   });
 
   it.each([false, true])(
@@ -245,6 +322,29 @@ describe('scale ticket layout selection', () => {
       ...MANUAL_COLUMNS,
       { column: 0.91, text: '7.200' },
     ]);
+    const result = await extract(extraction, [MANUAL_COLUMNS_LAYOUT]);
+
+    expect(result.data.netWeight).toBeUndefined();
+  });
+
+  it('should abstain when the manual ticket has two complete rows', async () => {
+    const secondRow = MANUAL_COLUMNS.map((entry) => ({
+      ...entry,
+      row: 0.6,
+    }));
+    const extraction = stubManualColumns([...MANUAL_COLUMNS, ...secondRow]);
+    const result = await extract(extraction, [MANUAL_COLUMNS_LAYOUT]);
+
+    expect(result.data.netWeight).toBeUndefined();
+  });
+
+  it('should abstain when the manual heading and weight row are on different pages', async () => {
+    const extraction = stubManualColumns();
+
+    extraction.blocks.unshift(
+      { blockType: 'PAGE', id: 'first-page' },
+      { blockType: 'LINE', id: 'manual-title', text: 'PESO MANUAL' },
+    );
     const result = await extract(extraction, [MANUAL_COLUMNS_LAYOUT]);
 
     expect(result.data.netWeight).toBeUndefined();
