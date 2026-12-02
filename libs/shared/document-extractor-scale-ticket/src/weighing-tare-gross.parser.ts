@@ -23,13 +23,15 @@ const NET = /^(?:(?:peso|eso|so|o) )?liquido:/im;
 const LOSS = /^quebra:/im;
 const INVOICE = /^peso nota fiscal:/im;
 const DATE_SUFFIX = / \d\d\/\d\d\//;
-const WEIGHT_WITH_UNIT = /^\d[\d.]* ?kg$/i;
+const WEIGHT_WITH_UNIT = /^\d[\d.,]* ?kg$/i;
 const GROUPED_WEIGHT = /^\d{1,3}(?:\.\d\d\d)+$/;
 
 type TextBlock = TextExtractionResult['blocks'][number];
 
 interface TextPoint {
+  confidence?: number;
   text: string;
+  verticalText: boolean;
   x: number;
   y: number;
 }
@@ -41,14 +43,16 @@ const isTareGrossTicket = (text: string): boolean =>
   (INVOICE.test(text) || LOSS.test(text));
 
 const textPoints = (page: TextBlock[]): TextPoint[] =>
-  page.flatMap(({ blockType, boundingBox, text }) => {
+  page.flatMap(({ blockType, boundingBox, confidence, text }) => {
     if (blockType !== 'LINE' || !boundingBox || !text) {
       return [];
     }
 
     return [
       {
+        ...(confidence !== undefined && { confidence }),
         text: stripAccents(text).trim(),
+        verticalText: boundingBox.height > boundingBox.width,
         x: boundingBox.left + boundingBox.width / 2,
         y: boundingBox.top + boundingBox.height / 2,
       },
@@ -58,23 +62,38 @@ const textPoints = (page: TextBlock[]): TextPoint[] =>
 const getWeightText = (text: string): string =>
   text.split(DATE_SUFFIX, 1)[0]!.trim();
 
-const readNetWeight = (page: TextBlock[]) => {
-  const points = textPoints(page);
-  const rowLabels = [TARE, GROSS, NET].map((pattern) => {
-    const matches = points.filter(({ text }) => pattern.test(text));
+const findTicket = ({ blocks, rawText }: TextExtractionResult) => {
+  const pages = blocksByPage(blocks);
 
-    return matches.length === 1 ? matches[0] : undefined;
-  });
-  const [tareLabel, grossLabel, netLabel] = rowLabels;
-
-  if (!tareLabel || !grossLabel || !netLabel) {
+  if (pages.length !== 1 || !isTareGrossTicket(stripAccents(rawText))) {
     return;
   }
 
-  // Use the dominant axis of the printed label column. Label centers shift
-  // sideways when OCR joins a label and its value in one block.
+  const points = textPoints(pages[0]!);
+  const [tareLabel, grossLabel, netLabel] = [TARE, GROSS, NET].map(
+    (pattern) => {
+      const matches = points.filter(({ text }) => pattern.test(text));
+
+      return matches.length === 1 ? matches[0] : undefined;
+    },
+  );
+
+  return tareLabel && grossLabel && netLabel
+    ? { grossLabel, netLabel, points, tareLabel }
+    : undefined;
+};
+
+const readNetWeight = ({
+  grossLabel,
+  netLabel,
+  points,
+  tareLabel,
+}: NonNullable<ReturnType<typeof findTicket>>) => {
+  // Joined label and value blocks shift the centers sideways, so use the
+  // long axis of the printed labels to detect quarter-turn rotation.
   const horizontal =
-    Math.abs(netLabel.x - tareLabel.x) > Math.abs(netLabel.y - tareLabel.y);
+    [tareLabel, grossLabel, netLabel].filter(({ verticalText }) => verticalText)
+      .length > 1;
   const position = (point: TextPoint): number =>
     horizontal ? point.x : point.y;
   const readingPosition = (point: TextPoint): number =>
@@ -94,33 +113,40 @@ const readNetWeight = (page: TextBlock[]) => {
     pattern: RegExp,
   ): undefined | WeightReading => {
     const inline = label.text.replace(pattern, '').trim();
+    const forwardPosition = (point: TextPoint): number =>
+      orientation * (readingPosition(point) - readingPosition(label));
+    const rowPoints = points.filter(
+      (point) =>
+        forwardPosition(point) > 0 &&
+        Math.abs(position(point) - position(label)) < rowTolerance,
+    );
+    let boundary = Number.POSITIVE_INFINITY;
 
-    if (inline) {
-      return readWeighingTicketWeight(getWeightText(inline));
+    for (const point of rowPoints) {
+      if (INVOICE.test(point.text) || LOSS.test(point.text)) {
+        boundary = Math.min(boundary, forwardPosition(point));
+      }
     }
 
-    const candidates = points.flatMap((point) => {
-      const afterLabel =
-        orientation * (readingPosition(point) - readingPosition(label)) > 0;
-
-      if (
-        !afterLabel ||
-        Math.abs(position(point) - position(label)) >= rowTolerance
-      ) {
-        return [];
-      }
-
+    const candidates = rowPoints.flatMap((point) => {
       const text = getWeightText(point.text);
 
       // Grouped values can lose their unit in a crop. A bare integer is
       // not enough to distinguish a weight from another numeric field.
-      return WEIGHT_WITH_UNIT.test(text) || GROUPED_WEIGHT.test(text)
-        ? [text]
+      return forwardPosition(point) < boundary &&
+        (WEIGHT_WITH_UNIT.test(text) || GROUPED_WEIGHT.test(text))
+        ? [{ ...point, text }]
         : [];
     });
 
+    if (inline) {
+      return candidates.length === 0
+        ? readWeighingTicketWeight(getWeightText(inline), label.confidence)
+        : undefined;
+    }
+
     return candidates.length === 1
-      ? readWeighingTicketWeight(candidates[0]!)
+      ? readWeighingTicketWeight(candidates[0]!.text, candidates[0]!.confidence)
       : undefined;
   };
 
@@ -146,24 +172,22 @@ export class ScaleTicketTareGrossParser implements DocumentParser<ScaleTicketExt
   readonly layoutId = 'weighing-tare-gross';
   readonly textractMode = 'detect';
 
-  getMatchScore({ rawText }: TextExtractionResult): number {
-    return Number(isTareGrossTicket(stripAccents(rawText)));
+  getMatchScore(extractionResult: TextExtractionResult): number {
+    return Number(findTicket(extractionResult) !== undefined);
   }
 
   parse(
     extractionResult: TextExtractionResult,
   ): ExtractionOutput<ScaleTicketExtractedData> {
-    const { blocks, rawText } = extractionResult;
-    const pages = blocksByPage(blocks);
-    const page = pages.length === 1 ? pages[0] : undefined;
-    const matchScore = this.getMatchScore(extractionResult);
-    const netWeight = page && matchScore > 0 ? readNetWeight(page) : undefined;
+    const { rawText } = extractionResult;
+    const ticket = findTicket(extractionResult);
+    const netWeight = ticket ? readNetWeight(ticket) : undefined;
 
     return finalizeExtraction<ScaleTicketExtractedData>({
       allFields: ['netWeight'],
       confidenceFields: [netWeight],
       documentType: this.documentType,
-      matchScore,
+      matchScore: Number(ticket !== undefined),
       partialData: netWeight ? { netWeight } : {},
       rawText,
     });
