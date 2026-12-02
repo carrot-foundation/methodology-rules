@@ -211,54 +211,61 @@ describe('recycling-manifest-cross-validation.helpers', () => {
         alterationDate: '07/01/2025',
         issueDateLine: 'Cidade Modelo, 01/01/2024',
         layout: 'SINIR',
+        otherDateLine: 'Período: 20/12/2023 a 31/12/2023',
         parser: new CdfSinirParser(),
       },
       {
         alterationDate: '07/01/2025',
         issueDateLine: 'Cidade Modelo, 01/01/2024',
         layout: 'SINFAT',
+        otherDateLine: 'Período: 20/12/2023 até 31/12/2023',
         parser: new CdfSinfatParser(),
       },
       {
         alterationDate: '07 de Janeiro de 2025',
         issueDateLine: 'Cidade Modelo, 01 de Janeiro de 2024',
         layout: 'custom CDF',
+        otherDateLine: 'Cadastro na Cetesb em 20 de Dezembro de 2023',
         parser: new CdfCustom1Parser(),
       },
     ])(
       '$layout alteration dates',
-      ({ alterationDate, issueDateLine, parser }) => {
+      ({ alterationDate, issueDateLine, otherDateLine, parser }) => {
         const alterationLine = `CDF Alterado em: ${alterationDate}`;
 
         it.each([
-          { lines: [alterationLine, issueDateLine], order: 'before' },
-          { lines: [issueDateLine, alterationLine], order: 'after' },
-        ])(
-          'should use the issue date when the alteration date appears $order it',
-          ({ lines }) => {
-            const extraction = parser.parse(
-              stubTextExtractionResult(
-                ['CDF 54321/2024', 'Declaração', ...lines].join('\n'),
-              ),
-            );
-            const result = validateCdfExtractedData(extraction, {
-              ...baseEventData,
-              documentNumber: '54321',
-              issueDateAttribute: {
-                isPublic: false,
-                name: 'Issue Date',
-                value: '2024-01-01T12:00:00.000Z',
-              },
-            });
-
-            expect(extraction.data.issueDate?.parsed).toBe('01/01/2024');
-            expect(
-              (result.crossValidation as CdfCrossValidation).documentNumber
-                .isMatch,
-            ).toBe(true);
-            expect(result.failReasons ?? []).toHaveLength(0);
+          {
+            lines: [alterationLine, issueDateLine],
+            scenario: 'alteration first',
           },
-        );
+          { lines: [issueDateLine, alterationLine], scenario: 'issue first' },
+          {
+            lines: [alterationLine, otherDateLine, issueDateLine],
+            scenario: 'another date between alteration and issue',
+          },
+        ])('should use the printed issue date with $scenario', ({ lines }) => {
+          const extraction = parser.parse(
+            stubTextExtractionResult(
+              ['CDF 54321/2024', 'Declaração', ...lines].join('\n'),
+            ),
+          );
+          const result = validateCdfExtractedData(extraction, {
+            ...baseEventData,
+            documentNumber: '54321',
+            issueDateAttribute: {
+              isPublic: false,
+              name: 'Issue Date',
+              value: '2024-01-01T12:00:00.000Z',
+            },
+          });
+
+          expect(extraction.data.issueDate?.parsed).toBe('01/01/2024');
+          expect(
+            (result.crossValidation as CdfCrossValidation).documentNumber
+              .isMatch,
+          ).toBe(true);
+          expect(result.failReasons ?? []).toHaveLength(0);
+        });
 
         it('should report a real issue date mismatch when the event matches the alteration date', () => {
           const extraction = parser.parse(
@@ -286,10 +293,23 @@ describe('recycling-manifest-cross-validation.helpers', () => {
           );
         });
 
-        it('should require review when only the alteration date is printed', () => {
+        it.each([
+          {
+            date: '2025-01-07',
+            lines: [alterationLine],
+            scenario: 'only the alteration date',
+          },
+          {
+            date: '2023-12-20',
+            lines: [alterationLine, otherDateLine],
+            scenario: 'an alteration date and an unrelated date',
+          },
+        ])('should require review with $scenario', ({ date, lines }) => {
           const extraction = parser.parse(
             stubTextExtractionResult(
-              `CDF 54321/2025\nDeclaração\n${alterationLine}`,
+              [`CDF 54321/${date.slice(0, 4)}`, 'Declaração', ...lines].join(
+                '\n',
+              ),
             ),
           );
           const result = validateCdfExtractedData(extraction, {
@@ -298,7 +318,7 @@ describe('recycling-manifest-cross-validation.helpers', () => {
             issueDateAttribute: {
               isPublic: false,
               name: 'Issue Date',
-              value: '2025-01-07T12:00:00.000Z',
+              value: `${date}T12:00:00.000Z`,
             },
           });
 

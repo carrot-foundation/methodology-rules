@@ -431,7 +431,7 @@ describe('CdfSinirParser', () => {
         'CDF 54321/2024',
         'Cidade Modelo, 01/01/2024',
         'CDF Alterado em:',
-        '07/01/2025',
+        '07/01/2025.',
         'Responsável',
       ].join('\n');
 

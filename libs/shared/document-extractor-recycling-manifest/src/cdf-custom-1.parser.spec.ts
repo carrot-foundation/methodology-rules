@@ -218,6 +218,20 @@ describe('CdfCustom1Parser', () => {
       }
     });
 
+    it('should read an altered custom CDF issue date wrapped after the city', () => {
+      const text = [
+        'CDF 54321/2024',
+        'CDF Alterado em: 07 de Janeiro de 2025',
+        'Cadastro na Cetesb em 20 de Dezembro de 2023',
+        'Cidade Modelo,',
+        '01 de Janeiro de 2024.',
+      ].join('\n');
+
+      expect(
+        parser.parse(stubTextExtractionResult(text)).data.issueDate,
+      ).toMatchObject({ confidence: 'high', parsed: '01/01/2024' });
+    });
+
     it('should not extract issue date for invalid month name', () => {
       const invalidMonthText = [
         'CDF 100/24',

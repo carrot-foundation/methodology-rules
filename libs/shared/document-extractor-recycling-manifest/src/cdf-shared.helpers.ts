@@ -29,20 +29,11 @@ import {
   type WasteEntry,
 } from './recycling-manifest.types';
 
-const maskExceptWhitespace = (text: string): string =>
-  text.replaceAll(/\S/g, ' ');
+export const hasCdfAlterationNotice = (text: string): boolean =>
+  /\bCDF\s+Alterado\s+em\b/i.test(text);
 
-export const maskCdfAlterationDates = (text: string): string =>
-  // Keep the original line breaks for issue-date patterns that use the signature layout.
-  text
-    .replaceAll(
-      /\bCDF\s+Alterado\s+em[\s:]*\d+\/\d+\/\d+/gi,
-      maskExceptWhitespace,
-    )
-    .replaceAll(
-      /\bCDF\s+Alterado\s+em[\s:]*\d+\s+de\s+[a-z]+\s+de\s+\d+/gi,
-      maskExceptWhitespace,
-    );
+const CDF_ALTERED_ISSUE_DATE =
+  /^[ \t]*(?!CDF\b)[a-z][a-z\d ./'’-]*,\s*(\d{2}\/\d{2}\/\d{4})/im;
 
 export const createCdfTokenField = (
   match: RegExpExecArray,
@@ -369,10 +360,13 @@ export const parseCdfDocument = (
 
   partialData.generator = createExtractedEntityWithAddress(generatorExtracted);
 
-  const issueDateText = maskCdfAlterationDates(text);
+  // An altered CDF can list several dates after the declaration. Look for its dated place.
+  const issueDatePatterns = hasCdfAlterationNotice(text)
+    ? [CDF_ALTERED_ISSUE_DATE]
+    : config.issueDatePatterns;
 
-  for (const pattern of config.issueDatePatterns) {
-    const issueDateMatch = pattern.exec(issueDateText);
+  for (const pattern of issueDatePatterns) {
+    const issueDateMatch = pattern.exec(text);
 
     if (issueDateMatch?.[1]) {
       partialData.issueDate = createCdfTokenField(
