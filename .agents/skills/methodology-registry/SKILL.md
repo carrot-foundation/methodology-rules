@@ -18,10 +18,13 @@ pnpm generate:methodology-readmes
 pnpm generate:manifest
 ```
 
-`generate:readmes` writes the deployed applications' per-rule READMEs and `codecov.yml`.
-`generate:methodology-readmes` writes the READMEs under the methodology registry packages.
-`generate:manifest` emits the unified manifest and finding catalog under `dist/`. Use it as
-the replacement for the legacy standalone framework manifest generator. Review generated diffs
-and commit the tracked outputs with their inputs. Treat generated READMEs, Codecov flags and
-`dist/` files as generator outputs. The legacy BOLD READMEs under `apps/methodologies/bold/`
-are maintained separately.
+- `generate:readmes` writes per-rule READMEs under `apps/methodologies/bold-carbon/` and
+  `apps/methodologies/bold-recycling/`, plus `codecov.yml`. Run it from a checkout with full Git
+  history so the contributor sections can use each processor's commit history.
+- `generate:methodology-readmes` writes the READMEs under the methodology registry packages.
+- `generate:manifest` writes `dist/methodology-rules-manifest.json` and
+  `dist/methodology-rules-finding-catalog.json`. The release workflow publishes both in the
+  `methodology-rules-manifest` artifact.
+
+Review generated diffs and commit tracked outputs with their inputs. Maintain the legacy BOLD
+READMEs under `apps/methodologies/bold/` separately.
