@@ -32,23 +32,17 @@ const NET = /^liquido$/i;
 const DECIMAL_KILOGRAMS = /^\d+[.,]0$/;
 const UNSUPPORTED_WEIGHT_UNIT = /^(?:g|lb|mg|t|ton|toneladas?)\.?$/i;
 
+// A detached unit can follow any of the three amounts. Perspective can
+// shift those amounts enough that their individual OCR rows differ.
 const hasUnsupportedUnit = (
   lines: TicketLine[],
-  gross: TicketLine,
-  tare: TicketLine,
-  net: TicketLine,
-): boolean => {
-  const leftEdge = gross.x - gross.width / 2;
-  const rightEdge = net.x + (net.x - tare.x) / 2;
-
-  return lines.some(
+  weights: TicketLine[],
+): boolean =>
+  lines.some(
     (line) =>
-      line.x >= leftEdge &&
-      line.x < rightEdge &&
-      withinRow(net, line) &&
-      UNSUPPORTED_WEIGHT_UNIT.test(line.text.replaceAll(/[()]/g, '').trim()),
+      UNSUPPORTED_WEIGHT_UNIT.test(line.text.replaceAll(/[()]/g, '').trim()) &&
+      weights.some((weight) => line.x > weight.x && withinRow(weight, line)),
   );
-};
 
 const findTable = (extraction: TextExtractionResult) => {
   const lines = ticketLines(extraction);
@@ -120,7 +114,7 @@ export class ScaleTicketDispatchSheetParser implements DocumentParser<ScaleTicke
       netValue &&
       withinRow(grossValue, tareValue) &&
       withinRow(grossValue, netValue) &&
-      !hasUnsupportedUnit(lines, grossValue, tareValue, netValue)
+      !hasUnsupportedUnit(lines, [grossValue, tareValue, netValue])
         ? corroborateWeighingTicketNet(
             read(tareValue),
             read(grossValue),

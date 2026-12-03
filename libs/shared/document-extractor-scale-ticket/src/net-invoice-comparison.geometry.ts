@@ -21,6 +21,12 @@ const INVOICE = /^(?:peso da nf\b|nf\(kg\)|diferenca de origem\b)/i;
 const DATE = /^\d{2}\/\d{2}\/\d{4}(?:\s|$)/;
 const PARENTHESIZED_WEIGHT = /^\(([^()]+)\)$/;
 
+const leftEdge = (line: TicketLine): number => line.x - line.width / 2;
+
+const withinForm = (line: TicketLine, comparison: TicketLine): boolean =>
+  leftEdge(line) >= comparison.x - 2 * comparison.width &&
+  leftEdge(line) <= comparison.x + comparison.width;
+
 const centerInColumn = (line: TicketLine, column: TicketLine): boolean =>
   Math.abs(line.x - column.x) <= column.width / 2;
 
@@ -69,8 +75,11 @@ const readWeighing = (
     return;
   }
 
-  const labels = section.filter(({ text }) =>
-    INVOICE_COMPARISON_WEIGHING_LABEL.test(text),
+  const labels = section.filter(
+    (line) =>
+      withinForm(line, comparison) &&
+      leftEdge(line) <= date.x &&
+      INVOICE_COMPARISON_WEIGHING_LABEL.test(line.text),
   );
 
   if (labels.length > 1) {
@@ -83,26 +92,39 @@ const readWeighing = (
     return;
   }
 
-  // Weights share the date's value column. Neighboring papers can have
-  // numbers at the same height outside that column.
+  // Weights share the date's value column. A joined label and number
+  // must start in the label column and reach the same value column.
+  const columnStart = Math.min(leftEdge(date), leftEdge(start));
+  const columnEnd = Math.max(
+    date.x + date.width / 2,
+    start.x + start.width / 2,
+  );
+  const inWeightColumn = (position: number) =>
+    position >= columnStart && position <= columnEnd;
   const values = section.filter(
     (line) =>
       line.y > date.y &&
-      line.x >= Math.min(date.x - date.width / 2, start.x - start.width / 2) &&
-      line.x <= Math.max(date.x + date.width / 2, start.x + start.width / 2) &&
-      (!label ||
-        Math.abs(line.y - label.y) <= Math.max(line.height, label.height)) &&
+      inWeightColumn(line.x) &&
       WEIGHT_OBSERVATION.test(line.text),
   );
-  const value = unique(values);
-
   const inline = label?.text
     .replace(INVOICE_COMPARISON_WEIGHING_LABEL, '')
     .trim();
 
   if (inline && label) {
-    return values.length === 0 ? read(label, inline) : undefined;
+    return values.length === 0 && inWeightColumn(label.x + label.width / 2)
+      ? read(label, inline)
+      : undefined;
   }
+
+  const value = unique(
+    label
+      ? values.filter(
+          (line) =>
+            Math.abs(line.y - label.y) <= Math.max(line.height, label.height),
+        )
+      : values,
+  );
 
   return value && read(value);
 };
@@ -117,7 +139,9 @@ const readPrintedNet = (
 ) => {
   const below = lines.filter(
     (line) =>
-      line.y > comparison.y && line.y - comparison.y < comparison.y - exit.y,
+      line.y > comparison.y &&
+      line.y - comparison.y < comparison.y - exit.y &&
+      withinForm(line, comparison),
   );
   const labels = below.filter(({ text }) => NET.test(text));
   const invoice = below
@@ -156,7 +180,7 @@ const readPrintedNet = (
 
     return (
       line.x > label.x + label.width / 2 &&
-      line.x < comparison.x + 1.5 * comparison.width &&
+      line.x < comparison.x + comparison.width &&
       Math.abs(line.y - label.y) <= 2 * Math.max(line.height, label.height) &&
       // When both labels share a column, the invoice starts the next
       // field. A side-by-side invoice can start higher only when its label
@@ -168,7 +192,15 @@ const readPrintedNet = (
   const value = unique(candidates);
 
   if (inline && label) {
+    const competingPrintedNet = below.some(
+      (line) =>
+        centerInColumn(line, comparison) &&
+        beforeInvoice(line) &&
+        WEIGHT_OBSERVATION.test(unparenthesized(line.text)),
+    );
+
     return candidates.length === 0 &&
+      !competingPrintedNet &&
       (beforeInvoice(label) || separateInvoiceColumn)
       ? readNet(label, inline)
       : undefined;

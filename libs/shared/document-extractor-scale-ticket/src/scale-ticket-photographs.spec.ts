@@ -83,6 +83,20 @@ describe('scale-ticket photographs', () => {
 
     expect(result).toBe(1510);
     expect(await readNet(layout, wrongNet, 1)).toBeUndefined();
+    const cropped: Line[] = [
+      ...without(lines, 'Peso (kg):', 'Peso Líquido', '12350', '(1.510)'),
+      ['12300', 0.38, 0.37],
+      ['(1.460)', 0.35, 0.44],
+    ];
+    const neighboringPaper: Line[] = [
+      ...cropped,
+      ['Peso (kg): 12350', 0.8, 0.394, 0.15],
+      ['Peso Líquido: (1.510)', 0.8, 0.44, 0.17],
+    ];
+
+    expect(await readNet(layout, cropped)).toBe(1460);
+    expect(await readNet(layout, neighboringPaper)).toBe(1460);
+
     expect(await readNet(layout, conflictingEntry, 1)).toBeUndefined();
     expect(await readNet(layout, lines, 1, '10840')).toBeUndefined();
     const weakReading = await readTicket(layout, lines, 1, '10840');
@@ -123,7 +137,7 @@ describe('scale-ticket photographs', () => {
 
     const inlineWeighing: Line[] = [
       ...without(lines, 'Peso (kg):', '12350'),
-      ['Peso (kg): 12349', 0.07, 0.37, 0.13],
+      ['Peso (kg): 12349', 0.07, 0.37, 0.35],
       ['12350', 0.38, 0.37],
     ];
 
@@ -133,11 +147,18 @@ describe('scale-ticket photographs', () => {
         layout,
         [
           ...without(inlineWeighing, 'Peso (kg): 12349', '12350'),
-          ['Peso (kg): 12350', 0.07, 0.37, 0.13],
+          ['Peso (kg): 12350', 0.07, 0.37, 0.35],
         ],
         1,
       ),
     ).toBe(1510);
+
+    const outOfColumnWeighing: Line[] = [
+      ...without(inlineWeighing, 'Peso (kg): 12349', '12350'),
+      ['Peso (kg): 12350', 0.07, 0.37, 0.13],
+    ];
+
+    expect(await readNet(layout, outOfColumnWeighing, 1)).toBeUndefined();
 
     const inlineNet: Line[] = [
       ...without(lines, 'Peso Líquido', '(1.510)'),
@@ -145,6 +166,14 @@ describe('scale-ticket photographs', () => {
     ];
 
     expect(await readNet(layout, inlineNet, 1)).toBe(1510);
+    const overlappingNet: Line[] = [
+      ...without(inlineNet, 'Peso Líquido: (1.510)'),
+      ['Peso Líquido: (1.510)', 0.25, 0.44, 0.3],
+      ['1.510', 0.35, 0.44],
+    ];
+
+    expect(await readNet(layout, overlappingNet)).toBeUndefined();
+
     expect(
       await readNet(
         layout,
@@ -206,6 +235,22 @@ describe('scale-ticket photographs', () => {
     ];
 
     expect(await readNet(layout, tonnes)).toBeUndefined();
+    const withoutUnits = without(tonnes, '(t)');
+    const trailingUnit: Line[] = [
+      ...withoutUnits,
+      ['(t)', 0.755, 0.493, 0.012],
+    ];
+    const kilogramUnit: Line[] = [...withoutUnits, ['kg', 0.755, 0.493, 0.012]];
+    const tiltedUnit: Line[] = [
+      ...without(withoutUnits, 'Líquido', '3.0'),
+      ['Líquido', 0.57, 0.48, 0.09],
+      ['3.0', 0.58, 0.503],
+      ['t', 0.3, 0.487, 0.012],
+    ];
+
+    expect(await readNet(layout, trailingUnit)).toBeUndefined();
+    expect(await readNet(layout, kilogramUnit)).toBe(3);
+    expect(await readNet(layout, tiltedUnit)).toBeUndefined();
   });
 
   it('reads a rotated first and second weighing ticket with clipped labels', async () => {
