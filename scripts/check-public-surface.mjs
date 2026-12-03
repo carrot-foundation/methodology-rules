@@ -10,6 +10,7 @@ const repository = /(?<![\w.-])carrot-foundation\/([a-z\d_.-]+)/gi;
 // Preserve valid userinfo punctuation before stopping at markup delimiters.
 const webUrl =
   /(?=(https?:\/\/(?:[a-z\d._~!$&'()*+,;=:%-]+@)?[^\s<>"'`(){}]+))/gi;
+const nextWebUrl = /[.,;](?=https?:\/\/)/i;
 const notionId = /[a-f\d]{32}|[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}/i;
 const publicRepositories = new Set(['methodology-rules']);
 const publicHosts = new Set([
@@ -42,7 +43,8 @@ function rulesFor(line) {
   }
 
   for (const [, value] of line.matchAll(webUrl)) {
-    const trimmed = value.replace(/[.,;]+$/, '');
+    const [firstUrl] = value.split(nextWebUrl, 1);
+    const trimmed = firstUrl.replace(/[.,;]+$/, '');
     const url = URL.parse(trimmed) ?? URL.parse(trimmed.replace(/\]+$/, ''));
     if (!url) continue;
     const host = url.hostname.replace(/\.$/, '');

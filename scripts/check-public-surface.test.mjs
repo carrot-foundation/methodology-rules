@@ -111,13 +111,19 @@ test('rejects private network and workspace links and credentials in URL userinf
       'https://example.test/public',
       ['https:', '', 'operator:example@example.test', 'resource'].join('/'),
     ].join(','),
+    ...[',', ';'].map((separator) =>
+      [
+        ['https:', '', 'api.example.internal'].join('/'),
+        'https://example.test/public',
+      ].join(separator),
+    ),
   ];
   for (const [index, url] of urls.entries())
     repo.write(`case-${index}.md`, url);
   repo.stage('.');
   const result = repo.scan(repo.tree());
   assert.equal(result.status, 1);
-  for (const index of [0, 1, 2, 8, 9, 10])
+  for (const index of [0, 1, 2, 8, 9, 10, 16, 17])
     assert.match(
       result.stderr,
       new RegExp(`case-${index}\\.md.*non-public-url`),
