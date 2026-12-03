@@ -57,7 +57,7 @@ const SIGNATURE_PATTERNS = [
 const ALL_SECTION_PATTERNS = Object.values(SECTION_PATTERNS);
 
 const GENERATOR_CPF_PATTERN =
-  /\bCPF\/CNPJ[ \t]*:[ \t]*(\d{3}[.,]\d{3}[.,]\d{3}-\d{2})(?![\d./-])/i;
+  /\bCPF\/CNPJ[ \t]*:\s*(\d{3}[.,]\d{3}[.,]\d{3}-\d{2})(?![\d./-])/i;
 
 const extractSinfatGenerator = (text: string) => {
   const generator = extractMtrEntityWithAddress(
@@ -83,8 +83,12 @@ const extractSinfatGenerator = (text: string) => {
     return generator;
   }
 
-  // The text layer can place the name and tax ID columns on one line.
-  const separatedFields = `${section.slice(0, cpf.index)}\n${section.slice(cpf.index)}`;
+  // Keep the tax ID label and value together so the entity reader skips both
+  // when looking for the name, even when the text source wraps the number.
+  const taxIdField = cpf[0];
+  const beforeField = section.slice(0, cpf.index);
+  const afterField = section.slice(cpf.index + taxIdField.length);
+  const separatedFields = `${beforeField}\n${taxIdField.replaceAll(/\s+/g, ' ')}${afterField}`;
 
   return extractMtrEntityWithAddress(
     separatedFields,
