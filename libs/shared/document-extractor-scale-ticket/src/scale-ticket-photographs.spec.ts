@@ -148,6 +148,15 @@ describe('scale-ticket photographs', () => {
 
     lines[7] = ['3401.0', 0.58, 0.493];
     expect(await readNet(layout, lines)).toBeUndefined();
+
+    const grouped: Line[] = [
+      ...without(lines, '14200.0', '10800.0', '3401.0'),
+      ['14.000', 0.2, 0.493, 0.08],
+      ['11.000', 0.4, 0.493, 0.08],
+      ['3.000', 0.58, 0.493],
+    ];
+
+    expect(await readNet(layout, grouped)).toBeUndefined();
   });
 
   it('reads a rotated first and second weighing ticket with clipped labels', async () => {

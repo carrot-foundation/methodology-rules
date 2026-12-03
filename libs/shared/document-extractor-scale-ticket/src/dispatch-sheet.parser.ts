@@ -23,7 +23,9 @@ const TITLE = /^ficha de expedicao$/i;
 const GROSS = /^peso bruto$/i;
 const TARE = /^taragem$/i;
 const NET = /^liquido$/i;
-const DECIMAL_KILOGRAMS = /^\d+[.,]0+$/;
+// This table prints one decimal place. A separator followed by three
+// digits can be a thousands group and must never be treated as zeroes.
+const DECIMAL_KILOGRAMS = /^\d+[.,]0$/;
 
 const findTable = (extraction: TextExtractionResult) => {
   const lines = ticketLines(extraction);
@@ -83,7 +85,7 @@ export class ScaleTicketDispatchSheetParser implements DocumentParser<ScaleTicke
     const read = (line: typeof grossValue) =>
       line && DECIMAL_KILOGRAMS.test(line.text)
         ? readWeighingTicketWeight(
-            line.text.replace(/[.,]0+$/, ''),
+            line.text.replace(/[.,]0$/, ''),
             line.confidence,
           )
         : undefined;
