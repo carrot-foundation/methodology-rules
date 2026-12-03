@@ -7,7 +7,7 @@ import {
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import {
   type ApprovedException,
-  isApprovedExceptionAttributeValue,
+  ApprovedExceptionSchema,
 } from '@carrot-fndn/shared/types';
 import { isAfter, isValid, parseISO } from 'date-fns';
 
@@ -32,13 +32,17 @@ export const getApprovedExceptions = (
 
   const approvedExceptions = getEventAttributeValue(event, APPROVED_EXCEPTIONS);
 
-  if (!isApprovedExceptionAttributeValue(approvedExceptions)) {
+  if (!Array.isArray(approvedExceptions)) {
     return undefined;
   }
 
-  // Smaug allows event-scoped exceptions. These rules require a document category.
-  return approvedExceptions.filter(
-    (exception) => exception['Attribute Location'].Asset !== undefined,
+  const entries: unknown[] = approvedExceptions;
+
+  // Smaug also publishes event-only exceptions. These rules require an asset
+  // category, so validate entries independently before matching them.
+  return entries.filter(
+    (entry): entry is ApprovedException =>
+      ApprovedExceptionSchema.safeParse(entry).success,
   );
 };
 

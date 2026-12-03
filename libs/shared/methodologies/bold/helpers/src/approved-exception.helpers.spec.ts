@@ -86,7 +86,7 @@ describe('Approved Exception Helpers', () => {
       );
     });
 
-    it('should return only asset-scoped approved exceptions from a mixed list', () => {
+    it('should keep valid exceptions beside an event-only entry', () => {
       const exception = {
         'Attribute Location': {
           Asset: {
@@ -113,6 +113,7 @@ describe('Approved Exception Helpers', () => {
                     'Attribute Location': {
                       Event: BoldDocumentEventName.WEIGHING,
                     },
+                    'Waste Generator Participant ID': 42,
                   },
                   exception,
                 ],
