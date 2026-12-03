@@ -2,7 +2,6 @@
   "$comment": [
     "Conformance vectors for participant visibility resolution.",
     "Canonical rule: participant-visibility.spec.md beside this file.",
-    "Vendored byte-identical into palantir, smaug, methodology-rules and rivendell.",
     "Each repo runs these through ITS OWN resolver. Do not copy a reference implementation.",
     "",
     "Each vector describes ONE participant across ONE whole document. `occurrences` are every ACTOR",
