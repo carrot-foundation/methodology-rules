@@ -5,11 +5,6 @@ import {
   stripAccents,
 } from '@carrot-fndn/shared/document-extractor';
 
-import {
-  readWeighingTicketWeight,
-  type WeightReading,
-} from './weighing-ticket-weight.helpers';
-
 export const WEIGHT_OBSERVATION = /^\d[\d.,]*\s*(?:kg)?$/i;
 
 export interface TicketLine {
@@ -79,13 +74,18 @@ export const readOrientedTicket = <T>(
 export const withinRow = (label: TicketLine, line: TicketLine): boolean =>
   Math.abs(line.y - label.y) <= Math.max(line.height, label.height);
 
-export const readLabeledWeight = (
+export interface WeightObservation {
+  rawMatch: string;
+  source: TicketLine;
+}
+
+export const findLabeledWeight = (
   label: TicketLine,
   pattern: RegExp,
   lines: TicketLine[],
   rightEdge: number,
   acceptsDetached: (line: TicketLine) => boolean = () => true,
-): undefined | WeightReading => {
+): undefined | WeightObservation => {
   const inline = label.text.replace(pattern, '').trim();
   const values = lines.filter(
     (line) =>
@@ -100,11 +100,9 @@ export const readLabeledWeight = (
 
   if (inline) {
     return values.length === 0
-      ? readWeighingTicketWeight(inline, label.confidence)
+      ? { rawMatch: inline, source: label }
       : undefined;
   }
 
-  return detached
-    ? readWeighingTicketWeight(detached.text, detached.confidence)
-    : undefined;
+  return detached ? { rawMatch: detached.text, source: detached } : undefined;
 };

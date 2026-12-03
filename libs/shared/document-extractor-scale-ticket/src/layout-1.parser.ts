@@ -25,6 +25,8 @@ import {
 } from './layout-1-geometry';
 import { findPositionedInvoiceComparison } from './net-invoice-comparison.geometry';
 import { findInvoiceComparisonLayout } from './net-invoice-comparison.layout';
+import { hasDispatchAndWeighingTickets } from './ticket-layout-signatures';
+import { ticketLines } from './ticket-line-geometry';
 
 const LAYOUT_1_PATTERNS = {
   finalDateTime: /Data \/ Hora:\s*(\d{2}\/\d{2}\/\d{4})\s+(\d{2}:\d{2})/,
@@ -196,7 +198,8 @@ export class ScaleTicketLayout1Parser implements DocumentParser<ScaleTicketExtra
     // Give the more specific form its own reconciliation path.
     if (
       findInvoiceComparisonLayout(text) ||
-      findPositionedInvoiceComparison(extractionResult)
+      findPositionedInvoiceComparison(extractionResult) ||
+      hasDispatchAndWeighingTickets(ticketLines(extractionResult))
     ) {
       return 0;
     }

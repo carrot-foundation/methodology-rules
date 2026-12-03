@@ -5,7 +5,6 @@ import {
   createHighConfidenceField,
   type DocumentParser,
   type ExtractionOutput,
-  finalizeExtraction,
   registerParser,
   stripAccents,
 } from '@carrot-fndn/shared/document-extractor';
@@ -24,6 +23,7 @@ import {
   readWholeKilograms,
   type WeightReading,
 } from './scale-ticket-weight.helpers';
+import { finalizeWeighingTicket } from './weighing-ticket-weight.helpers';
 
 const NET_LABEL = /^peso liquido\b(?: \(kg\)|\(kg\))? ?:?/i;
 
@@ -134,20 +134,12 @@ export class ScaleTicketNetInvoiceComparisonParser implements DocumentParser<Sca
 
     const positionedNet =
       positioned && !textNet ? readPositionedInvoiceNet(positioned) : undefined;
-    const netWeight =
-      textNet ??
-      (positionedNet && 'netWeight' in positionedNet
-        ? positionedNet.netWeight
-        : undefined);
 
-    return finalizeExtraction<ScaleTicketExtractedData>({
-      allFields: ['netWeight'],
-      confidenceFields: [netWeight],
-      documentType: this.documentType,
-      matchScore: Number(layout !== undefined || positioned !== undefined),
-      partialData: netWeight ? { netWeight } : {},
+    return finalizeWeighingTicket(
       rawText,
-    });
+      Number(layout !== undefined || positioned !== undefined),
+      textNet ? { netWeight: textNet } : positionedNet,
+    );
   }
 }
 

@@ -1,21 +1,56 @@
 import type { TextExtractionResult } from '@carrot-fndn/shared/text-extractor';
 
 import {
-  readLabeledWeight,
+  createHighConfidenceField,
+  MATCH_THRESHOLDS,
+} from '@carrot-fndn/shared/document-extractor';
+import BigNumber from 'bignumber.js';
+
+import {
+  findLabeledWeight,
   readOrientedTicket,
   type TicketLine,
   ticketLines,
   unique,
+  type WeightObservation,
 } from './ticket-line-geometry';
-import {
-  corroborateWeighingTicketNet,
-  type WeightReading,
-} from './weighing-ticket-weight.helpers';
 
 const HEADING = /^ticket de pesagem\b/i;
 const INITIAL = /^pesagem inicial:/i;
 const FINAL = /^pesagem final:/i;
 const NET = /^peso liquido:/i;
+const DIGITS = /^\d+$/;
+const GROUPED_KILOGRAMS = /^\d{1,3}(?:\.\d\d\d)+$/;
+
+const readWeight = (observation: undefined | WeightObservation) => {
+  if (!observation) {
+    return;
+  }
+
+  const print = observation.rawMatch.replace(/kg$/i, '').trimEnd();
+  const [whole = '', fractional = '0', ...extra] = print.split(',');
+
+  if (
+    (!DIGITS.test(whole) && !GROUPED_KILOGRAMS.test(whole)) ||
+    !DIGITS.test(fractional) ||
+    extra.length > 0
+  ) {
+    return;
+  }
+
+  const kilograms = new BigNumber(`${whole.replaceAll('.', '')}.${fractional}`);
+
+  return kilograms.gt(0) &&
+    kilograms.lte(Number.MAX_SAFE_INTEGER) &&
+    kilograms.eq(kilograms.toNumber())
+    ? {
+        ...observation,
+        kilograms,
+        lowConfidence:
+          observation.source.confidence < MATCH_THRESHOLDS.textractConfidence,
+      }
+    : undefined;
+};
 
 const readCopy = (lines: TicketLine[]) => {
   const [initial, final, netLabel] = [INITIAL, FINAL, NET].map((pattern) =>
@@ -32,27 +67,36 @@ const readCopy = (lines: TicketLine[]) => {
   }
 
   const read = (label: TicketLine, pattern: RegExp, boundary?: TicketLine) =>
-    readLabeledWeight(
-      label,
-      pattern,
-      lines,
-      Math.min(
-        label.x + 2 * label.width,
-        boundary ? boundary.x - boundary.width / 2 : Number.POSITIVE_INFINITY,
+    readWeight(
+      findLabeledWeight(
+        label,
+        pattern,
+        lines,
+        Math.min(
+          label.x + 2 * label.width,
+          boundary ? boundary.x - boundary.width / 2 : Number.POSITIVE_INFINITY,
+        ),
       ),
     );
   const first = read(initial, INITIAL, final.x > initial.x ? final : undefined);
   const last = read(final, FINAL, initial.x > final.x ? initial : undefined);
   const net = read(netLabel, NET);
 
-  return first && last && net ? { first, last, net } : undefined;
+  return first &&
+    last &&
+    net &&
+    new Set([first.source, last.source, net.source]).size === 3
+    ? { first, last, net }
+    : undefined;
 };
 
+type LayoutWeight = NonNullable<ReturnType<typeof readWeight>>;
+
 const agreesWith = (
-  observation: WeightReading,
-  reference: WeightReading,
+  observation: LayoutWeight,
+  reference: LayoutWeight,
 ): boolean =>
-  observation.lowConfidence || observation.valueInKg === reference.valueInKg;
+  observation.lowConfidence || observation.kilograms.eq(reference.kilograms);
 
 const readCopies = (lines: TicketLine[]) => {
   const headings = lines
@@ -66,22 +110,17 @@ const readCopies = (lines: TicketLine[]) => {
     );
   });
 
-  const [reference] = copies.flatMap((copy) => {
-    if (!copy) {
-      return [];
-    }
-
-    const result = corroborateWeighingTicketNet(
-      copy.first,
-      copy.last,
-      copy.net,
-      true,
-    );
-
-    return result && 'netWeight' in result
-      ? [{ ...copy, field: result.netWeight }]
-      : [];
-  });
+  const reference = copies.find(
+    (copy) =>
+      copy !== undefined &&
+      !copy.first.lowConfidence &&
+      !copy.last.lowConfidence &&
+      !copy.net.lowConfidence &&
+      copy.first.kilograms
+        .minus(copy.last.kilograms)
+        .abs()
+        .eq(copy.net.kilograms),
+  );
 
   // One copy must reconcile at full confidence. Another copy can have a
   // noisy weighing, but every printed net and reliable weighing must agree.
@@ -90,11 +129,14 @@ const readCopies = (lines: TicketLine[]) => {
       (copy) =>
         copy !== undefined &&
         !copy.net.lowConfidence &&
-        copy.net.valueInKg === reference.net.valueInKg &&
+        copy.net.kilograms.eq(reference.net.kilograms) &&
         agreesWith(copy.first, reference.first) &&
         agreesWith(copy.last, reference.last),
     )
-    ? reference.field
+    ? createHighConfidenceField(
+        { unit: 'kg', value: reference.net.kilograms.toNumber() },
+        reference.net.rawMatch,
+      )
     : undefined;
 };
 

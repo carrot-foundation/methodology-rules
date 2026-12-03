@@ -8,7 +8,12 @@ import {
 import type { ScaleTicketExtractedData } from './scale-ticket.types';
 
 import {
-  readLabeledWeight,
+  FIRST_WEIGHING,
+  hasDispatchAndWeighingTickets,
+  SECOND_WEIGHING,
+} from './ticket-layout-signatures';
+import {
+  findLabeledWeight,
   readOrientedTicket,
   ticketLines,
   unique,
@@ -16,18 +21,17 @@ import {
 import {
   corroborateWeighingTicketNet,
   finalizeWeighingTicket,
+  readWeighingTicketWeight,
 } from './weighing-ticket-weight.helpers';
 
 const HEADING = /^ticket:\s*\d+$/i;
-const FIRST = /^p?rimeira pesagem:/i;
-const SECOND = /^s?egund[ae] pesagem:/i;
 const NET = /^(?:peso )?(?:liquido|iguido):/i;
 const KG = /^\d[\d.,]*\s*kg$/i;
 
 const findRows = (lines: ReturnType<typeof ticketLines>) => {
   const heading = unique(lines.filter(({ text }) => HEADING.test(text)));
-  const [first, second, net] = [FIRST, SECOND, NET].map((pattern) =>
-    unique(lines.filter(({ text }) => pattern.test(text))),
+  const [first, second, net] = [FIRST_WEIGHING, SECOND_WEIGHING, NET].map(
+    (pattern) => unique(lines.filter(({ text }) => pattern.test(text))),
   );
 
   if (!heading || !first || !second || !net) {
@@ -54,9 +58,9 @@ const findRows = (lines: ReturnType<typeof ticketLines>) => {
 
 const findTicket = (extraction: TextExtractionResult) => {
   const lines = ticketLines(extraction);
-  const anchor = unique(lines.filter(({ text }) => FIRST.test(text)));
+  const anchor = unique(lines.filter(({ text }) => FIRST_WEIGHING.test(text)));
 
-  if (!anchor) {
+  if (!anchor || hasDispatchAndWeighingTickets(lines)) {
     return;
   }
 
@@ -86,26 +90,29 @@ export class ScaleTicketFirstSecondWeighingParser implements DocumentParser<Scal
     const { first, lines, net, second } = ticket;
     const rowTolerance = Math.min(second.y - first.y, net.y - second.y) / 2;
     const read = (label: typeof first, pattern: RegExp) => {
-      const inline = label.text.replace(pattern, '').trim();
+      const observation = findLabeledWeight(
+        label,
+        pattern,
+        lines,
+        first.x + 3 * first.width,
+        (line) =>
+          KG.test(line.text) && Math.abs(line.y - label.y) < rowTolerance,
+      );
 
-      return inline && !KG.test(inline)
-        ? undefined
-        : readLabeledWeight(
-            label,
-            pattern,
-            lines,
-            first.x + 3 * first.width,
-            (line) =>
-              KG.test(line.text) && Math.abs(line.y - label.y) < rowTolerance,
-          );
+      return observation && KG.test(observation.rawMatch)
+        ? readWeighingTicketWeight(
+            observation.rawMatch,
+            observation.source.confidence,
+          )
+        : undefined;
     };
 
     return finalizeWeighingTicket(
       extraction.rawText,
       1,
       corroborateWeighingTicketNet(
-        read(first, FIRST),
-        read(second, SECOND),
+        read(first, FIRST_WEIGHING),
+        read(second, SECOND_WEIGHING),
         read(net, NET),
         true,
       ),

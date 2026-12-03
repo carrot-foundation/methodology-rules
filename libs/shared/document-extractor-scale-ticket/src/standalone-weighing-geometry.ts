@@ -17,7 +17,6 @@ const DATE_HEADER = /^data\/hora$/i;
 const DATE = /^\d\d\/\d\d\/\d{4} \d\d:\d\d/;
 const NET = /^peso liquido$/i;
 const INVOICE = /^peso da n\.f\.$/i;
-const ORDINAL = /^\d{1,2}$/;
 
 const read = (line: TicketLine) =>
   readWeighingTicketWeight(line.text, line.confidence);
@@ -84,7 +83,6 @@ export const readSkewedStandaloneNet = (extraction: TextExtractionResult) => {
           Math.abs(line.y - anchor.y) < halfGap &&
           line.x > weight.x - weight.width &&
           line.x < anchor.x - anchor.width / 2 &&
-          !ORDINAL.test(line.text) &&
           WEIGHT_OBSERVATION.test(line.text),
       ),
     );
@@ -95,9 +93,14 @@ export const readSkewedStandaloneNet = (extraction: TextExtractionResult) => {
     return;
   }
 
-  const slopes = [slope(first, firstWeight), slope(second, secondWeight)];
+  const firstSlope = slope(first, firstWeight);
+  const secondSlope = slope(second, secondWeight);
+  const slopes = [firstSlope, secondSlope];
 
-  if (slopes.some((angle) => Math.abs(angle) > 0.35)) {
+  if (
+    firstSlope * secondSlope < 0 ||
+    slopes.some((angle) => Math.abs(angle) > 0.35)
+  ) {
     return;
   }
 
@@ -119,8 +122,7 @@ export const readSkewedStandaloneNet = (extraction: TextExtractionResult) => {
       const tolerance = Math.min(net.height / 2, (invoice.y - net.y) / 3);
 
       return (
-        Math.max(...projected) >= net.y - tolerance &&
-        Math.min(...projected) <= net.y + tolerance &&
+        projected.some((row) => Math.abs(row - net.y) <= tolerance) &&
         Math.max(...projected) < invoice.y
       );
     }),

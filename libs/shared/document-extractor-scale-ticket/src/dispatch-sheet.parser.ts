@@ -8,6 +8,11 @@ import {
 import type { ScaleTicketExtractedData } from './scale-ticket.types';
 
 import {
+  DISPATCH_TITLE,
+  hasDispatchAndWeighingTickets,
+} from './ticket-layout-signatures';
+import {
+  type TicketLine,
   ticketLines,
   unique,
   WEIGHT_OBSERVATION,
@@ -19,23 +24,36 @@ import {
   readWeighingTicketWeight,
 } from './weighing-ticket-weight.helpers';
 
-const TITLE = /^ficha de expedicao$/i;
 const GROSS = /^peso bruto$/i;
 const TARE = /^taragem$/i;
 const NET = /^liquido$/i;
 // This table prints one decimal place. A separator followed by three
 // digits can be a thousands group and must never be treated as zeroes.
 const DECIMAL_KILOGRAMS = /^\d+[.,]0$/;
+const UNSUPPORTED_WEIGHT_UNIT = /^(?:g|lb|mg|t|ton|toneladas?)\.?$/i;
+
+const hasUnsupportedUnit = (weight: TicketLine, lines: TicketLine[]): boolean =>
+  lines.some((line) => {
+    const gap = line.x - line.width / 2 - (weight.x + weight.width / 2);
+
+    return (
+      line.x > weight.x &&
+      Math.abs(gap) <= Math.max(line.height, weight.height) &&
+      withinRow(weight, line) &&
+      UNSUPPORTED_WEIGHT_UNIT.test(line.text)
+    );
+  });
 
 const findTable = (extraction: TextExtractionResult) => {
   const lines = ticketLines(extraction);
-  const title = unique(lines.filter(({ text }) => TITLE.test(text)));
+  const title = unique(lines.filter(({ text }) => DISPATCH_TITLE.test(text)));
   const [gross, tare, net] = [GROSS, TARE, NET].map((label) =>
     unique(lines.filter(({ text }) => label.test(text))),
   );
 
   if (
     !title ||
+    hasDispatchAndWeighingTickets(lines) ||
     !gross ||
     !tare ||
     !net ||
@@ -95,7 +113,10 @@ export class ScaleTicketDispatchSheetParser implements DocumentParser<ScaleTicke
       tareValue &&
       netValue &&
       withinRow(grossValue, tareValue) &&
-      withinRow(grossValue, netValue)
+      withinRow(grossValue, netValue) &&
+      ![grossValue, tareValue, netValue].some((value) =>
+        hasUnsupportedUnit(value, lines),
+      )
         ? corroborateWeighingTicketNet(
             read(tareValue),
             read(grossValue),

@@ -152,11 +152,11 @@ const readPrintedNet = (
       line.x > label.x + label.width / 2 &&
       line.x < comparison.x + 1.5 * comparison.width &&
       Math.abs(line.y - label.y) <= 2 * Math.max(line.height, label.height) &&
-      // On the side-by-side version, the invoice column can start higher
-      // than the net value. Keep numbers from that column out of the net.
-      (invoice.x < label.x ||
-        invoice.y > line.y ||
-        line.x > invoice.x + invoice.width / 2) &&
+      // When both labels share a column, the invoice starts the next
+      // field. A side-by-side invoice can start higher only when its label
+      // is wholly left of the printed net column.
+      (invoice.y > line.y ||
+        invoice.x + invoice.width / 2 < label.x - label.width / 2) &&
       WEIGHT_OBSERVATION.test(unparenthesized(line.text))
     );
   });
