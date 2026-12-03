@@ -96,11 +96,12 @@ const readWeighing = (
   );
   const value = unique(values);
 
-  if (
-    label &&
-    label.text.replace(INVOICE_COMPARISON_WEIGHING_LABEL, '').trim()
-  ) {
-    return;
+  const inline = label?.text
+    .replace(INVOICE_COMPARISON_WEIGHING_LABEL, '')
+    .trim();
+
+  if (inline && label) {
+    return values.length === 0 ? read(label, inline) : undefined;
   }
 
   return value && read(value);
@@ -137,12 +138,17 @@ const readPrintedNet = (
     .trim();
   const readNet = (line: TicketLine, text = line.text) =>
     read(line, unparenthesized(text));
+  const beforeInvoice = (line: TicketLine) =>
+    line.y + line.height / 2 <= invoice.y - invoice.height / 2;
+  const separateInvoiceColumn =
+    label !== undefined &&
+    invoice.x + invoice.width / 2 < label.x - label.width / 2;
   const candidates = below.filter((line) => {
     if (!label) {
       // A cropped net label can be recovered only within the form's
       // comparison column and above its independently identified invoice row.
       return (
-        line.y < invoice.y &&
+        beforeInvoice(line) &&
         centerInColumn(line, comparison) &&
         WEIGHT_OBSERVATION.test(unparenthesized(line.text))
       );
@@ -155,15 +161,17 @@ const readPrintedNet = (
       // When both labels share a column, the invoice starts the next
       // field. A side-by-side invoice can start higher only when its label
       // is wholly left of the printed net column.
-      (invoice.y > line.y ||
-        invoice.x + invoice.width / 2 < label.x - label.width / 2) &&
+      (beforeInvoice(line) || separateInvoiceColumn) &&
       WEIGHT_OBSERVATION.test(unparenthesized(line.text))
     );
   });
   const value = unique(candidates);
 
   if (inline && label) {
-    return candidates.length === 0 ? readNet(label, inline) : undefined;
+    return candidates.length === 0 &&
+      (beforeInvoice(label) || separateInvoiceColumn)
+      ? readNet(label, inline)
+      : undefined;
   }
 
   return value && readNet(value);

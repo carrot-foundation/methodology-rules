@@ -66,20 +66,30 @@ const readCopy = (lines: TicketLine[]) => {
     return;
   }
 
-  const read = (label: TicketLine, pattern: RegExp, boundary?: TicketLine) =>
-    readWeight(
+  const read = (label: TicketLine, pattern: RegExp, other?: TicketLine) => {
+    const separateRows =
+      other !== undefined &&
+      Math.abs(other.y - label.y) >= (other.height + label.height) / 2;
+    const rightEdge =
+      !separateRows && other && other.x > label.x
+        ? other.x - other.width / 2
+        : Number.POSITIVE_INFINITY;
+
+    return readWeight(
       findLabeledWeight(
         label,
         pattern,
         lines,
-        Math.min(
-          label.x + 2 * label.width,
-          boundary ? boundary.x - boundary.width / 2 : Number.POSITIVE_INFINITY,
-        ),
+        Math.min(label.x + 2 * label.width, rightEdge),
+        (value) =>
+          !other ||
+          !separateRows ||
+          Math.abs(value.y - label.y) < Math.abs(value.y - other.y),
       ),
     );
-  const first = read(initial, INITIAL, final.x > initial.x ? final : undefined);
-  const last = read(final, FINAL, initial.x > final.x ? initial : undefined);
+  };
+  const first = read(initial, INITIAL, final);
+  const last = read(final, FINAL, initial);
   const net = read(netLabel, NET);
 
   return first &&

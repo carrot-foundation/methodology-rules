@@ -115,7 +115,7 @@ describe('scale-ticket photographs', () => {
     const invoiceOnly: Line[] = [
       ...without(lines, 'NF(kg):', '(1.510)'),
       ['Peso da NF(kg):', 0.19, 0.44, 0.11],
-      ['1.510', 0.34, 0.44],
+      ['1.510', 0.34, 0.439],
       ['Diferença de origem', 0.15, 0.49, 0.14],
     ];
 
@@ -128,6 +128,16 @@ describe('scale-ticket photographs', () => {
     ];
 
     expect(await readNet(layout, inlineWeighing, 1)).toBeUndefined();
+    expect(
+      await readNet(
+        layout,
+        [
+          ...without(inlineWeighing, 'Peso (kg): 12349', '12350'),
+          ['Peso (kg): 12350', 0.07, 0.37, 0.13],
+        ],
+        1,
+      ),
+    ).toBe(1510);
 
     const inlineNet: Line[] = [
       ...without(lines, 'Peso Líquido', '(1.510)'),
@@ -135,6 +145,14 @@ describe('scale-ticket photographs', () => {
     ];
 
     expect(await readNet(layout, inlineNet, 1)).toBe(1510);
+    expect(
+      await readNet(
+        layout,
+        [...without(inlineNet, 'NF(kg):'), ['NF(kg):', 0.09, 0.43]],
+        1,
+      ),
+    ).toBeUndefined();
+
     expect(
       await readNet(layout, [...inlineNet, ['1.511', 0.36, 0.44]], 1),
     ).toBeUndefined();
@@ -182,9 +200,9 @@ describe('scale-ticket photographs', () => {
       ['14.0', 0.2, 0.493, 0.08],
       ['11.0', 0.4, 0.493, 0.08],
       ['3.0', 0.58, 0.493],
-      ['t', 0.282, 0.493, 0.012],
-      ['t', 0.483, 0.493, 0.012],
-      ['t', 0.643, 0.493, 0.012],
+      ['(t)', 0.3, 0.493, 0.012],
+      ['(t)', 0.5, 0.493, 0.012],
+      ['(t)', 0.66, 0.493, 0.012],
     ];
 
     expect(await readNet(layout, tonnes)).toBeUndefined();
@@ -259,6 +277,10 @@ describe('scale-ticket photographs', () => {
     }
 
     expect(await readNet('layout-1', lines)).toBeUndefined();
+    expect(
+      await readNet('dispatch-sheet', without(lines, 'Segunda pesagem:')),
+    ).toBeUndefined();
+
     await expect(readNet(layouts, lines)).rejects.toThrow(
       NoMatchingLayoutError,
     );
@@ -277,6 +299,19 @@ describe('scale-ticket photographs', () => {
     ];
 
     expect(await readNet('layout-1', lines, 2)).toBeUndefined();
+  });
+
+  it('assigns closely spaced layout-1 weight rows independently', async () => {
+    const lines: Line[] = [
+      ['Ticket de pesagem 12345', 0.1, 0.1, 0.15],
+      ['Pesagem Inicial:', 0.25, 0.25, 0.13],
+      ['14320', 0.42, 0.256],
+      ['Pesagem Final:', 0.25, 0.267, 0.13],
+      ['12230', 0.42, 0.262],
+      ['Peso Líquido: 2090', 0.25, 0.35, 0.18],
+    ];
+
+    expect(await readNet('layout-1', lines)).toBe(2090);
   });
 
   it('preserves decimal kilograms across duplicate layout-1 tickets', async () => {
@@ -438,6 +473,20 @@ describe('scale-ticket photographs', () => {
     ];
 
     expect(await readNet(layout, tooSkewed)).toBeUndefined();
+    const invoiceProjection: Line[] = [
+      ...without(lines, '22.980', '8.420'),
+      ['22.980', 0.35, 0.615],
+      ['8.420', 0.75, 0.666_55],
+    ];
+
+    expect(await readNet(layout, invoiceProjection)).toBeUndefined();
+    const divergentProjections: Line[] = [
+      ...without(invoiceProjection, 'Peso da N.F.'),
+      ['Peso da N.F.', 0.1, 0.9, 0.15],
+    ];
+
+    expect(await readNet(layout, divergentProjections)).toBeUndefined();
+
     expect(
       await readNet(layout, [...lines, ['67', 0.33, 0.521, 0.06]]),
     ).toBeUndefined();

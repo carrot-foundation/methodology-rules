@@ -32,17 +32,23 @@ const NET = /^liquido$/i;
 const DECIMAL_KILOGRAMS = /^\d+[.,]0$/;
 const UNSUPPORTED_WEIGHT_UNIT = /^(?:g|lb|mg|t|ton|toneladas?)\.?$/i;
 
-const hasUnsupportedUnit = (weight: TicketLine, lines: TicketLine[]): boolean =>
-  lines.some((line) => {
-    const gap = line.x - line.width / 2 - (weight.x + weight.width / 2);
+const hasUnsupportedUnit = (
+  lines: TicketLine[],
+  gross: TicketLine,
+  tare: TicketLine,
+  net: TicketLine,
+): boolean => {
+  const leftEdge = gross.x - gross.width / 2;
+  const rightEdge = net.x + (net.x - tare.x) / 2;
 
-    return (
-      line.x > weight.x &&
-      Math.abs(gap) <= Math.max(line.height, weight.height) &&
-      withinRow(weight, line) &&
-      UNSUPPORTED_WEIGHT_UNIT.test(line.text)
-    );
-  });
+  return lines.some(
+    (line) =>
+      line.x >= leftEdge &&
+      line.x < rightEdge &&
+      withinRow(net, line) &&
+      UNSUPPORTED_WEIGHT_UNIT.test(line.text.replaceAll(/[()]/g, '').trim()),
+  );
+};
 
 const findTable = (extraction: TextExtractionResult) => {
   const lines = ticketLines(extraction);
@@ -114,9 +120,7 @@ export class ScaleTicketDispatchSheetParser implements DocumentParser<ScaleTicke
       netValue &&
       withinRow(grossValue, tareValue) &&
       withinRow(grossValue, netValue) &&
-      ![grossValue, tareValue, netValue].some((value) =>
-        hasUnsupportedUnit(value, lines),
-      )
+      !hasUnsupportedUnit(lines, grossValue, tareValue, netValue)
         ? corroborateWeighingTicketNet(
             read(tareValue),
             read(grossValue),

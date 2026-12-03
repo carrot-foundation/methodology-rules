@@ -119,11 +119,17 @@ export const readSkewedStandaloneNet = (extraction: TextExtractionResult) => {
       }
 
       const projected = slopes.map((angle) => line.y - dx * angle);
+      const aboveInvoice = slopes.every(
+        (angle) =>
+          line.y - (line.x - invoice.x) * angle + line.height / 2 <
+          invoice.y - invoice.height / 2,
+      );
       const tolerance = Math.min(net.height / 2, (invoice.y - net.y) / 3);
 
       return (
-        projected.some((row) => Math.abs(row - net.y) <= tolerance) &&
-        Math.max(...projected) < invoice.y
+        Math.abs(dx * (firstSlope - secondSlope)) <= net.height &&
+        aboveInvoice &&
+        projected.some((row) => Math.abs(row - net.y) <= tolerance)
       );
     }),
   );

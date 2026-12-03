@@ -8,6 +8,7 @@ import {
 import type { ScaleTicketExtractedData } from './scale-ticket.types';
 
 import {
+  FIRST_SECOND_HEADING,
   FIRST_WEIGHING,
   hasDispatchAndWeighingTickets,
   SECOND_WEIGHING,
@@ -24,12 +25,13 @@ import {
   readWeighingTicketWeight,
 } from './weighing-ticket-weight.helpers';
 
-const HEADING = /^ticket:\s*\d+$/i;
 const NET = /^(?:peso )?(?:liquido|iguido):/i;
 const KG = /^\d[\d.,]*\s*kg$/i;
 
 const findRows = (lines: ReturnType<typeof ticketLines>) => {
-  const heading = unique(lines.filter(({ text }) => HEADING.test(text)));
+  const heading = unique(
+    lines.filter(({ text }) => FIRST_SECOND_HEADING.test(text)),
+  );
   const [first, second, net] = [FIRST_WEIGHING, SECOND_WEIGHING, NET].map(
     (pattern) => unique(lines.filter(({ text }) => pattern.test(text))),
   );

@@ -84,7 +84,7 @@ export const findLabeledWeight = (
   pattern: RegExp,
   lines: TicketLine[],
   rightEdge: number,
-  acceptsDetached: (line: TicketLine) => boolean = () => true,
+  acceptsDetached: (line: TicketLine) => boolean,
 ): undefined | WeightObservation => {
   const inline = label.text.replace(pattern, '').trim();
   const values = lines.filter(

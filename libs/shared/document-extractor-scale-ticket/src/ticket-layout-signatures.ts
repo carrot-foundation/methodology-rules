@@ -4,9 +4,19 @@ export const DISPATCH_TITLE = /^ficha de expedicao$/i;
 export const FIRST_WEIGHING = /^p?rimeira pesagem:/i;
 export const SECOND_WEIGHING = /^s?egund[ae] pesagem:/i;
 
-// A photo with both independent ticket signatures cannot identify which
-// ticket belongs to the weighing, regardless of accreditation layout order.
-export const hasDispatchAndWeighingTickets = (lines: TicketLine[]): boolean =>
-  [DISPATCH_TITLE, FIRST_WEIGHING, SECOND_WEIGHING].every((label) =>
-    lines.some(({ text }) => label.test(text)),
+export const FIRST_SECOND_HEADING = /^ticket:\s*\d+$/i;
+
+// An obscured weighing label can prevent extraction from a second ticket
+// without hiding the fact that the photograph contains two documents.
+export const hasDispatchAndWeighingTickets = (lines: TicketLine[]): boolean => {
+  const has = (pattern: RegExp) => lines.some(({ text }) => pattern.test(text));
+  const weighingLabels = [FIRST_WEIGHING, SECOND_WEIGHING].filter((label) =>
+    has(label),
   );
+
+  return (
+    has(DISPATCH_TITLE) &&
+    weighingLabels.length > 0 &&
+    (weighingLabels.length === 2 || has(FIRST_SECOND_HEADING))
+  );
+};
