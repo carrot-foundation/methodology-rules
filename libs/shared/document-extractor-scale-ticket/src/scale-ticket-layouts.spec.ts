@@ -13,49 +13,68 @@ import type { ScaleTicketExtractedData } from './scale-ticket.types';
 import './index';
 import {
   stubLayout1TicketText,
-  stubPesagemManualText,
+  stubPesagemManualText as stubLegacyManualWeighingText,
   stubToledoGuardianText,
 } from './scale-ticket.stubs';
 
+const LEGACY_MANUAL_WEIGHING_LAYOUT = 'pesagem-manual';
 const ALL_LAYOUTS = [
   'layout-1',
-  'pesagem-manual',
+  LEGACY_MANUAL_WEIGHING_LAYOUT,
   'toledo-guardian',
   'net-invoice-comparison',
-  'peso-manual-columns',
+  'manual-weight-columns',
 ] as NonEmptyString[];
 
 const INVOICE_LAYOUT = 'net-invoice-comparison';
-const MANUAL_COLUMNS_LAYOUT = 'peso-manual-columns';
+const MANUAL_COLUMNS_LAYOUT = 'manual-weight-columns';
+
+const INVOICE_COMPARISON_HEADING = 'PESO LÍQUIDO (COMPARAR COM A NF)';
+const SCALE_TICKET_TITLE = 'Ticket de pesagem';
+const PRINTED_WEIGHT_LABEL = 'Peso (kg):';
+const NET_WEIGHT_LABEL = 'Peso Líquido';
+const INVOICE_WEIGHT_LABEL = 'Peso da NF';
+const ORIGIN_DIFFERENCE_LABEL = 'Diferença de origem';
+const MANUAL_WEIGHT_HEADING = 'PESO MANUAL';
+const ENTRY_HEADING = 'ENTRADA';
+const EXIT_HEADING = 'SAÍDA';
+const ENTRY_COLUMN_LABEL = 'Entrada:';
+const EXIT_COLUMN_LABEL = 'Saída:';
+const NET_COLUMN_LABEL = 'Líquido:';
+
+const WEIGHING_SECTIONS = [
+  { heading: ENTRY_HEADING, name: 'entry' },
+  { heading: EXIT_HEADING, name: 'exit' },
+];
 
 const stubInvoiceComparison = () =>
   [
-    'Ticket de pesagem',
-    'ENTRADA',
-    'Data: 01/02/2025',
+    SCALE_TICKET_TITLE,
+    ENTRY_HEADING,
+    'Date: 01/02/2025',
     '28440',
-    'Peso (kg):',
-    'SAÍDA',
-    'Peso (kg):',
+    PRINTED_WEIGHT_LABEL,
+    EXIT_HEADING,
+    PRINTED_WEIGHT_LABEL,
     '13760',
-    'PESO LÍQUIDO (COMPARAR COM A NF)',
-    'Peso Líquido',
+    INVOICE_COMPARISON_HEADING,
+    NET_WEIGHT_LABEL,
     '14680',
     '(Kg):',
-    'Peso da NF(kg): 14500',
-    'Diferença de origem(kg): 180',
+    `${INVOICE_WEIGHT_LABEL}(kg): 14500`,
+    `${ORIGIN_DIFFERENCE_LABEL}(kg): 180`,
   ].join('\n');
 
 const MANUAL_LABELS = [
-  'PESO MANUAL',
+  MANUAL_WEIGHT_HEADING,
   'Entrada Balança:',
   'Saída Balança:',
   'Peso',
 ];
 const MANUAL_COLUMNS = [
-  { column: 0.1, text: 'Entrada:' },
-  { column: 0.4, text: 'Saída:' },
-  { column: 0.7, text: 'Líquido:' },
+  { column: 0.1, text: ENTRY_COLUMN_LABEL },
+  { column: 0.4, text: EXIT_COLUMN_LABEL },
+  { column: 0.7, text: NET_COLUMN_LABEL },
   { column: 0.85, text: '6.400' },
   { column: 0.25, text: '19.825' },
   { column: 0.55, text: '13.425' },
@@ -73,7 +92,7 @@ const stubManualColumns = (
     [...MANUAL_LABELS, ...entries.map(({ text }) => text)].join('\n'),
     [
       { blockType: 'PAGE', text: '' },
-      { text: 'Observação' },
+      { text: 'Notes' },
       ...entries.map(({ column, row = 0.5, text }) => ({
         boundingBox: rotated
           ? { height: 0.05, left: row, top: column, width: 0.01 }
@@ -104,10 +123,15 @@ describe('scale ticket layout selection', () => {
     );
 
   it.each([
-    { expectedLayout: 'layout-1', text: stubLayout1TicketText() },
     {
-      expectedLayout: 'pesagem-manual',
-      text: stubPesagemManualText({
+      expectedLayout: 'layout-1',
+      name: 'the original scale ticket',
+      text: stubLayout1TicketText(),
+    },
+    {
+      expectedLayout: LEGACY_MANUAL_WEIGHING_LAYOUT,
+      name: 'the legacy manual weighing form',
+      text: stubLegacyManualWeighingText({
         gross: '12.000',
         net: '2.000',
         tare: '10.000',
@@ -115,6 +139,7 @@ describe('scale ticket layout selection', () => {
     },
     {
       expectedLayout: 'toledo-guardian',
+      name: 'the Toledo Guardian ticket',
       text: stubToledoGuardianText({
         firstWeighing: '9500 kg',
         net: '500 kg',
@@ -122,7 +147,7 @@ describe('scale ticket layout selection', () => {
       }),
     },
   ])(
-    'should select $expectedLayout whatever the configured layout order',
+    'should select $name whatever the configured layout order',
     async ({ expectedLayout, text }) => {
       const forward = await extract(text, ALL_LAYOUTS);
       const reversed = await extract(text, ALL_LAYOUTS.toReversed());
@@ -154,9 +179,15 @@ describe('scale ticket layout selection', () => {
 
   it('should read a corroborated weight when a weighing label is missing', async () => {
     const text = stubInvoiceComparison()
-      .replace('Peso (kg):', 'Observação')
-      .replace('Peso (kg):\n13760', 'Peso (kg): 13.760 kg\n0')
-      .replace('Peso Líquido\n14680\n(Kg):', 'Peso Líquido (kg): 14.680');
+      .replace(PRINTED_WEIGHT_LABEL, 'Notes')
+      .replace(
+        `${PRINTED_WEIGHT_LABEL}\n13760`,
+        `${PRINTED_WEIGHT_LABEL} 13.760 kg\n0`,
+      )
+      .replace(
+        `${NET_WEIGHT_LABEL}\n14680\n(Kg):`,
+        `${NET_WEIGHT_LABEL} (kg): 14.680`,
+      );
 
     const result = await extract(text, ALL_LAYOUTS.toReversed());
 
@@ -165,57 +196,57 @@ describe('scale ticket layout selection', () => {
   });
 
   it.each([
-    ['a missing entry heading', 'ENTRADA', ''],
-    ['a missing exit heading', 'SAÍDA', ''],
-    ['a missing comparison heading', 'PESO LÍQUIDO (COMPARAR COM A NF)', ''],
+    ['a missing entry heading', ENTRY_HEADING, ''],
+    ['a missing exit heading', EXIT_HEADING, ''],
+    ['a missing comparison heading', INVOICE_COMPARISON_HEADING, ''],
     [
       'missing invoice boundaries',
-      'Peso da NF(kg): 14500\nDiferença de origem(kg): 180',
+      `${INVOICE_WEIGHT_LABEL}(kg): 14500\n${ORIGIN_DIFFERENCE_LABEL}(kg): 180`,
       '',
     ],
-    ['a missing net label', 'Peso Líquido\n', ''],
+    ['a missing net label', `${NET_WEIGHT_LABEL}\n`, ''],
     [
       'a nearby number would override the printed net',
-      'Peso Líquido\n14680\n(Kg):',
-      'Peso Líquido (kg): 14681\n14680',
+      `${NET_WEIGHT_LABEL}\n14680\n(Kg):`,
+      `${NET_WEIGHT_LABEL} (kg): 14681\n14680`,
     ],
     [
       'a labeled weighing has two conflicting observations',
-      '28440\nPeso (kg):',
-      'Peso (kg): ilegível\nPeso (kg): 28440',
+      `28440\n${PRINTED_WEIGHT_LABEL}`,
+      `${PRINTED_WEIGHT_LABEL} unreadable\n${PRINTED_WEIGHT_LABEL} 28440`,
     ],
     [
       'one of two weighing labels has a detached reading',
-      '28440\nPeso (kg):',
-      'Peso (kg):\nilegível\nPeso (kg): 28440',
+      `28440\n${PRINTED_WEIGHT_LABEL}`,
+      `${PRINTED_WEIGHT_LABEL}\nunreadable\n${PRINTED_WEIGHT_LABEL} 28440`,
     ],
     ['a mismatched net', '14680', '14681'],
     [
       'competing inline and detached net readings',
-      'Peso Líquido\n14680\n(Kg):',
-      'Peso Líquido: 14680 kg\n14681',
+      `${NET_WEIGHT_LABEL}\n14680\n(Kg):`,
+      `${NET_WEIGHT_LABEL}: 14680 kg\n14681`,
     ],
     [
       'two detached net readings',
-      'Peso Líquido\n14680\n(Kg):',
-      'Peso Líquido\n14680\n14681\n(Kg):',
+      `${NET_WEIGHT_LABEL}\n14680\n(Kg):`,
+      `${NET_WEIGHT_LABEL}\n14680\n14681\n(Kg):`,
     ],
     ['a malformed weight', '14680', '14.68'],
     [
       'a detached number separated from the net label',
-      'Peso Líquido\n14680\n(Kg):',
-      'Peso Líquido\nObservação\n14680\n(Kg):',
+      `${NET_WEIGHT_LABEL}\n14680\n(Kg):`,
+      `${NET_WEIGHT_LABEL}\nNotes\n14680\n(Kg):`,
     ],
     ['an unsafe integer', '14680', '9007199254740993'],
-    ['missing entry weight', '28440', 'Observação'],
-    ['missing exit weight', '13760', 'Observação'],
+    ['missing entry weight', '28440', 'Notes'],
+    ['missing exit weight', '13760', 'Notes'],
     ['zero entry weight', '28440', '0'],
     ['zero exit weight', '13760', '0'],
     ['zero net', '14680', '0'],
     [
       'two net labels',
-      'Peso Líquido\n14680',
-      'Peso Líquido\nPeso Líquido\n14680',
+      `${NET_WEIGHT_LABEL}\n14680`,
+      `${NET_WEIGHT_LABEL}\n${NET_WEIGHT_LABEL}\n14680`,
     ],
   ])(
     'should abstain for %s on an invoice comparison form',
@@ -229,7 +260,10 @@ describe('scale ticket layout selection', () => {
 
   it('should abstain when corroboration requires replacing a labeled weighing', async () => {
     const text = stubInvoiceComparison()
-      .replace('28440\nPeso (kg):', 'Peso (kg): 28440\n28441')
+      .replace(
+        `28440\n${PRINTED_WEIGHT_LABEL}`,
+        `${PRINTED_WEIGHT_LABEL} 28440\n28441`,
+      )
       .replace('14680', '14681');
 
     const result = await extract(text, [INVOICE_LAYOUT]);
@@ -252,12 +286,12 @@ describe('scale ticket layout selection', () => {
     expect(result.data.netWeight).toBeUndefined();
   });
 
-  it.each(['ENTRADA', 'SAÍDA'])(
-    'should abstain when a partial invoice form repeats its %s section',
-    async (heading) => {
+  it.each(WEIGHING_SECTIONS)(
+    'should abstain when a partial invoice form repeats its $name section',
+    async ({ heading }) => {
       const text = stubInvoiceComparison().replace(
         heading,
-        `${heading}\nObservação\n${heading}`,
+        `${heading}\nNotes\n${heading}`,
       );
       const result = await extract(text, [INVOICE_LAYOUT]);
 
@@ -265,12 +299,12 @@ describe('scale ticket layout selection', () => {
     },
   );
 
-  it.each(['ENTRADA', 'SAÍDA'])(
-    'should abstain when a second %s heading interrupts the net section',
-    async (heading) => {
+  it.each(WEIGHING_SECTIONS)(
+    'should abstain when a second $name heading interrupts the net section',
+    async ({ heading }) => {
       const text = stubInvoiceComparison().replace(
-        'Peso Líquido\n14680',
-        `${heading}\nObservação\nPeso Líquido\n14680`,
+        `${NET_WEIGHT_LABEL}\n14680`,
+        `${heading}\nNotes\n${NET_WEIGHT_LABEL}\n14680`,
       );
       const result = await extract(text, [INVOICE_LAYOUT]);
 
@@ -283,9 +317,9 @@ describe('scale ticket layout selection', () => {
       stubInvoiceComparison(),
       [
         { blockType: 'PAGE', text: '' },
-        { text: 'ENTRADA' },
+        { text: ENTRY_HEADING },
         { blockType: 'PAGE', text: '' },
-        { text: 'SAÍDA' },
+        { text: EXIT_HEADING },
       ],
     );
     const result = await extract(extraction, [INVOICE_LAYOUT]);
@@ -295,8 +329,8 @@ describe('scale ticket layout selection', () => {
 
   it('should reconcile the invoice form regardless of configured layout order', async () => {
     const text = stubInvoiceComparison().replace(
-      'Peso Líquido\n14680\n(Kg):',
-      'Peso Líquido: 14681 kg',
+      `${NET_WEIGHT_LABEL}\n14680\n(Kg):`,
+      `${NET_WEIGHT_LABEL}: 14681 kg`,
     );
 
     const forward = await extract(text, ALL_LAYOUTS);
@@ -309,8 +343,11 @@ describe('scale ticket layout selection', () => {
 
   it('should abstain in both layout orders when the footer of an invoice form is cropped', async () => {
     const text = stubInvoiceComparison()
-      .replace('Peso Líquido\n14680\n(Kg):', 'Peso Líquido: 14681 kg')
-      .split('\nPeso da NF')[0]!;
+      .replace(
+        `${NET_WEIGHT_LABEL}\n14680\n(Kg):`,
+        `${NET_WEIGHT_LABEL}: 14681 kg`,
+      )
+      .split(`\n${INVOICE_WEIGHT_LABEL}`)[0]!;
 
     const forward = await extract(text, ALL_LAYOUTS);
     const reversed = await extract(text, ALL_LAYOUTS.toReversed());
@@ -322,9 +359,12 @@ describe('scale ticket layout selection', () => {
 
   it('should abstain when a cropped invoice form repeats its comparison heading before weighing', async () => {
     const text = stubInvoiceComparison()
-      .replace('ENTRADA', 'PESO LÍQUIDO (COMPARAR COM A NF)\nENTRADA')
-      .replace('Peso Líquido\n14680\n(Kg):', 'Peso Líquido: 14681 kg')
-      .split('\nPeso da NF')[0]!;
+      .replace(ENTRY_HEADING, `${INVOICE_COMPARISON_HEADING}\n${ENTRY_HEADING}`)
+      .replace(
+        `${NET_WEIGHT_LABEL}\n14680\n(Kg):`,
+        `${NET_WEIGHT_LABEL}: 14681 kg`,
+      )
+      .split(`\n${INVOICE_WEIGHT_LABEL}`)[0]!;
 
     const forward = await extract(text, ALL_LAYOUTS);
     const reversed = await extract(text, ALL_LAYOUTS.toReversed());
@@ -334,12 +374,15 @@ describe('scale ticket layout selection', () => {
     expect(reversed).toEqual(forward);
   });
 
-  it.each(['ENTRADA', 'SAÍDA'])(
-    'should abstain on an invoice form missing the %s section heading',
-    async (heading) => {
+  it.each(WEIGHING_SECTIONS)(
+    'should abstain on an invoice form missing the $name section heading',
+    async ({ heading }) => {
       const text = stubInvoiceComparison()
-        .replace(heading, 'Observação')
-        .replace('Peso Líquido\n14680\n(Kg):', 'Peso Líquido: 14681 kg');
+        .replace(heading, 'Notes')
+        .replace(
+          `${NET_WEIGHT_LABEL}\n14680\n(Kg):`,
+          `${NET_WEIGHT_LABEL}: 14681 kg`,
+        );
 
       const forward = await extract(text, ALL_LAYOUTS);
       const reversed = await extract(text, ALL_LAYOUTS.toReversed());
@@ -354,8 +397,8 @@ describe('scale ticket layout selection', () => {
 
   it('should abstain on an invoice form when only the legacy layout is configured', async () => {
     const text = stubInvoiceComparison().replace(
-      'Peso Líquido\n14680\n(Kg):',
-      'Peso Líquido: 14681 kg',
+      `${NET_WEIGHT_LABEL}\n14680\n(Kg):`,
+      `${NET_WEIGHT_LABEL}: 14681 kg`,
     );
     const result = await extract(text, ['layout-1']);
 
@@ -364,12 +407,15 @@ describe('scale ticket layout selection', () => {
 
   it.each([
     { headings: '', name: 'only the header' },
-    { headings: 'ENTRADA\nSAÍDA', name: 'the header and section headings' },
+    {
+      headings: `${ENTRY_HEADING}\n${EXIT_HEADING}`,
+      name: 'the header and section headings',
+    },
   ])('should preserve the legacy reading for $name', async ({ headings }) => {
     const text = [
       stubLayout1TicketText(),
       headings,
-      'PESO LÍQUIDO (COMPARAR COM A NF)',
+      INVOICE_COMPARISON_HEADING,
     ].join('\n');
     const result = await extract(text, ALL_LAYOUTS.toReversed());
 
@@ -396,14 +442,14 @@ describe('scale ticket layout selection', () => {
   );
 
   it.each([
-    ['missing net label', 'Líquido:', 'Observação:', 0.7, 0.5],
-    ['misordered exit column', 'Saída:', 'Saída:', 0.8, 0.5],
-    ['misaligned exit column', 'Saída:', 'Saída:', 0.4, 0.56],
+    ['missing net label', NET_COLUMN_LABEL, 'Notes:', 0.7, 0.5],
+    ['misordered exit column', EXIT_COLUMN_LABEL, EXIT_COLUMN_LABEL, 0.8, 0.5],
+    ['misaligned exit column', EXIT_COLUMN_LABEL, EXIT_COLUMN_LABEL, 0.4, 0.56],
     ['unbalanced reading', '6.400', '6.600', 0.85, 0.5],
     ['zero net', '6.400', '0', 0.85, 0.5],
-    ['missing entry value', '19.825', 'Observação', 0.25, 0.5],
-    ['missing exit value', '13.425', 'Observação', 0.55, 0.5],
-    ['missing net value', '6.400', 'Observação', 0.85, 0.5],
+    ['missing entry value', '19.825', 'Notes', 0.25, 0.5],
+    ['missing exit value', '13.425', 'Notes', 0.55, 0.5],
+    ['missing net value', '6.400', 'Notes', 0.85, 0.5],
   ])(
     'should abstain for %s on a manual-column ticket',
     async (_name, from, text, column, row) => {
@@ -455,7 +501,7 @@ describe('scale ticket layout selection', () => {
 
     extraction.blocks.unshift(
       { blockType: 'PAGE', id: 'first-page' },
-      { blockType: 'LINE', id: 'manual-title', text: 'PESO MANUAL' },
+      { blockType: 'LINE', id: 'manual-title', text: MANUAL_WEIGHT_HEADING },
     );
     const result = await extract(extraction, [MANUAL_COLUMNS_LAYOUT]);
 
@@ -466,7 +512,7 @@ describe('scale ticket layout selection', () => {
     const extraction = stubManualColumns();
 
     extraction.rawText = extraction.rawText.replace(
-      'PESO MANUAL',
+      MANUAL_WEIGHT_HEADING,
       'OUTRO FORMULÁRIO',
     );
     const result = await extract(extraction, [MANUAL_COLUMNS_LAYOUT]);

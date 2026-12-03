@@ -119,9 +119,9 @@ const readPageNetWeight = (page: TextBlock[]): undefined | WeightReading => {
     : undefined;
 };
 
-export class ScaleTicketPesoManualColumnsParser implements DocumentParser<ScaleTicketExtractedData> {
+export class ScaleTicketManualWeightColumnsParser implements DocumentParser<ScaleTicketExtractedData> {
   readonly documentType = 'scaleTicket';
-  readonly layoutId = 'peso-manual-columns';
+  readonly layoutId = 'manual-weight-columns';
   readonly textractMode = 'detect';
 
   getMatchScore({ rawText }: TextExtractionResult): number {
@@ -165,6 +165,6 @@ export class ScaleTicketPesoManualColumnsParser implements DocumentParser<ScaleT
 
 registerParser(
   'scaleTicket',
-  'peso-manual-columns',
-  ScaleTicketPesoManualColumnsParser,
+  'manual-weight-columns',
+  ScaleTicketManualWeightColumnsParser,
 );
