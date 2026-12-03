@@ -83,15 +83,13 @@ const extractSinfatGenerator = (text: string) => {
     return generator;
   }
 
-  // Keep the tax ID label and value together so the entity reader skips both
-  // when looking for the name, even when the text source wraps the number.
-  const taxIdField = cpf[0];
-  const beforeField = section.slice(0, cpf.index);
-  const afterField = section.slice(cpf.index + taxIdField.length);
-  const separatedFields = `${beforeField}\n${taxIdField.replaceAll(/\s+/g, ' ')}${afterField}`;
+  // SINFAT prints the name before the tax ID. Keep later address fields out
+  // of the name scan and keep a wrapped tax ID with its label.
+  const taxIdField = cpf[0].replaceAll(/\s+/g, ' ');
+  const identityFields = `${section.slice(0, cpf.index)}\n${taxIdField}`;
 
   return extractMtrEntityWithAddress(
-    separatedFields,
+    identityFields,
     SECTION_PATTERNS.generator,
     ALL_SECTION_PATTERNS,
     GENERATOR_CPF_PATTERN,

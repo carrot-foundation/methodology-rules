@@ -155,15 +155,20 @@ CPF/CNPJ: 98.765.432/0001-10`;
           `Razao Social: PESSOA GERADORA - 12345${separator}CPF/CNPJ:${valueSeparator}111.111.111-11`,
         );
         expect(data.generator?.name.parsed).toBe('PESSOA GERADORA');
+        expect(data.generator?.address.parsed).toBe('Rua Modelo, 100');
         expect(data.lowConfidenceFields).not.toContain('generator.taxId');
         expect(data.hauler?.taxId.parsed).toBe('98.765.432/0001-10');
       },
     );
 
-    it('should leave the generator unidentified when a wrapped CPF is the only value', () => {
+    it('should leave a wrapped CPF under review when the generator name is blank', () => {
       const text = `Identificação do Gerador
+Razão Social:
 CPF/CNPJ:
 111.111.111-11
+Endereço: Rua Modelo, 100
+Município: Cidade Interior
+UF: RS
 
 Identificação do Transportador
 Razão Social: TRANSPORTES LTDA

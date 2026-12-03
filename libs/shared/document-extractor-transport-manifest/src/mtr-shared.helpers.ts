@@ -119,7 +119,9 @@ export const extractMtrEntityWithAddress = (
     brazilianTaxIdPattern,
   );
 
-  const section = extractSection(rawText, sectionPattern, allSectionPatterns);
+  const section =
+    sourceSection ??
+    extractSection(rawText, sectionPattern, allSectionPatterns);
   const addressFields = section ? extractAddressFields(section) : undefined;
 
   return createExtractedEntityWithAddress(
