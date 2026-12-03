@@ -173,6 +173,17 @@ Design principles:
 - **Determinism** — Same input always produces the same output
 - **Standard compliance** — Follows [Carrot dMRV Standard](https://docs.carrot.eco/docs/concepts/dmrv) requirements
 
+### Evidence freshness and credit eligibility
+
+For the `Others (if organic)` subtype, `prevented-emissions` uses the methodology's configured
+carbon fraction when available. Otherwise it looks for a valid characterization for the waste
+generator and local waste code, including the reported carbon fraction and moisture. A pickup
+date on or before the analysis date plus two years satisfies the freshness check.
+
+`project-period-limit` separately checks that the Recycled event falls on or after January 1 UTC
+of the year before the audit. A late report can supply the missing fraction after the Recycled
+event has aged out of the eligibility window.
+
 ## Contributing
 
 Contributions are welcome. Before starting work:
@@ -186,7 +197,8 @@ Contributions are welcome. Before starting work:
 
 Run `node scripts/check-public-surface.mjs HEAD` from the repository root to check the tracked tree
 at `HEAD`. To check staged files, pass the tree ID returned by `git write-tree`. The check reads
-Git objects, including tracked files covered by ignore rules, and reports paths and rule IDs.
+the baseline, paths and blobs from that tree, including paths covered by ignore rules.
+Findings carry paths and rule IDs. A successful check prints the tree ID and the baseline digest.
 Exit code `1` means a policy violation or a stale baseline entry. Exit code `2` means the check
 could not establish a verdict. Run the synthetic cases with `node --test scripts/check-public-surface.test.mjs`.
 

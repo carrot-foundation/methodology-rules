@@ -22,9 +22,10 @@ code as public and production documents, attachments and credentials as confiden
 A Lambda handler created with `wrapRuleIntoLambdaHandler` delegates evaluation to a rule processor.
 Processors load related documents through the shared document loader and `DocumentQueryService`,
 validate the rule subject, and evaluate the rule. Rule statuses include `PASSED`, `FAILED` and
-`REVIEW_REQUIRED`. The shared Lambda wrapper posts the result to the audit API using Signature
-Version 4 (SigV4). Unbound execution resolves and stages snapshots through the same API so it
-shares the snapshot and audit boundary with registered execution.
+`REVIEW_REQUIRED`. The shared Lambda wrapper currently maps `REVIEW_REQUIRED` to `FAILED` for
+compatibility with the audit API. It posts the compatible result using Signature Version 4 (SigV4)
+and returns the same result to the Lambda caller. Unbound execution resolves and stages snapshots
+through the same API so it shares the snapshot and audit boundary with registered execution.
 
 - The shared document loader caches S3 reads within an invocation. Use `DOCUMENT_BUCKET_NAME` for
   staged documents and `DOCUMENT_ATTACHMENT_BUCKET_NAME` for attachment reads. Keep bucket access
@@ -76,11 +77,12 @@ run lint-staged on commit and validate the commit message.
   against the proposed commit before merge.
 - On `main`, Check and Deploy can invoke [Deploy](.github/workflows/deploy.yaml) when Lambda
   applications are affected. Deploy uploads artifacts to S3 for production and development.
-  Coordinate with the owners of the infrastructure that consumes those artifacts before changing the handler or
-  environment contract with that infrastructure.
+  Coordinate handler or environment contract changes with the owners of the infrastructure that
+  consumes those artifacts.
 - [Version and Sync Rules to Docs](.github/workflows/version-and-sync.yaml) bumps versions and
-  dispatches manifest updates to the documentation site and audit API on pushes to `main`. Generated inputs and outputs
-  are listed in the [registry skill](.agents/skills/methodology-registry/SKILL.md).
+  dispatches a rules-manifest update to the documentation site and a finding-catalog update to the
+  audit API on pushes to `main`. The [registry skill](.agents/skills/methodology-registry/SKILL.md)
+  lists the generated inputs and outputs.
 
 ## Where to find implementation guidance
 

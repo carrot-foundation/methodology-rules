@@ -4,8 +4,10 @@ import { readFileSync } from 'node:fs';
 
 const credential =
   /\b(?:gh[pousr]_[a-z\d]{36}|github_pat_[a-z\d_]{82}|(?:AKIA|ASIA)[A-Z0-9]{16}|xox[baprs]-\d+-[a-z\d-]+)\b|https:\/\/hooks\.slack\.com\/services\/[a-z\d]+\/[a-z\d]+\/[a-z\d]+|-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/gi;
+const nxToken = /\bnxCloudAccessToken["']?\s*:\s*(["'])[^"'\r\n]+\1/i;
 const repository = /(?<![\w.-])carrot-foundation\/([a-z\d_.-]+)/gi;
-const webUrl = /https?:\/\/[^\s<>"'`(){}]+/gi;
+const webUrl = /https?:\/\/[^\s<>"'`(){},;]+/gi;
+const notionId = /[a-f\d]{32}|[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}/i;
 const publicRepositories = new Set(['methodology-rules']);
 const publicHosts = new Set([
   'carrot.eco',
@@ -21,22 +23,24 @@ const baselineRules = new Set([
 const unsafePath = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const objectId = /^(?:[a-f\d]{40}|[a-f\d]{64})$/;
-const defaultPolicy = new URL(
-  './public-surface-baseline.json',
-  import.meta.url,
-);
+const defaultPolicyPath = 'scripts/public-surface-baseline.json';
 
 function rulesFor(line) {
   const rules = [];
   for (const _ of line.matchAll(credential)) rules.push('credential');
   for (const [, slug] of line.matchAll(repository)) {
-    if (!publicRepositories.has(slug.toLowerCase().replace(/\.git$/, ''))) {
+    const name = slug
+      .toLowerCase()
+      .replace(/\.+$/, '')
+      .replace(/\.git$/, '');
+    if (!publicRepositories.has(name)) {
       rules.push('organization-repository');
     }
   }
 
   for (const [value] of line.matchAll(webUrl)) {
-    const url = URL.parse(value);
+    const trimmed = value.replace(/\.+$/, '');
+    const url = URL.parse(trimmed) ?? URL.parse(trimmed.replace(/\]+$/, ''));
     if (!url) continue;
     const host = url.hostname.replace(/\.$/, '');
     const isTestDsn =
@@ -62,8 +66,11 @@ function rulesFor(line) {
     if (
       (/^(?:docs|drive)\.google\.com$/.test(host) &&
         /\/(?:d|folders)\//.test(url.pathname)) ||
+      (host === 'drive.google.com' &&
+        /^\/(?:open|uc)$/.test(url.pathname) &&
+        url.searchParams.has('id')) ||
       (/^(?:(?:app|www)\.)?notion\.(?:com|so)$/.test(host) &&
-        /[a-f\d]{32}/i.test(url.pathname))
+        notionId.test(url.pathname))
     ) {
       rules.push('workspace-document');
     }
@@ -94,25 +101,31 @@ function readTree(ref) {
     .toString()
     .trim();
   if (!objectId.test(tree)) throw new Error('Invalid tree');
-  const listing = utf8.decode(git(['ls-tree', '-rz', '--full-tree', tree]));
+  const listing = utf8.decode(git(['ls-tree', '-rtz', '--full-tree', tree]));
   const entries = listing
     ? listing
         .slice(0, -1)
         .split('\0')
         .map((record) => {
           const match =
-            /^(?:100644|100755|120000) blob ([a-f\d]+)\t([\s\S]+)$/.exec(
+            /^(040000 tree|100644 blob|100755 blob|120000 blob) ([a-f\d]+)\t([\s\S]+)$/.exec(
               record,
             );
-          if (!match || !objectId.test(match[1]))
+          if (!match || !objectId.test(match[2]))
             throw new Error('Unsupported tree entry');
-          return { oid: match[1], path: match[2] };
+          return { mode: match[1], oid: match[2], path: match[3] };
         })
     : [];
 
   const blobs = new Map();
-  if (entries.length === 0) return { tree, entries, blobs };
-  const ids = [...new Set(entries.map(({ oid }) => oid))];
+  const ids = [
+    ...new Set(
+      entries
+        .filter(({ mode }) => mode !== '040000 tree')
+        .map(({ oid }) => oid),
+    ),
+  ];
+  if (ids.length === 0) return { tree, entries, blobs };
   const contents = git(['cat-file', '--batch'], `${ids.join('\n')}\n`);
   let offset = 0;
   for (const oid of ids) {
@@ -144,25 +157,29 @@ function findingKey({ path, rule, fingerprint }) {
 }
 
 function displayPath(path) {
-  return unsafePath.test(path) || rulesFor(path).length
+  return unsafePath.test(path) || nxToken.test(path) || rulesFor(path).length
     ? '<redacted path>'
     : path;
 }
 
+function hash(text) {
+  return createHash('sha256').update(text).digest('hex');
+}
+
 function collectFindings({ entries, blobs }) {
   const findings = new Map();
-  for (const { oid, path } of entries) {
-    for (const rule of rulesFor(path)) {
+  for (const { mode, oid, path } of entries) {
+    const text = mode === '040000 tree' ? '' : blobs.get(oid);
+    const pathRules = rulesFor(path);
+    if (unsafePath.test(path)) pathRules.push('unsafe-path');
+    if (nxToken.test(path) || nxToken.test(text)) pathRules.push('credential');
+    for (const rule of pathRules) {
       findings.set(findingKey({ path, rule }), { path, rule, count: 1 });
     }
-    if (unsafePath.test(path)) {
-      const rule = 'unsafe-path';
-      findings.set(findingKey({ path, rule }), { path, rule, count: 1 });
-    }
-    for (const line of blobs.get(oid).split(/\r\n?|\n/)) {
+    for (const line of text.split(/\r\n?|\n/)) {
       const rules = rulesFor(line);
       if (rules.length === 0) continue;
-      const fingerprint = createHash('sha256').update(line).digest('hex');
+      const fingerprint = hash(line);
       for (const rule of rules) {
         const finding = { path, rule, fingerprint };
         const key = findingKey(finding);
@@ -174,8 +191,19 @@ function collectFindings({ entries, blobs }) {
   return findings;
 }
 
-function loadBaseline(policy) {
-  const record = JSON.parse(readFileSync(policy, 'utf8'));
+function policyText({ entries, blobs }, policyPath) {
+  if (policyPath !== undefined) return readFileSync(policyPath, 'utf8');
+  const policy = entries.find(
+    ({ path, mode }) =>
+      path === defaultPolicyPath &&
+      (mode === '100644 blob' || mode === '100755 blob'),
+  );
+  if (!policy) throw new Error('Missing tree policy');
+  return blobs.get(policy.oid);
+}
+
+function loadBaseline(text) {
+  const record = JSON.parse(text);
   if (
     !record ||
     Object.keys(record).length !== 1 ||
@@ -206,15 +234,24 @@ function loadBaseline(policy) {
   return baseline;
 }
 
-function main([ref, policy = defaultPolicy, ...extra]) {
+function main([ref, policyPath, ...extra]) {
   if (!ref || extra.length) {
     console.error(
       'public-surface: usage (commit or tree, optional policy path)',
     );
     return 2;
   }
-  let baseline;
+  let candidate;
   try {
+    candidate = readTree(ref);
+  } catch {
+    console.error('public-surface: scanner-error');
+    return 2;
+  }
+  let baseline;
+  let policy;
+  try {
+    policy = policyText(candidate, policyPath);
     baseline = loadBaseline(policy);
   } catch {
     console.error('public-surface: invalid-policy');
@@ -222,7 +259,6 @@ function main([ref, policy = defaultPolicy, ...extra]) {
   }
 
   try {
-    const candidate = readTree(ref);
     const findings = collectFindings(candidate);
     const diagnostics = new Set();
     for (const [key, { path, rule, count }] of findings) {
@@ -240,7 +276,9 @@ function main([ref, policy = defaultPolicy, ...extra]) {
         console.error(diagnostic);
       return 1;
     }
-    console.log(`public-surface: passed ${candidate.tree}`);
+    console.log(
+      `public-surface: passed ${candidate.tree} (policy ${hash(policy)})`,
+    );
     return 0;
   } catch {
     console.error('public-surface: scanner-error');

@@ -25,15 +25,18 @@ function fixture(t) {
     GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_CONFIG_NOSYSTEM: '1',
   };
-  const git = (...args) =>
-    execFileSync('git', args, { cwd, env, encoding: 'utf8' }).trim();
+  const gitInput = (input, ...args) =>
+    execFileSync('git', args, { cwd, env, input, encoding: 'utf8' }).trim();
+  const git = (...args) => gitInput(undefined, ...args);
   const write = (path, content) => writeFileSync(join(cwd, path), content);
   const policy = (baseline = []) =>
     write('policy.json', JSON.stringify({ baseline }));
   const tree = () => git('write-tree');
   const stage = (...paths) => git('add', '--force', '--', ...paths);
-  const scan = (ref) => {
-    const result = spawnSync(process.execPath, [checker, ref, 'policy.json'], {
+  const scan = (ref, policyPath = 'policy.json') => {
+    const args =
+      policyPath === null ? [checker, ref] : [checker, ref, policyPath];
+    const result = spawnSync(process.execPath, args, {
       cwd,
       env,
       encoding: 'utf8',
@@ -47,7 +50,7 @@ function fixture(t) {
   };
   git('init', '--quiet', '--template=');
   policy();
-  return { cwd, git, policy, scan, stage, tree, write };
+  return { cwd, git, gitInput, policy, scan, stage, tree, write };
 }
 
 test('passes public and reserved links and scans the pinned tree only', (t) => {
@@ -55,7 +58,7 @@ test('passes public and reserved links and scans the pinned tree only', (t) => {
   const placeholder = ['https:', '', '0@o0.ingest.sentry.io', '0'].join('/');
   repo.write(
     'example.md',
-    `https://docs.carrot.eco/\nhttps://api.example.test/\n${placeholder}\n`,
+    `https://docs.carrot.eco/\nhttps://api.example.test/\n${placeholder}\nSee carrot-foundation/methodology-rules.\n`,
   );
   repo.stage('example.md');
   const tree = repo.tree();
@@ -90,20 +93,70 @@ test('rejects private network and workspace links and credentials in URL userinf
     ['https:', '', 'api.example.internal', 'resource'].join('/'),
     ['https:', '', 'operator:example@example.test', 'resource'].join('/'),
     ['https:', '', 'docs.google.com', 'document', 'd', 'synthetic'].join('/'),
+    ['https:', '', 'drive.google.com', 'open?id=synthetic'].join('/'),
+    ['https:', '', 'drive.google.com', 'uc?id=synthetic'].join('/'),
+    ['https:', '', 'notion.so', '12345678-1234-1234-1234-123456789012'].join(
+      '/',
+    ),
+    ['https:', '', 'api.example.internal,'].join('/'),
+    ['https:', '', 'api.example.internal...'].join('/'),
   ];
   for (const [index, url] of urls.entries())
     repo.write(`case-${index}.md`, url);
   repo.stage('.');
   const result = repo.scan(repo.tree());
   assert.equal(result.status, 1);
-  for (const index of [0, 1, 2])
+  for (const index of [0, 1, 2, 8, 9])
     assert.match(
       result.stderr,
       new RegExp(`case-${index}\\.md.*non-public-url`),
     );
   assert.match(result.stderr, /case-3\.md.*credential/);
-  assert.match(result.stderr, /case-4\.md.*workspace-document/);
+  for (const index of [4, 5, 6, 7])
+    assert.match(
+      result.stderr,
+      new RegExp(`case-${index}\\.md.*workspace-document`),
+    );
   for (const url of urls) assert.ok(!result.stderr.includes(url));
+});
+
+test('rejects a literal Nx Cloud access token and redacts its value', (t) => {
+  const repo = fixture(t);
+  const token = 'synthetic-token-without-access';
+  const config = JSON.stringify({ nxCloudAccessToken: token }, null, 2);
+  repo.write('nx.json', config.replace(': ', ':\n    '));
+  repo.stage('nx.json');
+  const result = repo.scan(repo.tree());
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, '"nx.json" credential\n');
+  assert.ok(!result.stdout.includes(token));
+});
+
+test('scans paths of empty trees', (t) => {
+  const repo = fixture(t);
+  const empty = repo.gitInput('', 'mktree');
+  const tree = repo.gitInput(`040000 tree ${empty}\t${secret}\n`, 'mktree');
+  assert.deepEqual(repo.scan(tree), {
+    status: 1,
+    stdout: '',
+    stderr: '"<redacted path>" credential\n',
+  });
+});
+
+test('loads the default baseline from the selected tree', (t) => {
+  const repo = fixture(t);
+  const policyPath = 'scripts/public-surface-baseline.json';
+  mkdirSync(join(repo.cwd, 'scripts'));
+  repo.write(policyPath, '{"baseline": []}');
+  repo.stage(policyPath);
+  const tree = repo.tree();
+  repo.write(policyPath, 'invalid policy');
+  assert.equal(repo.scan(tree, null).status, 0);
+  repo.stage(policyPath);
+  assert.equal(
+    repo.scan(repo.tree(), null).stderr,
+    'public-surface: invalid-policy\n',
+  );
 });
 
 test('allows one existing occurrence and rejects additions, moves and stale entries', (t) => {
