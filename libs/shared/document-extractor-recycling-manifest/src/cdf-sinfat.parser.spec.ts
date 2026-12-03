@@ -6,6 +6,33 @@ import {
 
 import { CdfSinfatParser } from './cdf-sinfat.parser';
 
+const withGeneratorLines = (
+  generatorLines: string[],
+  continuationLeft = 0.04,
+) => {
+  const lines = [
+    'Certificado de Destinação Final CDF nº 2154920/2023',
+    'Identificação do Gerador',
+    ...generatorLines,
+    'Identificação dos Resíduos',
+    'Declaração',
+    'MTRs incluidos',
+  ];
+
+  return stubTextExtractionResultWithBlocks(
+    lines.join('\n'),
+    lines.map((text, index) => ({
+      boundingBox: {
+        height: 0.01,
+        left: index === 5 ? continuationLeft : 0.04,
+        top: 0.23 + index * 0.012,
+        width: 0.4,
+      },
+      text,
+    })),
+  );
+};
+
 describe('CdfSinfatParser', () => {
   const parser = new CdfSinfatParser();
 
@@ -62,6 +89,91 @@ describe('CdfSinfatParser', () => {
   ];
 
   describe('parse', () => {
+    const wrappedAddress = [
+      'Razão Social: Refeições Exemplo LTDA (Unidade Modelo)',
+      'CPF/CNPJ: 55.666.777/0035-99',
+      'Endereço: Avenida dos Ipês, nº 840 RESTAURANTE INTERNO',
+      'BLOCO DE SERVIÇOS',
+      'Municipio: Cidade Interior',
+      'UF: RS',
+    ];
+
+    it('should read an address wrapped onto a second line in the generator block', () => {
+      const { data } = parser.parse(withGeneratorLines(wrappedAddress));
+
+      expect(data.generator).toMatchObject({
+        address: {
+          confidence: 'high',
+          parsed:
+            'Avenida dos Ipes, nº 840 RESTAURANTE INTERNO BLOCO DE SERVICOS',
+        },
+        city: { confidence: 'high', parsed: 'Cidade Interior' },
+        state: { confidence: 'high', parsed: 'RS' },
+      });
+    });
+
+    it.each([
+      'Complemento: BLOCO DE SERVIÇOS',
+      'Identificação do Transportador',
+    ])(
+      'should keep the address unobserved when the next line is %s',
+      (interveningLine) => {
+        const generatorLines = wrappedAddress.with(3, interveningLine);
+        const { data } = parser.parse(withGeneratorLines(generatorLines));
+
+        expect(data.generator).toMatchObject({
+          address: { confidence: 'low' },
+          city: { confidence: 'low' },
+          state: { confidence: 'low' },
+        });
+      },
+    );
+
+    it('should keep the address unobserved when the next line is in another column', () => {
+      const { data } = parser.parse(withGeneratorLines(wrappedAddress, 0.5));
+
+      expect(data.generator?.address.confidence).toBe('low');
+    });
+
+    it.each([
+      [2, 'Avenida dos Ipês, nº 840 RESTAURANTE INTERNO'],
+      [4, 'Cidade Interior'],
+      [5, 'RS'],
+      [5, 'UF: ZZ'],
+    ] as const)('should abstain when field %i reads %s', (index, text) => {
+      const { data } = parser.parse(
+        withGeneratorLines(wrappedAddress.with(index, text)),
+      );
+
+      expect(data.generator?.address.confidence).toBe('low');
+    });
+
+    it.each([false, true])(
+      'should abstain without street text (empty OCR block: %s)',
+      (includeEmptyBlock) => {
+        const input = withGeneratorLines(wrappedAddress);
+        const blocks = input.blocks.slice(0, 4);
+
+        if (includeEmptyBlock) {
+          blocks.push({ blockType: 'LINE', id: 'empty' });
+        }
+
+        const { data } = parser.parse({ ...input, blocks });
+
+        expect(data.generator?.address.confidence).toBe('low');
+      },
+    );
+
+    it('should abstain when the waste section boundary is missing', () => {
+      const input = withGeneratorLines(wrappedAddress);
+      const { data } = parser.parse({
+        ...input,
+        blocks: input.blocks.slice(0, 8),
+      });
+
+      expect(data.generator?.address.confidence).toBe('low');
+    });
+
     it('should parse all fields from a valid CDF document', () => {
       const result = parser.parse(stubTextExtractionResult(validCdfText));
 
