@@ -24,7 +24,7 @@ const DATE_TIME = /^\d\d\/\d\d\/\d{4} \d\d:\d\d/;
 const WEIGHT_OBSERVATION = /^\d[\d.,]* ?(?:kg)?$/i;
 const SHORT_BARE_NUMBER = /^\d{1,2}$/;
 
-const isAvulsaTicket = (text: string): boolean =>
+const isStandaloneWeighingTicket = (text: string): boolean =>
   TITLE.test(text) && TABLE_HEADER.test(text) && INVOICE_LABEL.test(text);
 
 type BoundingBox = NonNullable<TextBlock['boundingBox']>;
@@ -187,15 +187,15 @@ const readNetWeight = (text: string, blocks: TextBlock[]) => {
   );
 };
 
-export class ScaleTicketPesagemAvulsaParser implements DocumentParser<ScaleTicketExtractedData> {
+export class ScaleTicketStandaloneWeighingParser implements DocumentParser<ScaleTicketExtractedData> {
   readonly documentType = 'scaleTicket';
-  readonly layoutId = 'pesagem-avulsa';
+  readonly layoutId = 'standalone-weighing';
   readonly textractMode = 'detect';
 
   getMatchScore({ blocks, rawText }: TextExtractionResult): number {
     return Number(
       blocksByPage(blocks).length === 1 &&
-        isAvulsaTicket(stripAccents(rawText)),
+        isStandaloneWeighingTicket(stripAccents(rawText)),
     );
   }
 
@@ -211,4 +211,8 @@ export class ScaleTicketPesagemAvulsaParser implements DocumentParser<ScaleTicke
   }
 }
 
-registerParser('scaleTicket', 'pesagem-avulsa', ScaleTicketPesagemAvulsaParser);
+registerParser(
+  'scaleTicket',
+  'standalone-weighing',
+  ScaleTicketStandaloneWeighingParser,
+);

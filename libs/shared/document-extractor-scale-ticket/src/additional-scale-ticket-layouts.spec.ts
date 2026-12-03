@@ -10,36 +10,51 @@ import type { ScaleTicketExtractedData } from './scale-ticket.types';
 import './index';
 import { stubLayout1TicketText } from './scale-ticket.stubs';
 
-const AVULSA_LAYOUT = 'pesagem-avulsa';
+const STANDALONE_WEIGHING_LAYOUT = 'standalone-weighing';
 const TARE_GROSS_LAYOUT = 'weighing-tare-gross';
+const LEGACY_MANUAL_WEIGHING_LAYOUT = 'pesagem-manual';
 const LAYOUTS = [
   'layout-1',
-  'pesagem-manual',
+  LEGACY_MANUAL_WEIGHING_LAYOUT,
   'toledo-guardian',
-  AVULSA_LAYOUT,
+  STANDALONE_WEIGHING_LAYOUT,
   TARE_GROSS_LAYOUT,
 ];
 
-const stubAvulsaTicket = () =>
+const STANDALONE_TICKET_TITLE = 'Pesagem Avulsa';
+const LEGACY_TICKET_TITLE = 'Ticket de pesagem';
+const STANDALONE_INVOICE_LABEL = 'Peso da N.F.';
+const INVOICE_WEIGHT_LABEL = 'Peso Nota Fiscal';
+const TARE_WEIGHT_LABEL = 'Peso Tara:';
+const GROSS_WEIGHT_LABEL = 'Peso Bruto:';
+const NET_WEIGHT_LABEL = 'Peso Líquido';
+const INITIAL_WEIGHING_LABEL = 'Pesagem Inicial:';
+const FINAL_WEIGHING_LABEL = 'Pesagem Final:';
+const WEIGHING_TABLE_HEADING = 'Pesagem';
+const LOSS_LABEL = 'Quebra';
+const CROPPED_GROSS_WEIGHT_LABEL = 'o Bruto:';
+const CROPPED_NET_WEIGHT_LABEL = 'Líquido:';
+
+const stubStandaloneWeighingTicket = () =>
   [
-    'Pesagem Avulsa',
-    'Pesagem',
-    'Peso',
-    'Data/Hora',
-    'Método',
-    'Usuário',
+    STANDALONE_TICKET_TITLE,
+    WEIGHING_TABLE_HEADING,
+    'Weight',
+    'Date/Time',
+    'Method',
+    'User',
     '1°',
     '12.390',
     '22/04/2025 06:12:34',
-    'Motorista:',
+    'Driver:',
     '2°',
     '28.945',
     '22/04/2025 07:04:20',
-    'Motorista:',
-    'Peso Líquido',
+    'Driver:',
+    NET_WEIGHT_LABEL,
     '16.555',
-    'Peso da N.F.',
-    'Diferença',
+    STANDALONE_INVOICE_LABEL,
+    'Difference',
     '-16.555',
   ].join('\n');
 
@@ -50,7 +65,7 @@ const withOcrConfidence = (
   blocks: extraction.blocks.map((block) => ({ ...block, confidence: 99 })),
 });
 
-const stubBoxedAvulsa = (rotated = false) => {
+const stubBoxedStandaloneWeighingTicket = (rotated = false) => {
   const box = (left: number, top: number, width: number) =>
     rotated
       ? { height: width, left: 1 - top, top: left, width: 0.012 }
@@ -61,13 +76,13 @@ const stubBoxedAvulsa = (rotated = false) => {
     ['22/04/2025 06:12:34', box(0.46, 0.41, 0.16)],
     ['22/04/2025 07:04:20', box(0.46, 0.47, 0.16)],
     ['28.945', box(0.3, 0.47, 0.05)],
-    ['Peso Líquido', box(0.11, 0.55, 0.11)],
+    [NET_WEIGHT_LABEL, box(0.11, 0.55, 0.11)],
   ]);
-  const rawText = stubAvulsaTicket();
+  const rawText = stubStandaloneWeighingTicket();
 
   return withOcrConfidence(
     stubTextExtractionResultWithBlocks(rawText, [
-      { blockType: 'WORD', text: 'Pesagem' },
+      { blockType: 'WORD', text: WEIGHING_TABLE_HEADING },
       ...rawText.split('\n').map((text) => {
         const boundingBox = boxes.get(text);
 
@@ -78,9 +93,9 @@ const stubBoxedAvulsa = (rotated = false) => {
 };
 
 const WEIGHT_ROWS = [
-  { label: 'Peso Tara:', position: 0.42, value: '10.560 kg' },
-  { label: 'Peso Bruto:', position: 0.47, value: '29.230 kg' },
-  { label: 'Peso Líquido:', position: 0.52, value: '18.670 kg' },
+  { label: TARE_WEIGHT_LABEL, position: 0.42, value: '10.560 kg' },
+  { label: GROSS_WEIGHT_LABEL, position: 0.47, value: '29.230 kg' },
+  { label: `${NET_WEIGHT_LABEL}:`, position: 0.52, value: '18.670 kg' },
 ];
 
 interface WeightRow {
@@ -115,9 +130,9 @@ const stubTareGrossTicket = (
     stubTextExtractionResultWithBlocks(
       [
         'Ticket: 001234/25',
-        'Peso Nota Fiscal:',
+        `${INVOICE_WEIGHT_LABEL}:`,
         ...blocks.map(({ text }) => text),
-        'Quebra: 18.670 kg',
+        `${LOSS_LABEL}: 18.670 kg`,
       ].join('\n'),
       blocks,
     ),
@@ -137,9 +152,11 @@ describe('additional scale ticket layouts', () => {
     );
 
   it('should read the net weight from the numbered weighing table', async () => {
-    const result = await extract(stubTextExtractionResult(stubAvulsaTicket()));
+    const result = await extract(
+      stubTextExtractionResult(stubStandaloneWeighingTicket()),
+    );
 
-    expect(result.layoutId).toBe(AVULSA_LAYOUT);
+    expect(result.layoutId).toBe(STANDALONE_WEIGHING_LAYOUT);
     expect(result.data.netWeight).toMatchObject({
       confidence: 'high',
       parsed: { unit: 'kg', value: 16_555 },
@@ -157,45 +174,60 @@ describe('additional scale ticket layouts', () => {
   });
 
   it('should retain the dated readings when an ordinal and unrelated net line are clipped', async () => {
-    const text = stubAvulsaTicket()
+    const text = stubStandaloneWeighingTicket()
       .replace('1°\n', '')
-      .replace('16.555\nPeso da N.F.', '16.555\nObservação\nPeso da N.F.');
+      .replace(
+        `16.555\n${STANDALONE_INVOICE_LABEL}`,
+        `16.555\nNotes\n${STANDALONE_INVOICE_LABEL}`,
+      );
     const result = await extract(stubTextExtractionResult(text), [
-      AVULSA_LAYOUT,
+      STANDALONE_WEIGHING_LAYOUT,
     ]);
 
     expect(result.data.netWeight?.parsed.value).toBe(16_555);
   });
 
   it.each([
-    ['a missing title', 'Pesagem Avulsa', ''],
-    ['a missing table', '\nPesagem\n', '\n'],
-    ['a missing invoice boundary', 'Peso da N.F.', ''],
+    ['a missing title', STANDALONE_TICKET_TITLE, ''],
+    ['a missing table', `\n${WEIGHING_TABLE_HEADING}\n`, '\n'],
+    ['a missing invoice boundary', STANDALONE_INVOICE_LABEL, ''],
     [
       'a table before its title',
-      'Pesagem Avulsa\nPesagem',
-      'Pesagem\nPesagem Avulsa',
+      `${STANDALONE_TICKET_TITLE}\n${WEIGHING_TABLE_HEADING}`,
+      `${WEIGHING_TABLE_HEADING}\n${STANDALONE_TICKET_TITLE}`,
     ],
     [
       'a net label above the table',
-      'Pesagem Avulsa',
-      'Peso Líquido\nPesagem Avulsa',
+      STANDALONE_TICKET_TITLE,
+      `${NET_WEIGHT_LABEL}\n${STANDALONE_TICKET_TITLE}`,
     ],
     [
       'an invoice boundary before the net',
-      'Peso Líquido',
-      'Peso da N.F.\nPeso Líquido',
+      NET_WEIGHT_LABEL,
+      `${STANDALONE_INVOICE_LABEL}\n${NET_WEIGHT_LABEL}`,
     ],
-    ['two ticket titles', 'Pesagem Avulsa', 'Pesagem Avulsa\nPesagem Avulsa'],
-    ['two weighing tables', '\nPesagem\n', '\nPesagem\nPesagem\n'],
-    ['two net labels', 'Peso Líquido', 'Peso Líquido\nPeso Líquido'],
+    [
+      'two ticket titles',
+      STANDALONE_TICKET_TITLE,
+      `${STANDALONE_TICKET_TITLE}\n${STANDALONE_TICKET_TITLE}`,
+    ],
+    [
+      'two weighing tables',
+      `\n${WEIGHING_TABLE_HEADING}\n`,
+      `\n${WEIGHING_TABLE_HEADING}\n${WEIGHING_TABLE_HEADING}\n`,
+    ],
+    [
+      'two net labels',
+      NET_WEIGHT_LABEL,
+      `${NET_WEIGHT_LABEL}\n${NET_WEIGHT_LABEL}`,
+    ],
     ['a missing dated reading', '22/04/2025 06:12:34', ''],
-    ['a net with no numeric observation', '16.555', 'Observação'],
+    ['a net with no numeric observation', '16.555', 'Notes'],
     ['two net observations', '16.555', '16.555\n16.556'],
     ['a malformed net observation', '16.555', '16.55'],
     ['an unsafe integer', '16.555', '9007199254740993'],
-    ['a missing first weight', '12.390', 'Peso'],
-    ['a missing second weight', '28.945', 'Peso'],
+    ['a missing first weight', '12.390', 'Weight'],
+    ['a missing second weight', '28.945', 'Weight'],
     ['a zero first weight', '12.390', '0'],
     ['a zero second weight', '28.945', '0'],
     ['a zero net weight', '16.555', '0'],
@@ -203,9 +235,9 @@ describe('additional scale ticket layouts', () => {
   ])(
     'should abstain for %s on a numbered weighing ticket',
     async (_name, from, to) => {
-      const text = stubAvulsaTicket().replace(from, to);
+      const text = stubStandaloneWeighingTicket().replace(from, to);
       const result = await extract(stubTextExtractionResult(text), [
-        AVULSA_LAYOUT,
+        STANDALONE_WEIGHING_LAYOUT,
       ]);
 
       expect(result.data.netWeight).toBeUndefined();
@@ -216,12 +248,12 @@ describe('additional scale ticket layouts', () => {
     const rectifiedRows = [
       {
         inline: true,
-        label: 'Peso Tara:',
+        label: TARE_WEIGHT_LABEL,
         position: 0.42,
         value: '10.560 kg 22/04/2025 06:12',
       },
-      { label: 'o Bruto:', position: 0.47, value: '29.230' },
-      { label: 'Líquido:', position: 0.52, value: '18.670 kg' },
+      { label: CROPPED_GROSS_WEIGHT_LABEL, position: 0.47, value: '29.230' },
+      { label: CROPPED_NET_WEIGHT_LABEL, position: 0.52, value: '18.670 kg' },
     ];
     const extraction = stubTareGrossTicket(rectifiedRows, true);
 
@@ -233,8 +265,8 @@ describe('additional scale ticket layouts', () => {
   });
 
   it.each([
-    ['a missing tare number', '10.560 kg', 'Observação', 0.42],
-    ['a missing gross number', '29.230 kg', 'Observação', 0.47],
+    ['a missing tare number', '10.560 kg', 'Notes', 0.42],
+    ['a missing gross number', '29.230 kg', 'Notes', 0.47],
     ['a missing net number', '18.670 kg', '0', 0.52],
     ['zero tare', '10.560 kg', '0 kg', 0.42],
     ['zero net', '18.670 kg', '0 kg', 0.52],
@@ -255,9 +287,13 @@ describe('additional scale ticket layouts', () => {
     },
   );
 
-  it.each(['Peso Tara:', 'Peso Bruto:', 'Peso Líquido:'])(
-    'should abstain when %s lacks a unique bounding box',
-    async (label) => {
+  it.each([
+    { label: TARE_WEIGHT_LABEL, name: 'tare' },
+    { label: GROSS_WEIGHT_LABEL, name: 'gross' },
+    { label: `${NET_WEIGHT_LABEL}:`, name: 'net' },
+  ])(
+    'should abstain when the $name label lacks a unique bounding box',
+    async ({ label }) => {
       const extraction = stubTareGrossTicket();
 
       extraction.blocks = extraction.blocks.map((block) =>
@@ -287,20 +323,22 @@ describe('additional scale ticket layouts', () => {
   );
 
   it.each([
-    'Peso Tara:',
-    'Peso Bruto:',
-    'Peso Líquido:',
-    'Peso Nota Fiscal:',
-    'Quebra:',
+    { heading: TARE_WEIGHT_LABEL, name: 'tare', remainsSupported: false },
+    { heading: GROSS_WEIGHT_LABEL, name: 'gross', remainsSupported: false },
+    { heading: `${NET_WEIGHT_LABEL}:`, name: 'net', remainsSupported: false },
+    {
+      heading: `${INVOICE_WEIGHT_LABEL}:`,
+      name: 'invoice weight',
+      remainsSupported: true,
+    },
+    { heading: `${LOSS_LABEL}:`, name: 'loss', remainsSupported: true },
   ])(
-    'should recognize only the supported tare and gross form when %s is cropped',
-    async (line) => {
+    'should recognize only the supported tare and gross form when the $name label is cropped',
+    async ({ heading, remainsSupported }) => {
       const extraction = stubTareGrossTicket();
 
-      extraction.rawText = extraction.rawText.replace(line, '');
+      extraction.rawText = extraction.rawText.replace(heading, '');
       const result = await extract(extraction, [TARE_GROSS_LAYOUT]);
-      const remainsSupported =
-        line === 'Peso Nota Fiscal:' || line === 'Quebra:';
 
       expect(result.data.netWeight?.parsed.value).toBe(
         remainsSupported ? 18_670 : undefined,
@@ -312,15 +350,18 @@ describe('additional scale ticket layouts', () => {
     const extraction = stubTareGrossTicket();
 
     extraction.rawText = extraction.rawText
-      .replace('Peso Nota Fiscal:', '')
-      .replace('Quebra:', '');
+      .replace(`${INVOICE_WEIGHT_LABEL}:`, '')
+      .replace(`${LOSS_LABEL}:`, '');
     const result = await extract(extraction, [TARE_GROSS_LAYOUT]);
 
     expect(result.data.netWeight).toBeUndefined();
   });
 
   it.each([
-    [AVULSA_LAYOUT, stubTextExtractionResult(stubAvulsaTicket())],
+    [
+      STANDALONE_WEIGHING_LAYOUT,
+      stubTextExtractionResult(stubStandaloneWeighingTicket()),
+    ],
     [TARE_GROSS_LAYOUT, stubTareGrossTicket()],
   ] as const)(
     'should abstain when %s spans multiple pages',
@@ -338,7 +379,9 @@ describe('additional scale ticket layouts', () => {
   it.each([false, true])(
     'should read a boxed weighing table with rotation=%s',
     async (rotated) => {
-      const result = await extract(stubBoxedAvulsa(rotated), [AVULSA_LAYOUT]);
+      const result = await extract(stubBoxedStandaloneWeighingTicket(rotated), [
+        STANDALONE_WEIGHING_LAYOUT,
+      ]);
 
       expect(result.data.netWeight?.parsed.value).toBe(16_555);
     },
@@ -347,14 +390,14 @@ describe('additional scale ticket layouts', () => {
   it.each(['22/04/2025 06:12:34', '22/04/2025 07:04:20', '12.390', '28.945'])(
     'should abstain when the weighing line %s lacks a bounding box',
     async (line) => {
-      const extraction = stubBoxedAvulsa();
+      const extraction = stubBoxedStandaloneWeighingTicket();
 
       extraction.blocks = extraction.blocks.map((block) =>
         block.text === line
           ? { blockType: 'LINE', id: block.id, text: line }
           : block,
       );
-      const result = await extract(extraction, [AVULSA_LAYOUT]);
+      const result = await extract(extraction, [STANDALONE_WEIGHING_LAYOUT]);
 
       expect(result.data.netWeight).toBeUndefined();
     },
@@ -369,7 +412,7 @@ describe('additional scale ticket layouts', () => {
   ])(
     'should abstain when a boxed weighing row has a second weight (rotation=$rotated, offset=$offset)',
     async ({ duplicate, offset, rotated, weight }) => {
-      const extraction = stubBoxedAvulsa(rotated);
+      const extraction = stubBoxedStandaloneWeighingTicket(rotated);
       const index = extraction.blocks.findIndex(({ text }) => text === weight);
       const block = extraction.blocks[index]!;
       const box = block.boundingBox!;
@@ -383,7 +426,7 @@ describe('additional scale ticket layouts', () => {
         text: duplicate,
       });
 
-      const result = await extract(extraction, [AVULSA_LAYOUT]);
+      const result = await extract(extraction, [STANDALONE_WEIGHING_LAYOUT]);
 
       expect(result.data.netWeight).toBeUndefined();
     },
@@ -396,7 +439,7 @@ describe('additional scale ticket layouts', () => {
   ])(
     'should abstain when $selected moves closer to the date (rotation=$rotated)',
     async ({ duplicate, net, rotated, selected }) => {
-      const extraction = stubBoxedAvulsa(rotated);
+      const extraction = stubBoxedStandaloneWeighingTicket(rotated);
       const index = extraction.blocks.findIndex(
         ({ text }) => text === '12.390',
       );
@@ -423,14 +466,14 @@ describe('additional scale ticket layouts', () => {
         text: duplicate,
       });
 
-      const result = await extract(extraction, [AVULSA_LAYOUT]);
+      const result = await extract(extraction, [STANDALONE_WEIGHING_LAYOUT]);
 
       expect(result.data.netWeight).toBeUndefined();
     },
   );
 
   it('should keep a boxed reading when a different numeric column is far from the weight', async () => {
-    const extraction = stubBoxedAvulsa();
+    const extraction = stubBoxedStandaloneWeighingTicket();
     const index = extraction.blocks.findIndex(({ text }) => text === '12.390');
 
     extraction.blocks.splice(index, 0, {
@@ -441,13 +484,13 @@ describe('additional scale ticket layouts', () => {
       text: '27',
     });
 
-    const result = await extract(extraction, [AVULSA_LAYOUT]);
+    const result = await extract(extraction, [STANDALONE_WEIGHING_LAYOUT]);
 
     expect(result.data.netWeight?.parsed.value).toBe(16_555);
   });
 
   it('should abstain when OCR swaps the detached net and first weighing', async () => {
-    const extraction = stubBoxedAvulsa();
+    const extraction = stubBoxedStandaloneWeighingTicket();
     const first = extraction.blocks.findIndex(({ text }) => text === '12.390');
     const net = extraction.blocks.findIndex(({ text }) => text === '16.555');
 
@@ -456,30 +499,30 @@ describe('additional scale ticket layouts', () => {
       extraction.blocks[first]!,
     ];
     extraction.rawText = extraction.blocks.map(({ text }) => text).join('\n');
-    const result = await extract(extraction, [AVULSA_LAYOUT]);
+    const result = await extract(extraction, [STANDALONE_WEIGHING_LAYOUT]);
 
     expect(result.data.netWeight).toBeUndefined();
   });
 
   it('should abstain when another field separates the net label from its number', async () => {
-    const text = stubAvulsaTicket().replace(
-      'Peso Líquido\n16.555',
-      'Peso Líquido\nObservação\n16.555',
+    const text = stubStandaloneWeighingTicket().replace(
+      `${NET_WEIGHT_LABEL}\n16.555`,
+      `${NET_WEIGHT_LABEL}\nNotes\n16.555`,
     );
     const result = await extract(stubTextExtractionResult(text), [
-      AVULSA_LAYOUT,
+      STANDALONE_WEIGHING_LAYOUT,
     ]);
 
     expect(result.data.netWeight).toBeUndefined();
   });
 
   it('should abstain when a comma reading competes with the printed net', async () => {
-    const text = stubAvulsaTicket().replace(
-      '16.555\nPeso da N.F.',
-      '16.555\n16,554\nPeso da N.F.',
+    const text = stubStandaloneWeighingTicket().replace(
+      `16.555\n${STANDALONE_INVOICE_LABEL}`,
+      `16.555\n16,554\n${STANDALONE_INVOICE_LABEL}`,
     );
     const result = await extract(stubTextExtractionResult(text), [
-      AVULSA_LAYOUT,
+      STANDALONE_WEIGHING_LAYOUT,
     ]);
 
     expect(result.data.netWeight).toBeUndefined();
@@ -487,19 +530,22 @@ describe('additional scale ticket layouts', () => {
 
   it('should keep an existing layout when the new form is on a different page', async () => {
     const existing = stubLayout1TicketText().replace(
-      'Ticket de pesagem',
-      'Pesagem',
+      LEGACY_TICKET_TITLE,
+      WEIGHING_TABLE_HEADING,
     );
     const extraction = stubTextExtractionResultWithBlocks(
-      [existing, stubAvulsaTicket()].join('\n'),
+      [existing, stubStandaloneWeighingTicket()].join('\n'),
       [
         { blockType: 'PAGE', text: '' },
         { text: existing },
         { blockType: 'PAGE', text: '' },
-        { text: stubAvulsaTicket() },
+        { text: stubStandaloneWeighingTicket() },
       ],
     );
-    const result = await extract(extraction, [AVULSA_LAYOUT, 'layout-1']);
+    const result = await extract(extraction, [
+      STANDALONE_WEIGHING_LAYOUT,
+      'layout-1',
+    ]);
 
     expect(result.layoutId).toBe('layout-1');
     expect(result.data.netWeight?.parsed.value).toBe(5000);
@@ -508,9 +554,9 @@ describe('additional scale ticket layouts', () => {
   it('should retain the legacy layout when cropped slip labels lack geometry', async () => {
     const text = [
       stubLayout1TicketText(),
-      'Peso Tara:',
-      'Peso Bruto:',
-      'Peso Nota Fiscal:',
+      TARE_WEIGHT_LABEL,
+      GROSS_WEIGHT_LABEL,
+      `${INVOICE_WEIGHT_LABEL}:`,
     ].join('\n');
     const result = await extract(stubTextExtractionResult(text), [
       TARE_GROSS_LAYOUT,
@@ -523,11 +569,11 @@ describe('additional scale ticket layouts', () => {
 
   it('should read the net when only its label and value share one tight upright row', async () => {
     const rows = [
-      { label: 'Peso Tara:', position: 0.42, value: '10.560 kg' },
-      { label: 'Peso Bruto:', position: 0.44, value: '29.230 kg' },
+      { label: TARE_WEIGHT_LABEL, position: 0.42, value: '10.560 kg' },
+      { label: GROSS_WEIGHT_LABEL, position: 0.44, value: '29.230 kg' },
       {
         inline: true,
-        label: 'Peso Líquido:',
+        label: `${NET_WEIGHT_LABEL}:`,
         position: 0.46,
         value: '18.670 kg',
       },
@@ -539,11 +585,22 @@ describe('additional scale ticket layouts', () => {
     expect(result.data.netWeight?.parsed.value).toBe(18_670);
   });
 
-  it.each(['Peso Nota Fiscal:', 'Peso Nota Fiscal', 'Quebra:', 'Quebra'])(
-    'should abstain if the only detached value in the net row follows %s',
-    async (label) => {
+  it.each([
+    {
+      label: `${INVOICE_WEIGHT_LABEL}:`,
+      name: 'the invoice label with punctuation',
+    },
+    {
+      label: INVOICE_WEIGHT_LABEL,
+      name: 'the invoice label without punctuation',
+    },
+    { label: `${LOSS_LABEL}:`, name: 'the loss label with punctuation' },
+    { label: LOSS_LABEL, name: 'the loss label without punctuation' },
+  ])(
+    'should abstain if the only detached value in the net row follows $name',
+    async ({ label }) => {
       const rows = WEIGHT_ROWS.map((row) =>
-        row.value === '18.670 kg' ? { ...row, value: 'Observação' } : row,
+        row.value === '18.670 kg' ? { ...row, value: 'Notes' } : row,
       );
       const extraction = stubTareGrossTicket(rows);
 
@@ -595,7 +652,7 @@ describe('additional scale ticket layouts', () => {
       );
       const extraction = stubTareGrossTicket(rows, rotated);
       const net = extraction.blocks.find(({ text }) =>
-        text?.startsWith('Peso Líquido:'),
+        text?.startsWith(`${NET_WEIGHT_LABEL}:`),
       )!;
 
       net.boundingBox = rotated
@@ -621,9 +678,9 @@ describe('additional scale ticket layouts', () => {
 
     extraction.rawText = [
       stubLayout1TicketText(),
-      'Peso Tara:',
-      'Peso Bruto:',
-      'Peso Nota Fiscal:',
+      TARE_WEIGHT_LABEL,
+      GROSS_WEIGHT_LABEL,
+      `${INVOICE_WEIGHT_LABEL}:`,
     ].join('\n');
 
     const result = await extract(extraction, [TARE_GROSS_LAYOUT, 'layout-1']);
@@ -632,24 +689,27 @@ describe('additional scale ticket layouts', () => {
     expect(result.data.netWeight?.parsed.value).toBe(5000);
   });
 
-  it.each(['Inicial', 'Final'])(
-    'should preserve a legacy layout when only Pesagem %s remains',
-    async (label) => {
+  it.each([
+    { heading: INITIAL_WEIGHING_LABEL, name: 'initial' },
+    { heading: FINAL_WEIGHING_LABEL, name: 'final' },
+  ])(
+    'should preserve a legacy layout when only the $name weighing remains',
+    async ({ heading }) => {
       const rows = WEIGHT_ROWS.map((row) =>
         row.value === '18.670 kg'
           ? { ...row, inline: true, value: '5.000 kg' }
-          : { ...row, value: 'Observação' },
+          : { ...row, value: 'Notes' },
       );
       const extraction = stubTareGrossTicket(rows);
-      const legacyHeading = `Pesagem ${label}: 17.000 kg`;
+      const legacyHeading = `${heading} 17.000 kg`;
 
       extraction.rawText = [
-        'Ticket de pesagem',
+        LEGACY_TICKET_TITLE,
         legacyHeading,
         extraction.rawText,
       ].join('\n');
       extraction.blocks.unshift(
-        { blockType: 'LINE', id: 'legacy-ticket', text: 'Ticket de pesagem' },
+        { blockType: 'LINE', id: 'legacy-ticket', text: LEGACY_TICKET_TITLE },
         { blockType: 'LINE', id: 'legacy-weighing', text: legacyHeading },
       );
 
@@ -669,7 +729,7 @@ describe('additional scale ticket layouts', () => {
   );
 
   it.each([
-    [AVULSA_LAYOUT, stubBoxedAvulsa(), '12.390'],
+    [STANDALONE_WEIGHING_LAYOUT, stubBoxedStandaloneWeighingTicket(), '12.390'],
     [TARE_GROSS_LAYOUT, stubTareGrossTicket(), '18.670 kg'],
     [
       TARE_GROSS_LAYOUT,
@@ -679,7 +739,7 @@ describe('additional scale ticket layouts', () => {
           inline: row.value === '18.670 kg',
         })),
       ),
-      'Peso Líquido: 18.670 kg',
+      `${NET_WEIGHT_LABEL}: 18.670 kg`,
     ],
   ] as const)(
     'should abstain when a boxed OCR value lacks confidence in %s',
@@ -699,9 +759,9 @@ describe('additional scale ticket layouts', () => {
   );
 
   it.each([
-    [AVULSA_LAYOUT, stubBoxedAvulsa(), '12.390'],
-    [AVULSA_LAYOUT, stubBoxedAvulsa(), '28.945'],
-    [AVULSA_LAYOUT, stubBoxedAvulsa(), '16.555'],
+    [STANDALONE_WEIGHING_LAYOUT, stubBoxedStandaloneWeighingTicket(), '12.390'],
+    [STANDALONE_WEIGHING_LAYOUT, stubBoxedStandaloneWeighingTicket(), '28.945'],
+    [STANDALONE_WEIGHING_LAYOUT, stubBoxedStandaloneWeighingTicket(), '16.555'],
     [TARE_GROSS_LAYOUT, stubTareGrossTicket(), '10.560 kg'],
     [TARE_GROSS_LAYOUT, stubTareGrossTicket(), '29.230 kg'],
     [TARE_GROSS_LAYOUT, stubTareGrossTicket(), '18.670 kg'],
