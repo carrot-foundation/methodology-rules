@@ -513,7 +513,7 @@ describe('scale ticket layout selection', () => {
 
     extraction.rawText = extraction.rawText.replace(
       MANUAL_WEIGHT_HEADING,
-      'OUTRO FORMULÁRIO',
+      'OTHER FORM',
     );
     const result = await extract(extraction, [MANUAL_COLUMNS_LAYOUT]);
 
