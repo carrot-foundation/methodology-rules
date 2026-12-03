@@ -6,6 +6,34 @@ import {
 
 import { CdfSinfatParser } from './cdf-sinfat.parser';
 
+const withGeneratorLines = (
+  generatorLines: string[],
+  continuationLeft = 0.04,
+  continuationTop = 0.29,
+) => {
+  const lines = [
+    'Certificado de Destinação Final CDF nº 2154920/2023',
+    'Identificação do Gerador',
+    ...generatorLines,
+    'Identificação dos Resíduos',
+    'Declaração',
+    'MTRs incluidos',
+  ];
+
+  return stubTextExtractionResultWithBlocks(
+    lines.join('\n'),
+    lines.map((text, index) => ({
+      boundingBox: {
+        height: 0.01,
+        left: index === 5 ? continuationLeft : 0.04,
+        top: index === 5 ? continuationTop : 0.23 + index * 0.012,
+        width: 0.4,
+      },
+      text,
+    })),
+  );
+};
+
 describe('CdfSinfatParser', () => {
   const parser = new CdfSinfatParser();
 
@@ -62,6 +90,158 @@ describe('CdfSinfatParser', () => {
   ];
 
   describe('parse', () => {
+    const wrappedAddress = [
+      'Razão Social: Refeições Exemplo LTDA (Unidade Modelo)',
+      'CPF/CNPJ: 55.666.777/0035-99',
+      'Endereço: Avenida dos Ipês, nº 840 RESTAURANTE INTERNO',
+      'BLOCO DE SERVIÇOS',
+      'Municipio: Cidade Interior',
+      'UF: RS',
+    ];
+
+    it.each(['', ' '])(
+      'should read a wrapped address with a separate tax ID and spacing %j',
+      (space) => {
+        const { data } = parser.parse(
+          withGeneratorLines(
+            wrappedAddress.map((line) =>
+              line.replace('CPF/CNPJ:', `CPF/CNPJ${space}:`),
+            ),
+          ),
+        );
+
+        expect(data.generator).toMatchObject({
+          address: {
+            confidence: 'high',
+            parsed:
+              'Avenida dos Ipes, nº 840 RESTAURANTE INTERNO BLOCO DE SERVICOS',
+          },
+          city: { confidence: 'high', parsed: 'Cidade Interior' },
+          state: { confidence: 'high', parsed: 'RS' },
+        });
+      },
+    );
+
+    it.each(['', ' '])(
+      'should read a wrapped address with an inline tax ID and spacing %j',
+      (space) => {
+        const { data } = parser.parse(
+          withGeneratorLines([
+            `Razão Social: Refeições Exemplo LTDA CPF/CNPJ${space}: 55.666.777/0035-99`,
+            ...wrappedAddress.slice(2),
+          ]),
+        );
+
+        expect(data.generator).toMatchObject({
+          address: {
+            confidence: 'high',
+            parsed:
+              'Avenida dos Ipes, nº 840 RESTAURANTE INTERNO BLOCO DE SERVICOS',
+          },
+          city: { confidence: 'high', parsed: 'Cidade Interior' },
+          state: { confidence: 'high', parsed: 'RS' },
+        });
+      },
+    );
+
+    it('should abstain when a combined identity line has a blank name', () => {
+      const { data } = parser.parse(
+        withGeneratorLines([
+          'Razão Social:  CPF/CNPJ: 55.666.777/0035-99',
+          ...wrappedAddress.slice(2),
+        ]),
+      );
+
+      expect(data.generator?.address.confidence).toBe('low');
+    });
+
+    it.each([
+      'Complemento: BLOCO DE SERVIÇOS',
+      'Complemento BLOCO DE SERVIÇOS',
+      'CEP 12345-678',
+      'Identificação do Transportador',
+    ])(
+      'should keep the address unobserved when the next line is %s',
+      (interveningLine) => {
+        const generatorLines = wrappedAddress.with(3, interveningLine);
+        const { data } = parser.parse(withGeneratorLines(generatorLines));
+
+        expect(data.generator).toMatchObject({
+          address: { confidence: 'low' },
+          city: { confidence: 'low' },
+          state: { confidence: 'low' },
+        });
+      },
+    );
+
+    it.each([
+      { description: 'in another column', left: 0.5, top: 0.29 },
+      { description: 'overlapping the street line', left: 0.04, top: 0.279 },
+    ])('should abstain when the next line is $description', ({ left, top }) => {
+      const { data } = parser.parse(
+        withGeneratorLines(wrappedAddress, left, top),
+      );
+
+      expect(data.generator?.address.confidence).toBe('low');
+    });
+
+    it('should abstain when the street line has no height', () => {
+      const input = withGeneratorLines(wrappedAddress, 0.04, 0.23 + 4 * 0.012);
+      const blocks = input.blocks.map((block, index) =>
+        index === 4 && block.boundingBox
+          ? { ...block, boundingBox: { ...block.boundingBox, height: 0 } }
+          : block,
+      );
+      const { data } = parser.parse({ ...input, blocks });
+
+      expect(data.generator?.address.confidence).toBe('low');
+    });
+
+    it.each([
+      [2, 'Avenida dos Ipês, nº 840 RESTAURANTE INTERNO'],
+      [4, 'Cidade Interior'],
+      [5, 'RS'],
+      [5, 'UF: ZZ'],
+    ] as const)('should abstain when field %i reads %s', (index, text) => {
+      const { data } = parser.parse(
+        withGeneratorLines(wrappedAddress.with(index, text)),
+      );
+
+      expect(data.generator?.address.confidence).toBe('low');
+    });
+
+    it.each([false, true])(
+      'should abstain without street text (empty OCR block: %s)',
+      (includeEmptyBlock) => {
+        const input = withGeneratorLines(wrappedAddress);
+        const streetBox = input.blocks[4]?.boundingBox;
+        const blocks = includeEmptyBlock
+          ? input.blocks.with(4, {
+              blockType: 'LINE',
+              ...(streetBox && { boundingBox: streetBox }),
+              id: 'empty',
+            })
+          : input.blocks.slice(0, 4);
+
+        const { data } = parser.parse({ ...input, blocks });
+
+        expect(data.generator?.address.confidence).toBe('low');
+      },
+    );
+
+    it.each([
+      { blockCount: 2, field: 'generator identity' },
+      { blockCount: 8, field: 'waste section boundary' },
+    ])('should abstain when the $field is missing', ({ blockCount }) => {
+      const input = withGeneratorLines(wrappedAddress);
+      const { data } = parser.parse({
+        ...input,
+        blocks: input.blocks.slice(0, blockCount),
+      });
+
+      expect(data.generator?.address.confidence).toBe('low');
+    });
+
     it('should parse all fields from a valid CDF document', () => {
       const result = parser.parse(stubTextExtractionResult(validCdfText));
 

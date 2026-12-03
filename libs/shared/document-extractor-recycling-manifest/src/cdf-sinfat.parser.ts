@@ -5,6 +5,7 @@ import {
   calculateMatchScore,
   type DocumentParser,
   type ExtractionOutput,
+  isBrazilianStateCode,
   registerParser,
   stripAccents,
 } from '@carrot-fndn/shared/document-extractor';
@@ -21,6 +22,76 @@ const SIGNATURE_PATTERNS = [
   /MTRs?\s+incluidos/i,
   /Declaracao/i,
 ];
+
+// OCR can omit a field label's colon, so reject label text as well as punctuation.
+const ADDRESS_CONTINUATION =
+  /^(?!(?:Bairro|CEP|CNPJ|Complemento|CPF|Endereco|Identificacao|Municipio|UF)\b)[a-z][^:]*$/i;
+const GENERATOR_TAX_ID_LABEL = /(?:^|\s)CPF\/CNPJ\s*:\s*\d/i;
+
+const recoverWrappedGeneratorAddress: NonNullable<
+  CdfParseConfig['recoverGeneratorAddress']
+> = (blocks) => {
+  const lines = blocks
+    .filter((block) => block.blockType === 'LINE')
+    .map(({ boundingBox, text }) => ({
+      boundingBox,
+      text: stripAccents(text?.trim() ?? ''),
+    }));
+  const heading = lines.findIndex(({ text }) =>
+    /^Identificacao do Gerador$/i.test(text),
+  );
+
+  if (heading === -1) {
+    return;
+  }
+
+  const nameLine = lines[heading + 1]?.text ?? '';
+  const taxIdOnNameLine = GENERATOR_TAX_ID_LABEL.exec(nameLine);
+  const name = nameLine.slice(0, taxIdOnNameLine?.index ?? nameLine.length);
+  const addressStart = heading + (taxIdOnNameLine ? 2 : 3);
+  const [streetLine, continuation, cityLine, stateLine, nextHeading] =
+    lines.slice(addressStart, addressStart + 5);
+  const street = /^Endereco:([^:]+)$/i
+    .exec(streetLine?.text ?? '')?.[1]
+    ?.trim();
+  const city = /^Municipio:\s*([a-z][a-z .'-]*)$/i.exec(
+    cityLine?.text ?? '',
+  )?.[1];
+  const state = /^UF:\s*([a-z]{2})$/i.exec(stateLine?.text ?? '')?.[1];
+
+  if (
+    !/^Razao Social:\s*\S/i.test(name) ||
+    (!taxIdOnNameLine &&
+      GENERATOR_TAX_ID_LABEL.exec(lines[heading + 2]?.text ?? '')?.index !==
+        0) ||
+    !street ||
+    !continuation ||
+    !ADDRESS_CONTINUATION.test(continuation.text) ||
+    !city ||
+    !state ||
+    !isBrazilianStateCode(state) ||
+    !/^Identificacao dos Residuos$/i.test(nextHeading?.text ?? '')
+  ) {
+    return;
+  }
+
+  const streetBox = streetLine?.boundingBox;
+  const continuationBox = continuation.boundingBox;
+
+  // A continuation starts directly below the street in the same column.
+  if (
+    !streetBox ||
+    !continuationBox ||
+    streetBox.height <= 0 ||
+    Math.abs(continuationBox.left - streetBox.left) > streetBox.height ||
+    continuationBox.top < streetBox.top + streetBox.height ||
+    continuationBox.top - streetBox.top > 2 * streetBox.height
+  ) {
+    return;
+  }
+
+  return { address: `${street} ${continuation.text}`, city, state };
+};
 
 const CDF_SINFAT_CONFIG: CdfParseConfig = {
   issueDatePatterns: [/Declaracao[\s\S]*?(\d{2}\/\d{2}\/\d{4})/i],
@@ -47,6 +118,7 @@ const CDF_SINFAT_CONFIG: CdfParseConfig = {
     recyclerPreamble:
       /^(.+?),\s*CPF\/CNPJ\s+(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})\s+certifica/m,
   },
+  recoverGeneratorAddress: recoverWrappedGeneratorAddress,
   wasteTable: {
     anchorColumn: 'waste',
     // eslint-disable-next-line sonarjs/slow-regex

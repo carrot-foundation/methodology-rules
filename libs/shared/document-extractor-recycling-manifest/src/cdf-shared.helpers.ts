@@ -224,6 +224,9 @@ export interface CdfParseConfig {
     processingPeriod: RegExp;
     recyclerPreamble: RegExp;
   };
+  recoverGeneratorAddress?: (
+    blocks: TextExtractionResult['blocks'],
+  ) => undefined | { address: string; city: string; state: string };
   wasteTable: CdfWasteTableConfig;
 }
 
@@ -384,6 +387,13 @@ export const parseCdfDocument = (
     generatorName: config.patterns.generatorName,
     generatorTaxId: config.patterns.generatorTaxId,
   });
+
+  if (generatorExtracted && generatorExtracted.value.address === undefined) {
+    Object.assign(
+      generatorExtracted.value,
+      config.recoverGeneratorAddress?.(extractionResult.blocks),
+    );
+  }
 
   partialData.generator = createExtractedEntityWithAddress(generatorExtracted);
 
