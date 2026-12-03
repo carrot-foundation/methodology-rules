@@ -23,6 +23,10 @@ const SIGNATURE_PATTERNS = [
   /Declaracao/i,
 ];
 
+// OCR can omit a field label's colon, so reject label text as well as punctuation.
+const ADDRESS_CONTINUATION =
+  /^(?!(?:Bairro|CEP|CNPJ|Complemento|CPF|Endereco|Identificacao|Municipio|UF)\b)[a-z][^:]*$/i;
+
 const recoverWrappedGeneratorAddress: NonNullable<
   CdfParseConfig['recoverGeneratorAddress']
 > = (blocks) => {
@@ -62,7 +66,7 @@ const recoverWrappedGeneratorAddress: NonNullable<
     !/^CPF\/CNPJ:\s*\d/i.test(taxId?.text ?? '') ||
     !street ||
     !continuation ||
-    !/^(?!Identificacao\b)[a-z][^:]*$/i.test(continuation.text) ||
+    !ADDRESS_CONTINUATION.test(continuation.text) ||
     !city ||
     !state ||
     !isBrazilianStateCode(state) ||
@@ -79,7 +83,7 @@ const recoverWrappedGeneratorAddress: NonNullable<
     !streetBox ||
     !continuationBox ||
     Math.abs(continuationBox.left - streetBox.left) > streetBox.height ||
-    continuationBox.top <= streetBox.top ||
+    continuationBox.top < streetBox.top + streetBox.height ||
     continuationBox.top - streetBox.top > 2 * streetBox.height
   ) {
     return;

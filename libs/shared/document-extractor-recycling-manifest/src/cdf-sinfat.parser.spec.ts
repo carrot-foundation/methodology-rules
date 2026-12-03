@@ -9,6 +9,7 @@ import { CdfSinfatParser } from './cdf-sinfat.parser';
 const withGeneratorLines = (
   generatorLines: string[],
   continuationLeft = 0.04,
+  continuationTop = 0.29,
 ) => {
   const lines = [
     'Certificado de Destinação Final CDF nº 2154920/2023',
@@ -25,7 +26,7 @@ const withGeneratorLines = (
       boundingBox: {
         height: 0.01,
         left: index === 5 ? continuationLeft : 0.04,
-        top: 0.23 + index * 0.012,
+        top: index === 5 ? continuationTop : 0.23 + index * 0.012,
         width: 0.4,
       },
       text,
@@ -114,6 +115,8 @@ describe('CdfSinfatParser', () => {
 
     it.each([
       'Complemento: BLOCO DE SERVIÇOS',
+      'Complemento BLOCO DE SERVIÇOS',
+      'CEP 12345-678',
       'Identificação do Transportador',
     ])(
       'should keep the address unobserved when the next line is %s',
@@ -129,8 +132,13 @@ describe('CdfSinfatParser', () => {
       },
     );
 
-    it('should keep the address unobserved when the next line is in another column', () => {
-      const { data } = parser.parse(withGeneratorLines(wrappedAddress, 0.5));
+    it.each([
+      { description: 'in another column', left: 0.5, top: 0.29 },
+      { description: 'overlapping the street line', left: 0.04, top: 0.279 },
+    ])('should abstain when the next line is $description', ({ left, top }) => {
+      const { data } = parser.parse(
+        withGeneratorLines(wrappedAddress, left, top),
+      );
 
       expect(data.generator?.address.confidence).toBe('low');
     });
@@ -152,11 +160,14 @@ describe('CdfSinfatParser', () => {
       'should abstain without street text (empty OCR block: %s)',
       (includeEmptyBlock) => {
         const input = withGeneratorLines(wrappedAddress);
-        const blocks = input.blocks.slice(0, 4);
-
-        if (includeEmptyBlock) {
-          blocks.push({ blockType: 'LINE', id: 'empty' });
-        }
+        const streetBox = input.blocks[4]?.boundingBox;
+        const blocks = includeEmptyBlock
+          ? input.blocks.with(4, {
+              blockType: 'LINE',
+              ...(streetBox && { boundingBox: streetBox }),
+              id: 'empty',
+            })
+          : input.blocks.slice(0, 4);
 
         const { data } = parser.parse({ ...input, blocks });
 
