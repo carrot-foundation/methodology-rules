@@ -10,6 +10,7 @@ import {
   createHighConfidenceField,
   type DocumentParser,
   type ExtractionOutput,
+  extractSection,
   extractStringField,
   parseBrazilianNumber,
   registerParser,
@@ -54,6 +55,44 @@ const SIGNATURE_PATTERNS = [
 ];
 
 const ALL_SECTION_PATTERNS = Object.values(SECTION_PATTERNS);
+
+const GENERATOR_CPF_PATTERN =
+  /\bCPF\/CNPJ[ \t]*:[ \t]*(\d{3}[.,]\d{3}[.,]\d{3}-\d{2})(?![\d./-])/i;
+
+const extractSinfatGenerator = (text: string) => {
+  const generator = extractMtrEntityWithAddress(
+    text,
+    SECTION_PATTERNS.generator,
+    ALL_SECTION_PATTERNS,
+    MTR_PATTERNS.brazilianTaxId,
+  );
+
+  if (generator.taxId.confidence === 'high') {
+    return generator;
+  }
+
+  const section = extractSection(
+    text,
+    SECTION_PATTERNS.generator,
+    ALL_SECTION_PATTERNS,
+  );
+  const cpf =
+    section === undefined ? null : GENERATOR_CPF_PATTERN.exec(section);
+
+  if (section === undefined || cpf === null) {
+    return generator;
+  }
+
+  // The text layer can place the name and tax ID columns on one line.
+  const separatedFields = `${section.slice(0, cpf.index)}\n${section.slice(cpf.index)}`;
+
+  return extractMtrEntityWithAddress(
+    separatedFields,
+    SECTION_PATTERNS.generator,
+    ALL_SECTION_PATTERNS,
+    GENERATOR_CPF_PATTERN,
+  );
+};
 
 type SinfatWasteColumn =
   | 'classification'
@@ -173,12 +212,7 @@ export class MtrSinfatParser implements DocumentParser<MtrExtractedData> {
 
     extractMtrDates(text, extractionResult.blocks, partialData);
 
-    partialData.generator = extractMtrEntityWithAddress(
-      text,
-      SECTION_PATTERNS.generator,
-      ALL_SECTION_PATTERNS,
-      MTR_PATTERNS.brazilianTaxId,
-    );
+    partialData.generator = extractSinfatGenerator(text);
 
     partialData.hauler = extractMtrEntityWithAddress(
       text,
