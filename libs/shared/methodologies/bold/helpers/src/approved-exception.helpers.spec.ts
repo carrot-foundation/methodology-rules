@@ -86,28 +86,18 @@ describe('Approved Exception Helpers', () => {
       );
     });
 
-    it('should return approved exceptions when the event exists and has valid exceptions', () => {
-      const exceptions: Array<{
+    it('should keep valid exceptions beside an event-only entry', () => {
+      const exception = {
         'Attribute Location': {
-          Asset: { Category: string };
-          Event: string;
-        };
-        'Attribute Name': string;
-        'Exception Type': string;
-        Reason: string;
-      }> = [
-        {
-          'Attribute Location': {
-            Asset: {
-              Category: BoldDocumentCategory.MASS_ID,
-            },
-            Event: BoldDocumentEventName.WEIGHING,
+          Asset: {
+            Category: BoldDocumentCategory.MASS_ID,
           },
-          'Attribute Name': BoldAttributeName.TARE,
-          'Exception Type': BoldApprovedExceptionType.MANDATORY_ATTRIBUTE,
-          Reason: 'Test exception reason',
+          Event: BoldDocumentEventName.WEIGHING,
         },
-      ];
+        'Attribute Name': BoldAttributeName.TARE,
+        'Exception Type': BoldApprovedExceptionType.MANDATORY_ATTRIBUTE,
+        Reason: 'Test exception reason',
+      };
 
       const document = stubParticipantAccreditationDocument({
         externalEvents: [
@@ -115,7 +105,19 @@ describe('Approved Exception Helpers', () => {
             { name: ACCREDITATION_RESULT },
             [
               [EFFECTIVE_DATE, '2025-01-01T00:00:00.000Z'],
-              [APPROVED_EXCEPTIONS, exceptions],
+              [
+                APPROVED_EXCEPTIONS,
+                [
+                  {
+                    ...exception,
+                    'Attribute Location': {
+                      Event: BoldDocumentEventName.WEIGHING,
+                    },
+                    'Waste Generator Participant ID': 42,
+                  },
+                  exception,
+                ],
+              ],
             ],
           ),
         ],
@@ -123,7 +125,7 @@ describe('Approved Exception Helpers', () => {
 
       const result = getApprovedExceptions(document, ACCREDITATION_RESULT);
 
-      expect(result).toEqual(exceptions);
+      expect(result).toEqual([exception]);
     });
 
     it('should return undefined when the event does not exist', () => {

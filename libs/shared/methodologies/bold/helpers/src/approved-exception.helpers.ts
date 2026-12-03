@@ -7,7 +7,7 @@ import {
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import {
   type ApprovedException,
-  isApprovedExceptionAttributeValue,
+  ApprovedExceptionSchema,
 } from '@carrot-fndn/shared/types';
 import { isAfter, isValid, parseISO } from 'date-fns';
 
@@ -32,11 +32,18 @@ export const getApprovedExceptions = (
 
   const approvedExceptions = getEventAttributeValue(event, APPROVED_EXCEPTIONS);
 
-  if (!isApprovedExceptionAttributeValue(approvedExceptions)) {
+  if (!Array.isArray(approvedExceptions)) {
     return undefined;
   }
 
-  return approvedExceptions;
+  const entries: unknown[] = approvedExceptions;
+
+  // An accreditation result may carry an event-scoped exception with no Asset.
+  // Validate entries individually to keep eligible exceptions from that result.
+  return entries.filter(
+    (entry): entry is ApprovedException =>
+      ApprovedExceptionSchema.safeParse(entry).success,
+  );
 };
 
 export const isApprovedExceptionValid = (
