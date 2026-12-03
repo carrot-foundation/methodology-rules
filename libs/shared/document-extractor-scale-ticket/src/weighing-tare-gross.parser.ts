@@ -18,6 +18,7 @@ import {
 } from './weighing-ticket-weight.helpers';
 
 const TARE = /^(?:(?:peso|eso|so|o) )?tara:/im;
+const CROPPED_TARE = /^ara:/i;
 const GROSS = /^(?:(?:peso|eso|so|o) )?bruto:/im;
 const NET = /^(?:(?:peso|eso|so|o) )?liquido:/im;
 const LOSS = /^quebra\b/im;
@@ -41,7 +42,6 @@ interface TextPoint {
 }
 
 const isTareGrossTicket = (text: string): boolean =>
-  TARE.test(text) &&
   GROSS.test(text) &&
   NET.test(text) &&
   (INVOICE.test(text) || LOSS.test(text)) &&
@@ -71,21 +71,37 @@ const getWeightText = (text: string): string =>
 
 const findTicket = ({ blocks, rawText }: TextExtractionResult) => {
   const pages = blocksByPage(blocks);
+  const text = stripAccents(rawText);
 
-  if (pages.length !== 1 || !isTareGrossTicket(stripAccents(rawText))) {
+  if (pages.length !== 1 || !isTareGrossTicket(text)) {
     return;
   }
 
   const points = textPoints(pages[0]!);
-  const [tareLabel, grossLabel, netLabel] = [TARE, GROSS, NET].map(
-    (pattern) => {
-      const matches = points.filter(({ text }) => pattern.test(text));
+  const [tareLabel, grossLabel, netLabel] = [
+    /^(?:(?:peso|eso|so|o) )?(?:tara|ara):/i,
+    GROSS,
+    NET,
+  ].map((pattern) => {
+    const matches = points.filter(({ text: line }) => pattern.test(line));
 
-      return matches.length === 1 ? matches[0] : undefined;
-    },
-  );
+    return matches.length === 1 ? matches[0] : undefined;
+  });
 
-  return tareLabel && grossLabel && netLabel
+  if (!tareLabel || !grossLabel || !netLabel) {
+    return;
+  }
+
+  const rotatedCrop =
+    tareLabel.verticalText &&
+    grossLabel.verticalText &&
+    netLabel.verticalText &&
+    /^ara:/im.test(text) &&
+    CROPPED_TARE.test(tareLabel.text) &&
+    INVOICE.test(text) &&
+    LOSS.test(text);
+
+  return (TARE.test(text) && TARE.test(tareLabel.text)) || rotatedCrop
     ? { grossLabel, netLabel, points, tareLabel }
     : undefined;
 };
@@ -166,7 +182,7 @@ const readNetWeight = ({
   };
 
   return corroborateWeighingTicketNet(
-    readRow(tareLabel, TARE),
+    readRow(tareLabel, CROPPED_TARE.test(tareLabel.text) ? CROPPED_TARE : TARE),
     readRow(grossLabel, GROSS),
     readRow(netLabel, NET),
   );

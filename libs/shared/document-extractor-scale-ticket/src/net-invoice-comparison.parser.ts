@@ -5,13 +5,16 @@ import {
   createHighConfidenceField,
   type DocumentParser,
   type ExtractionOutput,
-  finalizeExtraction,
   registerParser,
   stripAccents,
 } from '@carrot-fndn/shared/document-extractor';
 
 import type { ScaleTicketExtractedData } from './scale-ticket.types';
 
+import {
+  findPositionedInvoiceComparison,
+  readPositionedInvoiceNet,
+} from './net-invoice-comparison.geometry';
 import {
   findInvoiceComparisonLayout,
   INVOICE_COMPARISON_WEIGHING_LABEL,
@@ -20,6 +23,7 @@ import {
   readWholeKilograms,
   type WeightReading,
 } from './scale-ticket-weight.helpers';
+import { finalizeWeighingTicket } from './weighing-ticket-weight.helpers';
 
 const NET_LABEL = /^peso liquido\b(?: \(kg\)|\(kg\))? ?:?/i;
 
@@ -103,9 +107,10 @@ export class ScaleTicketNetInvoiceComparisonParser implements DocumentParser<Sca
   readonly layoutId = 'net-invoice-comparison';
   readonly textractMode = 'detect';
 
-  getMatchScore({ rawText }: TextExtractionResult): number {
+  getMatchScore(extraction: TextExtractionResult): number {
     return Number(
-      findInvoiceComparisonLayout(stripAccents(rawText)) !== undefined,
+      findInvoiceComparisonLayout(stripAccents(extraction.rawText)) !==
+        undefined || findPositionedInvoiceComparison(extraction) !== undefined,
     );
   }
 
@@ -115,7 +120,8 @@ export class ScaleTicketNetInvoiceComparisonParser implements DocumentParser<Sca
     const { blocks, rawText } = extractionResult;
     const layout = findInvoiceComparisonLayout(stripAccents(rawText));
     const sections = layout?.sections;
-    const netWeight =
+    const positioned = findPositionedInvoiceComparison(extractionResult);
+    const textNet =
       sections &&
       !sections.hasRepeatedSection &&
       blocksByPage(blocks).length === 1
@@ -126,14 +132,14 @@ export class ScaleTicketNetInvoiceComparisonParser implements DocumentParser<Sca
           )
         : undefined;
 
-    return finalizeExtraction<ScaleTicketExtractedData>({
-      allFields: ['netWeight'],
-      confidenceFields: [netWeight],
-      documentType: this.documentType,
-      matchScore: Number(layout !== undefined),
-      partialData: netWeight ? { netWeight } : {},
+    const positionedNet =
+      positioned && !textNet ? readPositionedInvoiceNet(positioned) : undefined;
+
+    return finalizeWeighingTicket(
       rawText,
-    });
+      Number(layout !== undefined || positioned !== undefined),
+      textNet ? { netWeight: textNet } : positionedNet,
+    );
   }
 }
 

@@ -86,7 +86,7 @@ export const corroborateWeighingTicketNet = (
 export const finalizeWeighingTicket = (
   rawText: TextExtractionResult['rawText'],
   matchScore: number,
-  reading: undefined | WeighingTicketResult,
+  reading?: WeighingTicketResult,
 ): ExtractionOutput<ScaleTicketExtractedData> => {
   const netWeight =
     reading && 'netWeight' in reading ? reading.netWeight : undefined;
