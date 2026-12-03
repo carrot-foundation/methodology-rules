@@ -110,6 +110,7 @@ export const extractMtrEntityWithAddress = (
   sectionPattern: RegExp,
   allSectionPatterns: RegExp[],
   brazilianTaxIdPattern: RegExp,
+  sourceSection?: string,
 ): ExtractedEntityWithAddressInfo => {
   const entityExtracted = extractEntityFromSection(
     rawText,
@@ -118,13 +119,15 @@ export const extractMtrEntityWithAddress = (
     brazilianTaxIdPattern,
   );
 
-  const section = extractSection(rawText, sectionPattern, allSectionPatterns);
+  const section =
+    sourceSection ??
+    extractSection(rawText, sectionPattern, allSectionPatterns);
   const addressFields = section ? extractAddressFields(section) : undefined;
 
   return createExtractedEntityWithAddress(
     entityExtracted
       ? {
-          rawMatch: entityExtracted.rawMatch,
+          rawMatch: sourceSection ?? entityExtracted.rawMatch,
           value: {
             ...entityExtracted.value,
             name: stripTrailingRegistrationNumber(entityExtracted.value.name),

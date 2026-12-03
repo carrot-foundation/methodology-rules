@@ -120,6 +120,66 @@ Compostagem`;
       expect(result.reviewRequired).toBe(true);
     });
 
+    it.each([
+      { separator: '    ', shape: 'on the same line as the name' },
+      { separator: '\n', shape: 'on a separate line' },
+      {
+        separator: '\n',
+        shape: 'on the line after its label',
+        valueSeparator: '\n  ',
+      },
+    ])(
+      'should read the generator CPF $shape',
+      ({ separator, valueSeparator = ' ' }) => {
+        const text = `Manifesto de Transporte de Resíduos
+Fundação Estadual de Proteção Ambiental
+MTR nº 0124048986
+
+Identificação do Gerador
+Razão Social: PESSOA GERADORA - 12345${separator}CPF/CNPJ:${valueSeparator}111.111.111-11
+Endereço: Rua Modelo, 100
+Município: Cidade Interior
+UF: RS
+
+Identificação do Transportador
+Razão Social: TRANSPORTES LTDA
+CPF/CNPJ: 98.765.432/0001-10`;
+
+        const { data } = parser.parse(stubTextExtractionResult(text));
+
+        expect(data.generator?.taxId).toMatchObject({
+          confidence: 'high',
+          parsed: '111.111.111-11',
+        });
+        expect(data.generator?.taxId.rawMatch).toContain(
+          `Razao Social: PESSOA GERADORA - 12345${separator}CPF/CNPJ:${valueSeparator}111.111.111-11`,
+        );
+        expect(data.generator?.name.parsed).toBe('PESSOA GERADORA');
+        expect(data.generator?.address.parsed).toBe('Rua Modelo, 100');
+        expect(data.lowConfidenceFields).not.toContain('generator.taxId');
+        expect(data.hauler?.taxId.parsed).toBe('98.765.432/0001-10');
+      },
+    );
+
+    it('should leave a wrapped CPF under review when the generator name is blank', () => {
+      const text = `Identificação do Gerador
+Razão Social:
+CPF/CNPJ:
+111.111.111-11
+Endereço: Rua Modelo, 100
+Município: Cidade Interior
+UF: RS
+
+Identificação do Transportador
+Razão Social: TRANSPORTES LTDA
+CPF/CNPJ: 98.765.432/0001-10`;
+
+      const { data } = parser.parse(stubTextExtractionResult(text));
+
+      expect(data.generator?.name).toEqual(createLowConfidenceField(''));
+      expect(data.generator?.taxId).toEqual(createLowConfidenceField(''));
+    });
+
     it('should leave state empty when the FEPAM state cell holds address overflow', () => {
       const text = `Manifesto de Transporte de Resíduos
 Fundação Estadual de Proteção Ambiental
