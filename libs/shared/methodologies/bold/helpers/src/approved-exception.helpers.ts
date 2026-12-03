@@ -38,8 +38,8 @@ export const getApprovedExceptions = (
 
   const entries: unknown[] = approvedExceptions;
 
-  // Smaug also publishes event-only exceptions. These rules require an asset
-  // category, so validate entries independently before matching them.
+  // An accreditation result may carry an event-scoped exception with no Asset.
+  // Validate entries individually to keep eligible exceptions from that result.
   return entries.filter(
     (entry): entry is ApprovedException =>
       ApprovedExceptionSchema.safeParse(entry).success,
