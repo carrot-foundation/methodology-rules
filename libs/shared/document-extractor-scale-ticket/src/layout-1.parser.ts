@@ -19,6 +19,8 @@ import type {
   WeightData,
 } from './scale-ticket.types';
 
+import { findInvoiceComparisonLayout } from './net-invoice-comparison.layout';
+
 const LAYOUT_1_PATTERNS = {
   finalDateTime: /Data \/ Hora:\s*(\d{2}\/\d{2}\/\d{4})\s+(\d{2}:\d{2})/,
   finalWeight: /Pesagem Final:\s*([\d.,]+)\s*(kg)/i,
@@ -183,10 +185,13 @@ export class ScaleTicketLayout1Parser implements DocumentParser<ScaleTicketExtra
   readonly textractMode = 'detect' as const;
 
   getMatchScore(extractionResult: TextExtractionResult): number {
-    return calculateMatchScore(
-      stripAccents(extractionResult.rawText),
-      SIGNATURE_PATTERNS,
-    );
+    const text = stripAccents(extractionResult.rawText);
+
+    // Both forms can have a ticket heading and a kilogram net label.
+    // Give the more specific form its own reconciliation path.
+    return findInvoiceComparisonLayout(text)
+      ? 0
+      : calculateMatchScore(text, SIGNATURE_PATTERNS);
   }
 
   parse(
@@ -196,7 +201,8 @@ export class ScaleTicketLayout1Parser implements DocumentParser<ScaleTicketExtra
     const text = stripAccents(rawText);
     const matchScore = this.getMatchScore(extractionResult);
 
-    const netWeightExtracted = extractNetWeight(text);
+    const netWeightExtracted =
+      matchScore > 0 ? extractNetWeight(text) : undefined;
     const transporterExtracted = extractTransporter(text);
     const initialWeightExtracted = extractWeightWithTimestamp(
       text,
