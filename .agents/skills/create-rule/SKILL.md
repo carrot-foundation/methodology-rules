@@ -53,16 +53,16 @@ skill](../methodology-registry/SKILL.md) when wiring or updating a registry entr
   helpers in the helper module, and keep thresholds and result message templates in the constants
   module when shared across methods.
 - Render every non-passing result through the finding declarations so `resultContent.findings`
-  reaches Smaug. Use `<RULE>_FINDINGS.result(...)` for a single message, `joinRenderedFindings` for
+  reaches the audit API. Use `<RULE>_FINDINGS.result(...)` for a single message, `joinRenderedFindings` for
   several, and `getKnownError(<RULE>_FINDINGS.render(...))` for a known thrown failure. Findings on
   `PASSED` carry category `OBSERVATION`. Published finding codes have the form
   `<slug>.<GROUP>.<KEY>` and are consumer identifiers.
-- Set `dependsOnAccreditation` only if a synthetic accreditation in Smaug's TEST dataset can
+- Set `dependsOnAccreditation` only if a synthetic accreditation in the audit API's TEST dataset can
   cause the check to fail because it fabricates or omits the evaluated value. Examples include
   recycler GHG type, baseline, sorting factor, scale type, accredited address, the Container
   Quantity waiver or the accreditation document itself. Checks against a value copied from the
   MassID keep the flag unset. The processor still evaluates the rule and emits the flag as finding
-  metadata. Smaug marks the reported finding `notEvaluated` when the failure belongs to the audit
+  metadata. The audit API marks the reported finding `notEvaluated` when the failure belongs to the audit
   run's methodology and every participant in the flagged role has a synthetic accreditation.
 - Exercise both the processor and Lambda entry point. Share synthetic cases via the test-cases
   module and reuse workspace stubs, including `stubRuleInput`, `createStubFromSchema` and

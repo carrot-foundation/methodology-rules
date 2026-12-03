@@ -1,7 +1,7 @@
 # Carrot Methodology Rules
 
 Carrot Engineering maintains this public Nx workspace. Its TypeScript rule processors evaluate
-methodology documents, including MassIDs, and report verification results to Smaug. Treat source
+methodology documents, including MassIDs, and report verification results to the audit API. Treat source
 code as public and production documents, attachments and credentials as confidential.
 
 ## Workspace
@@ -22,15 +22,15 @@ code as public and production documents, attachments and credentials as confiden
 A Lambda handler created with `wrapRuleIntoLambdaHandler` delegates evaluation to a rule processor.
 Processors load related documents through the shared document loader and `DocumentQueryService`,
 validate the rule subject, and evaluate the rule. Rule statuses include `PASSED`, `FAILED` and
-`REVIEW_REQUIRED`. The shared Lambda wrapper posts the result to Smaug using Signature Version 4
-(SigV4). Unbound execution resolves and stages snapshots through Smaug. Keep that path on Smaug so
-it uses the same snapshot and audit boundary as registered execution.
+`REVIEW_REQUIRED`. The shared Lambda wrapper posts the result to the audit API using Signature
+Version 4 (SigV4). Unbound execution resolves and stages snapshots through the same API so it
+shares the snapshot and audit boundary with registered execution.
 
 - The shared document loader caches S3 reads within an invocation. Use `DOCUMENT_BUCKET_NAME` for
   staged documents and `DOCUMENT_ATTACHMENT_BUCKET_NAME` for attachment reads. Keep bucket access
   behind the shared services so callers retain the same caching and credentials behavior.
-- Smaug requests use `SMAUG_API_GATEWAY_ASSUME_ROLE_ARN` for the cross-account role. `AUDIT_URL`
-  selects the Smaug API. Local dry runs receive their environment through shell variables or
+- Audit API requests use `SMAUG_API_GATEWAY_ASSUME_ROLE_ARN` for the cross-account role. `AUDIT_URL`
+  selects the API endpoint. Local dry runs receive their environment through shell variables or
   `--env-file`. The checked-in test environment is deliberately non-routable.
 - For mass, emissions and credit arithmetic, use the existing BigNumber helpers and preserve their
   per-domain rounding rules. Existing geolocation comparisons use `geolib`.
@@ -75,11 +75,11 @@ run lint-staged on commit and validate the commit message.
   build and end-to-end checks, and runs the repository agent-config audit. Verify the checks
   against the proposed commit before merge.
 - On `main`, Check and Deploy can invoke [Deploy](.github/workflows/deploy.yaml) when Lambda
-  applications are affected. Deploy uploads artifacts to S3 for production and development. Elrond
-  owns the infrastructure that consumes those artifacts. Coordinate changes to the handler or
+  applications are affected. Deploy uploads artifacts to S3 for production and development.
+  Coordinate with the owners of the infrastructure that consumes those artifacts before changing the handler or
   environment contract with that infrastructure.
 - [Version and Sync Rules to Docs](.github/workflows/version-and-sync.yaml) bumps versions and
-  dispatches manifest updates to Docs and Smaug on pushes to `main`. Generated inputs and outputs
+  dispatches manifest updates to the documentation site and audit API on pushes to `main`. Generated inputs and outputs
   are listed in the [registry skill](.agents/skills/methodology-registry/SKILL.md).
 
 ## Where to find implementation guidance
