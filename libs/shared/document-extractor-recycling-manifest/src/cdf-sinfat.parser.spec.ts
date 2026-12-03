@@ -99,38 +99,50 @@ describe('CdfSinfatParser', () => {
       'UF: RS',
     ];
 
-    it('should read an address wrapped onto a second line in the generator block', () => {
-      const { data } = parser.parse(withGeneratorLines(wrappedAddress));
+    it.each(['', ' '])(
+      'should read a wrapped address with a separate tax ID and spacing %j',
+      (space) => {
+        const { data } = parser.parse(
+          withGeneratorLines(
+            wrappedAddress.map((line) =>
+              line.replace('CPF/CNPJ:', `CPF/CNPJ${space}:`),
+            ),
+          ),
+        );
 
-      expect(data.generator).toMatchObject({
-        address: {
-          confidence: 'high',
-          parsed:
-            'Avenida dos Ipes, nº 840 RESTAURANTE INTERNO BLOCO DE SERVICOS',
-        },
-        city: { confidence: 'high', parsed: 'Cidade Interior' },
-        state: { confidence: 'high', parsed: 'RS' },
-      });
-    });
+        expect(data.generator).toMatchObject({
+          address: {
+            confidence: 'high',
+            parsed:
+              'Avenida dos Ipes, nº 840 RESTAURANTE INTERNO BLOCO DE SERVICOS',
+          },
+          city: { confidence: 'high', parsed: 'Cidade Interior' },
+          state: { confidence: 'high', parsed: 'RS' },
+        });
+      },
+    );
 
-    it('should read the wrapped address when the name and tax ID share a line', () => {
-      const { data } = parser.parse(
-        withGeneratorLines([
-          'Razão Social: Refeições Exemplo LTDA CPF/CNPJ: 55.666.777/0035-99',
-          ...wrappedAddress.slice(2),
-        ]),
-      );
+    it.each(['', ' '])(
+      'should read a wrapped address with an inline tax ID and spacing %j',
+      (space) => {
+        const { data } = parser.parse(
+          withGeneratorLines([
+            `Razão Social: Refeições Exemplo LTDA CPF/CNPJ${space}: 55.666.777/0035-99`,
+            ...wrappedAddress.slice(2),
+          ]),
+        );
 
-      expect(data.generator).toMatchObject({
-        address: {
-          confidence: 'high',
-          parsed:
-            'Avenida dos Ipes, nº 840 RESTAURANTE INTERNO BLOCO DE SERVICOS',
-        },
-        city: { confidence: 'high', parsed: 'Cidade Interior' },
-        state: { confidence: 'high', parsed: 'RS' },
-      });
-    });
+        expect(data.generator).toMatchObject({
+          address: {
+            confidence: 'high',
+            parsed:
+              'Avenida dos Ipes, nº 840 RESTAURANTE INTERNO BLOCO DE SERVICOS',
+          },
+          city: { confidence: 'high', parsed: 'Cidade Interior' },
+          state: { confidence: 'high', parsed: 'RS' },
+        });
+      },
+    );
 
     it('should abstain when a combined identity line has a blank name', () => {
       const { data } = parser.parse(

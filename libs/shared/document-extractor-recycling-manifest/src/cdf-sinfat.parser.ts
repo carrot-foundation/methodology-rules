@@ -26,6 +26,7 @@ const SIGNATURE_PATTERNS = [
 // OCR can omit a field label's colon, so reject label text as well as punctuation.
 const ADDRESS_CONTINUATION =
   /^(?!(?:Bairro|CEP|CNPJ|Complemento|CPF|Endereco|Identificacao|Municipio|UF)\b)[a-z][^:]*$/i;
+const GENERATOR_TAX_ID_LABEL = /(?:^|\s)CPF\/CNPJ\s*:\s*\d/i;
 
 const recoverWrappedGeneratorAddress: NonNullable<
   CdfParseConfig['recoverGeneratorAddress']
@@ -45,7 +46,7 @@ const recoverWrappedGeneratorAddress: NonNullable<
   }
 
   const nameLine = lines[heading + 1]?.text ?? '';
-  const taxIdOnNameLine = /\sCPF\/CNPJ:\s*\d/i.exec(nameLine);
+  const taxIdOnNameLine = GENERATOR_TAX_ID_LABEL.exec(nameLine);
   const name = nameLine.slice(0, taxIdOnNameLine?.index ?? nameLine.length);
   const addressStart = heading + (taxIdOnNameLine ? 2 : 3);
   const [streetLine, continuation, cityLine, stateLine, nextHeading] =
@@ -61,7 +62,8 @@ const recoverWrappedGeneratorAddress: NonNullable<
   if (
     !/^Razao Social:\s*\S/i.test(name) ||
     (!taxIdOnNameLine &&
-      !/^CPF\/CNPJ:\s*\d/i.test(lines[heading + 2]?.text ?? '')) ||
+      GENERATOR_TAX_ID_LABEL.exec(lines[heading + 2]?.text ?? '')?.index !==
+        0) ||
     !street ||
     !continuation ||
     !ADDRESS_CONTINUATION.test(continuation.text) ||
