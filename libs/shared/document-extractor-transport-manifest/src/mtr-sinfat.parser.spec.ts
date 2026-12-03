@@ -144,6 +144,9 @@ CPF/CNPJ: 98.765.432/0001-10`;
         confidence: 'high',
         parsed: '111.111.111-11',
       });
+      expect(data.generator?.taxId.rawMatch).toContain(
+        `Razao Social: PESSOA GERADORA - 12345${separator}CPF/CNPJ: 111.111.111-11`,
+      );
       expect(data.generator?.name.parsed).toBe('PESSOA GERADORA');
       expect(data.lowConfidenceFields).not.toContain('generator.taxId');
       expect(data.hauler?.taxId.parsed).toBe('98.765.432/0001-10');

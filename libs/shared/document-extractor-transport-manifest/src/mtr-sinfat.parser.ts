@@ -91,6 +91,7 @@ const extractSinfatGenerator = (text: string) => {
     SECTION_PATTERNS.generator,
     ALL_SECTION_PATTERNS,
     GENERATOR_CPF_PATTERN,
+    section,
   );
 };
 
