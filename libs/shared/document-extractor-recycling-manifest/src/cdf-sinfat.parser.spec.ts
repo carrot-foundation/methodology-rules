@@ -132,6 +132,17 @@ describe('CdfSinfatParser', () => {
       });
     });
 
+    it('should abstain when a combined identity line has a blank name', () => {
+      const { data } = parser.parse(
+        withGeneratorLines([
+          'Razão Social:  CPF/CNPJ: 55.666.777/0035-99',
+          ...wrappedAddress.slice(2),
+        ]),
+      );
+
+      expect(data.generator?.address.confidence).toBe('low');
+    });
+
     it.each([
       'Complemento: BLOCO DE SERVIÇOS',
       'Complemento BLOCO DE SERVIÇOS',

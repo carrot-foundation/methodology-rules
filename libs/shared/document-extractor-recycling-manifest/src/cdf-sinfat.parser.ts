@@ -45,7 +45,8 @@ const recoverWrappedGeneratorAddress: NonNullable<
   }
 
   const nameLine = lines[heading + 1]?.text ?? '';
-  const taxIdOnNameLine = /\sCPF\/CNPJ:\s*\d/i.test(nameLine);
+  const taxIdOnNameLine = /\sCPF\/CNPJ:\s*\d/i.exec(nameLine);
+  const name = nameLine.slice(0, taxIdOnNameLine?.index ?? nameLine.length);
   const addressStart = heading + (taxIdOnNameLine ? 2 : 3);
   const [streetLine, continuation, cityLine, stateLine, nextHeading] =
     lines.slice(addressStart, addressStart + 5);
@@ -58,7 +59,7 @@ const recoverWrappedGeneratorAddress: NonNullable<
   const state = /^UF:\s*([a-z]{2})$/i.exec(stateLine?.text ?? '')?.[1];
 
   if (
-    !/^Razao Social:\s*\S/i.test(nameLine) ||
+    !/^Razao Social:\s*\S/i.test(name) ||
     (!taxIdOnNameLine &&
       !/^CPF\/CNPJ:\s*\d/i.test(lines[heading + 2]?.text ?? '')) ||
     !street ||
