@@ -1,4 +1,4 @@
-export interface MethodologyFrameworkRulesDiff {
+interface MethodologyFrameworkRulesDiff {
   added: string[];
   removed: string[];
 }

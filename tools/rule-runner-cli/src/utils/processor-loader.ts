@@ -15,8 +15,6 @@ export interface LocalRuleModule {
   rulesScope: 'MassID';
 }
 
-export type RuleProcessorConstructor = new () => RuleDataProcessor;
-
 type DiscoveredRuleProcessorConstructor = new (
   config?: Record<string, unknown>,
 ) => RuleDataProcessor;
@@ -24,6 +22,8 @@ type DiscoveredRuleProcessorConstructor = new (
 interface LocalRuleDefinition extends BaseRuleDefinition<DocumentQueryCriteria> {
   input: DocumentQueryCriteria;
 }
+
+type RuleProcessorConstructor = new () => RuleDataProcessor;
 
 const isRuleDataProcessorClass = (
   value: unknown,

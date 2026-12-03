@@ -5,15 +5,15 @@ import path from 'node:path';
 
 export const LOGS_DIR = path.resolve(__dirname, '../../logs');
 
-export interface ReasonCodeBreakdown {
-  code: string;
-  count: number;
-}
-
 export interface RuleResultEntry {
   resultComment?: string | undefined;
   resultContent?: Record<string, unknown> | undefined;
   resultStatus: string;
+}
+
+interface ReasonCodeBreakdown {
+  code: string;
+  count: number;
 }
 
 export const buildReasonCodeBreakdown = (
