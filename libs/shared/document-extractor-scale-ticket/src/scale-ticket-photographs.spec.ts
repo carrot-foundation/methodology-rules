@@ -1,0 +1,324 @@
+import { createDocumentExtractor } from '@carrot-fndn/shared/document-extractor';
+import { stubTextExtractionResultWithBlocks } from '@carrot-fndn/shared/text-extractor';
+
+import type { ScaleTicketExtractedData } from './scale-ticket.types';
+
+import './index';
+
+type Line = [text: string, left: number, top: number, width?: number];
+
+const without = (lines: Line[], ...texts: string[]) =>
+  lines.filter(([text]) => !texts.includes(text));
+
+const readNet = async (
+  layout: string | string[],
+  lines: Line[],
+  turn = 0,
+  lowConfidenceText?: string,
+) => {
+  const blocks = lines.map(([text, left, top, width = 0.06]) => {
+    const height = 0.012;
+    const boxes = [
+      { height, left, top, width },
+      { height: width, left: top, top: 1 - left - width, width: height },
+      { height, left: 1 - left - width, top: 1 - top - height, width },
+    ];
+
+    return { boundingBox: boxes[turn]!, text };
+  });
+  const result = stubTextExtractionResultWithBlocks(
+    blocks.map(({ text }) => text).join('\n'),
+    blocks,
+  );
+
+  const { data } = await createDocumentExtractor({
+    extractText: () =>
+      Promise.resolve({
+        ...result,
+        blocks: result.blocks.map((block) => ({
+          ...block,
+          confidence: block.text === lowConfidenceText ? 65 : 99,
+        })),
+      }),
+  }).extract<ScaleTicketExtractedData>(
+    { filePath: 'synthetic.jpg' },
+    {
+      documentType: 'scaleTicket',
+      layouts: typeof layout === 'string' ? [layout] : layout,
+    },
+  );
+
+  return data.netWeight?.parsed.value;
+};
+
+describe('scale-ticket photographs', () => {
+  it('associates the invoice comparison weights by position through rotation, a crop and a stray number', async () => {
+    const lines: Line[] = [
+      ['Entrada', 0.42, 0.2],
+      ['01/02/2025', 0.32, 0.23, 0.15],
+      ['10840', 0.38, 0.26],
+      ['887', 0.89, 0.26],
+      ['Saída', 0.43, 0.31],
+      ['01/02/2025', 0.33, 0.34, 0.15],
+      ['Peso (kg):', 0.07, 0.37, 0.075],
+      ['12350', 0.38, 0.37],
+      ['Peso Líquido (Comparar com a NF)', 0.32, 0.41, 0.28],
+      ['Peso Líquido', 0.07, 0.44, 0.1],
+      ['(1.510)', 0.3, 0.44],
+      ['NF(kg):', 0.11, 0.49],
+    ];
+    const layout = 'net-invoice-comparison';
+    const result = await readNet(layout, lines, 1);
+    const wrongNet = lines.map<Line>((line) =>
+      line[0] === '(1.510)' ? ['(1.511)', line[1], line[2]] : line,
+    );
+    const conflictingEntry: Line[] = [...lines, ['10839', 0.31, 0.265, 0.05]];
+
+    expect(result).toBe(1510);
+    expect(await readNet(layout, wrongNet, 1)).toBeUndefined();
+    expect(await readNet(layout, conflictingEntry, 1)).toBeUndefined();
+    expect(await readNet(layout, lines, 1, '10840')).toBeUndefined();
+    expect(await readNet(layout, without(lines, 'Peso Líquido'))).toBe(1510);
+    expect(await readNet(layout, without(lines, 'NF(kg):'))).toBeUndefined();
+    expect(await readNet(layout, without(lines, '01/02/2025'))).toBeUndefined();
+
+    const duplicateLabel: Line[] = [...lines, ['Peso:', 0.06, 0.38]];
+
+    expect(await readNet(layout, duplicateLabel)).toBeUndefined();
+    expect(
+      await readNet(layout, [
+        ...without(lines, 'Peso (kg):'),
+        ['Peso (kg):', 0.07, 0.33, 0.075],
+      ]),
+    ).toBeUndefined();
+
+    const sideBySide: Line[] = [
+      ...without(lines, 'NF(kg):', '(1.510)'),
+      ['Peso da NF(kg):', 0.19, 0.438, 0.11],
+      ['(1.510)', 0.34, 0.45],
+      ['Diferença de origem', 0.15, 0.49, 0.14],
+    ];
+
+    expect(await readNet(layout, sideBySide, 1)).toBe(1510);
+
+    const inlineWeighing: Line[] = [
+      ...without(lines, 'Peso (kg):', '12350'),
+      ['Peso (kg): 12349', 0.07, 0.37, 0.13],
+      ['12350', 0.38, 0.37],
+    ];
+
+    expect(await readNet(layout, inlineWeighing, 1)).toBeUndefined();
+
+    const inlineNet: Line[] = [
+      ...without(lines, 'Peso Líquido', '(1.510)'),
+      ['Peso Líquido: (1.510)', 0.07, 0.44, 0.18],
+    ];
+
+    expect(await readNet(layout, inlineNet, 1)).toBe(1510);
+    expect(
+      await readNet(layout, [...inlineNet, ['1.511', 0.36, 0.44]], 1),
+    ).toBeUndefined();
+  });
+
+  it('reads dispatch-sheet weights from their columns only when the printed net reconciles', async () => {
+    const layout = 'dispatch-sheet';
+    const lines: Line[] = [
+      ['Ficha de Expedição', 0.16, 0.31, 0.26],
+      ['Peso Bruto', 0.18, 0.47, 0.14],
+      ['Taragem', 0.39, 0.47, 0.11],
+      ['Líquido', 0.57, 0.47, 0.09],
+      ['Carga', 0.72, 0.47, 0.14],
+      ['14200.0', 0.2, 0.493, 0.08],
+      ['10800.0', 0.4, 0.493, 0.08],
+      ['3400.0', 0.58, 0.493],
+      ['90.0', 0.75, 0.493],
+    ];
+
+    expect(await readNet([layout, 'layout-1'], lines)).toBe(3400);
+    expect(
+      await readNet(layout, without(lines, 'Ficha de Expedição')),
+    ).toBeUndefined();
+    expect(await readNet(layout, without(lines, '3400.0'))).toBeUndefined();
+    expect(
+      await readNet(layout, [
+        ...without(lines, '3400.0'),
+        ['3400.5', 0.58, 0.493],
+      ]),
+    ).toBeUndefined();
+
+    lines[7] = ['3401.0', 0.58, 0.493];
+    expect(await readNet(layout, lines)).toBeUndefined();
+  });
+
+  it('reads a rotated first and second weighing ticket with clipped labels', async () => {
+    const layout = 'first-second-weighing';
+    const lines: Line[] = [
+      ['Ticket: 70001', 0.34, 0.36, 0.12],
+      ['rimeira pesagem:', 0.07, 0.53, 0.11],
+      ['11230 kg', 0.22, 0.53, 0.1],
+      ['egunde pesagem:', 0.07, 0.556, 0.11],
+      ['12670 kg', 0.22, 0.556, 0.1],
+      ['iguido:', 0.08, 0.58, 0.07],
+      ['1440 kg', 0.24, 0.58, 0.08],
+    ];
+
+    expect(await readNet(['layout-1', layout], lines, 1)).toBe(1440);
+    expect(
+      await readNet(layout, without(lines, 'Ticket: 70001'), 1),
+    ).toBeUndefined();
+    expect(
+      await readNet(layout, without(lines, 'rimeira pesagem:'), 1),
+    ).toBeUndefined();
+    expect(await readNet(layout, without(lines, '1440 kg'), 1)).toBeUndefined();
+
+    const inlineFirst: Line[] = [
+      ...without(lines, 'rimeira pesagem:', '11230 kg'),
+      ['rimeira pesagem: 11230 kg', 0.07, 0.53, 0.25],
+    ];
+
+    expect(await readNet(layout, inlineFirst, 1)).toBe(1440);
+    expect(
+      await readNet(layout, [...inlineFirst, ['11000 kg', 0.35, 0.53]], 1),
+    ).toBeUndefined();
+    expect(
+      await readNet(
+        layout,
+        [
+          ...without(inlineFirst, 'rimeira pesagem: 11230 kg'),
+          ['rimeira pesagem: 11230', 0.07, 0.53, 0.22],
+        ],
+        1,
+      ),
+    ).toBeUndefined();
+
+    lines[6] = ['1441 kg', 0.24, 0.58, 0.08];
+    expect(await readNet(layout, lines, 1)).toBeUndefined();
+  });
+
+  it('reads only corroborated layout-1 weights on rotated single and agreeing duplicate tickets', async () => {
+    const layout = 'layout-1';
+    const copy: Line[] = [
+      ['Ticket de pesagem', 0.07, 0.08, 0.14],
+      ['Pesagem Inicial:', 0.24, 0.15, 0.13],
+      ['14500', 0.4, 0.15],
+      ['Pesagem Final:', 0.65, 0.15, 0.12],
+      ['12300', 0.8, 0.15],
+      ['Peso Líquido: 2200', 0.25, 0.25, 0.19],
+    ];
+    const duplicate = copy.map<Line>(([text, left, top, width]) =>
+      width === undefined
+        ? [text, left, top + 0.5]
+        : [text, left, top + 0.5, width],
+    );
+
+    expect(await readNet(layout, copy, 2)).toBe(2200);
+    const finalAtLeft = copy.map<Line>((line) => {
+      switch (line[0]) {
+        case '12300': {
+          return [line[0], 0.4, line[2]];
+        }
+        case '14500': {
+          return [line[0], 0.8, line[2]];
+        }
+        case 'Pesagem Final:': {
+          return [line[0], 0.24, line[2], 0.13];
+        }
+        case 'Pesagem Inicial:': {
+          return [line[0], 0.65, line[2], 0.12];
+        }
+
+        default: {
+          return line;
+        }
+      }
+    });
+
+    expect(await readNet(layout, finalAtLeft, 2)).toBe(2200);
+
+    expect(await readNet(layout, [...copy, ...duplicate], 1)).toBe(2200);
+
+    const changed = duplicate.map<Line>((line) => {
+      if (line[0] === '12300') {
+        return ['12200', line[1], line[2]];
+      }
+
+      return line[0].startsWith('Peso Líquido')
+        ? ['Peso Líquido: 2300', line[1], line[2], 0.19]
+        : line;
+    });
+
+    expect(await readNet(layout, [...copy, ...changed], 1)).toBeUndefined();
+    expect(
+      await readNet(layout, [...copy, ...duplicate.slice(0, -1)], 1),
+    ).toBeUndefined();
+
+    const noisy = duplicate.map<Line>((line) =>
+      line[0] === '12300' ? ['12290', line[1], line[2]] : line,
+    );
+
+    expect(await readNet(layout, [...copy, ...noisy], 1, '12290')).toBe(2200);
+    expect(await readNet(layout, [...copy, ...noisy], 1)).toBeUndefined();
+    const noisyFirst = copy.map<Line>((line) =>
+      line[0] === '12300' ? ['12290', line[1], line[2]] : line,
+    );
+
+    expect(
+      await readNet(layout, [...noisyFirst, ...duplicate], 1, '12290'),
+    ).toBe(2200);
+    expect(await readNet(layout, noisyFirst, 2)).toBeUndefined();
+    expect(await readNet(layout, without(copy, '12300'), 2)).toBeUndefined();
+  });
+
+  it('reads a rotated tare-gross ticket with an obscured tare label', async () => {
+    const result = await readNet(
+      'weighing-tare-gross',
+      [
+        ['Peso Nota Fiscal:', 0.36, 0.37, 0.11],
+        ['ara:', 0.13, 0.46, 0.03],
+        ['11.120 kg', 0.22, 0.465, 0.06],
+        ['Bruto:', 0.13, 0.5, 0.04],
+        ['15.320 kg', 0.22, 0.505, 0.06],
+        ['so Líquido:', 0.12, 0.54, 0.07],
+        ['4.200 kg', 0.22, 0.545, 0.06],
+        ['Quebra: 4.200 kg', 0.39, 0.55, 0.12],
+      ],
+      1,
+    );
+
+    expect(result).toBe(4200);
+  });
+
+  it('reads a skewed standalone ticket when the net precedes its label in OCR order', async () => {
+    const layout = 'standalone-weighing';
+    const lines: Line[] = [
+      ['Pesagem Avulsa', 0.45, 0.25, 0.14],
+      ['Pesagem', 0.1, 0.43, 0.1],
+      ['Peso', 0.27, 0.47, 0.05],
+      ['Data/Hora', 0.46, 0.46, 0.09],
+      ['14.560', 0.33, 0.52],
+      ['02/03/2025 09:00:00', 0.42, 0.5, 0.17],
+      ['22.980', 0.32, 0.607],
+      ['02/03/2025 10:00:00', 0.43, 0.58, 0.18],
+      ['8.420', 0.56, 0.695],
+      ['Peso Líquido', 0.1, 0.75, 0.15],
+      ['Peso da N.F.', 0.09, 0.82, 0.15],
+    ];
+
+    expect(await readNet(layout, lines)).toBe(8420);
+
+    const competing: Line[] = [...lines, ['8.421', 0.63, 0.688]];
+
+    expect(await readNet(layout, competing)).toBeUndefined();
+    expect(
+      await readNet(layout, without(lines, '02/03/2025 09:00:00')),
+    ).toBeUndefined();
+    expect(await readNet(layout, without(lines, '14.560'))).toBeUndefined();
+
+    const tooSkewed: Line[] = [
+      ...without(lines, '14.560'),
+      ['14.560', 0.38, 0.535],
+    ];
+
+    expect(await readNet(layout, tooSkewed)).toBeUndefined();
+  });
+});

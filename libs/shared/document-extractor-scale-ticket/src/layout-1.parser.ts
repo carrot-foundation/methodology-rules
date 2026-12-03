@@ -19,6 +19,11 @@ import type {
   WeightData,
 } from './scale-ticket.types';
 
+import {
+  hasDuplicateLayout1Headings,
+  readPositionedLayout1Net,
+} from './layout-1-geometry';
+import { findPositionedInvoiceComparison } from './net-invoice-comparison.geometry';
 import { findInvoiceComparisonLayout } from './net-invoice-comparison.layout';
 
 const LAYOUT_1_PATTERNS = {
@@ -189,8 +194,15 @@ export class ScaleTicketLayout1Parser implements DocumentParser<ScaleTicketExtra
 
     // Both forms can have a ticket heading and a kilogram net label.
     // Give the more specific form its own reconciliation path.
-    return findInvoiceComparisonLayout(text)
-      ? 0
+    if (
+      findInvoiceComparisonLayout(text) ||
+      findPositionedInvoiceComparison(extractionResult)
+    ) {
+      return 0;
+    }
+
+    return readPositionedLayout1Net(extractionResult)
+      ? 1
       : calculateMatchScore(text, SIGNATURE_PATTERNS);
   }
 
@@ -202,7 +214,9 @@ export class ScaleTicketLayout1Parser implements DocumentParser<ScaleTicketExtra
     const matchScore = this.getMatchScore(extractionResult);
 
     const netWeightExtracted =
-      matchScore > 0 ? extractNetWeight(text) : undefined;
+      matchScore > 0 && !hasDuplicateLayout1Headings(extractionResult)
+        ? extractNetWeight(text)
+        : undefined;
     const transporterExtracted = extractTransporter(text);
     const initialWeightExtracted = extractWeightWithTimestamp(
       text,
@@ -225,6 +239,12 @@ export class ScaleTicketLayout1Parser implements DocumentParser<ScaleTicketExtra
         netWeightExtracted.value,
         netWeightExtracted.rawMatch,
       );
+    } else if (matchScore > 0) {
+      const netWeight = readPositionedLayout1Net(extractionResult);
+
+      if (netWeight) {
+        partialData.netWeight = netWeight;
+      }
     }
 
     const ticketNumber = extractFieldWithLabelFallback(

@@ -1,3 +1,5 @@
+export * from './dispatch-sheet.parser';
+export * from './first-second-weighing.parser';
 export * from './layout-1.parser';
 export * from './net-invoice-comparison.parser';
 export * from './pesagem-manual.parser';

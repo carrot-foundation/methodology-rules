@@ -10,6 +10,7 @@ import {
 
 import type { ScaleTicketExtractedData } from './scale-ticket.types';
 
+import { readSkewedStandaloneNet } from './standalone-weighing-geometry';
 import {
   corroborateWeighingTicketNet,
   finalizeWeighingTicket,
@@ -205,7 +206,10 @@ export class ScaleTicketStandaloneWeighingParser implements DocumentParser<Scale
     const { blocks, rawText } = extractionResult;
     const matchScore = this.getMatchScore(extractionResult);
     const reading =
-      matchScore > 0 ? readNetWeight(stripAccents(rawText), blocks) : undefined;
+      matchScore > 0
+        ? (readNetWeight(stripAccents(rawText), blocks) ??
+          readSkewedStandaloneNet(extractionResult))
+        : undefined;
 
     return finalizeWeighingTicket(rawText, matchScore, reading);
   }

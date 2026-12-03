@@ -13,6 +13,10 @@ import {
 import type { ScaleTicketExtractedData } from './scale-ticket.types';
 
 import {
+  findPositionedInvoiceComparison,
+  readPositionedInvoiceNet,
+} from './net-invoice-comparison.geometry';
+import {
   findInvoiceComparisonLayout,
   INVOICE_COMPARISON_WEIGHING_LABEL,
 } from './net-invoice-comparison.layout';
@@ -103,9 +107,10 @@ export class ScaleTicketNetInvoiceComparisonParser implements DocumentParser<Sca
   readonly layoutId = 'net-invoice-comparison';
   readonly textractMode = 'detect';
 
-  getMatchScore({ rawText }: TextExtractionResult): number {
+  getMatchScore(extraction: TextExtractionResult): number {
     return Number(
-      findInvoiceComparisonLayout(stripAccents(rawText)) !== undefined,
+      findInvoiceComparisonLayout(stripAccents(extraction.rawText)) !==
+        undefined || findPositionedInvoiceComparison(extraction) !== undefined,
     );
   }
 
@@ -115,7 +120,8 @@ export class ScaleTicketNetInvoiceComparisonParser implements DocumentParser<Sca
     const { blocks, rawText } = extractionResult;
     const layout = findInvoiceComparisonLayout(stripAccents(rawText));
     const sections = layout?.sections;
-    const netWeight =
+    const positioned = findPositionedInvoiceComparison(extractionResult);
+    const textNet =
       sections &&
       !sections.hasRepeatedSection &&
       blocksByPage(blocks).length === 1
@@ -126,11 +132,19 @@ export class ScaleTicketNetInvoiceComparisonParser implements DocumentParser<Sca
           )
         : undefined;
 
+    const positionedNet =
+      positioned && !textNet ? readPositionedInvoiceNet(positioned) : undefined;
+    const netWeight =
+      textNet ??
+      (positionedNet && 'netWeight' in positionedNet
+        ? positionedNet.netWeight
+        : undefined);
+
     return finalizeExtraction<ScaleTicketExtractedData>({
       allFields: ['netWeight'],
       confidenceFields: [netWeight],
       documentType: this.documentType,
-      matchScore: Number(layout !== undefined),
+      matchScore: Number(layout !== undefined || positioned !== undefined),
       partialData: netWeight ? { netWeight } : {},
       rawText,
     });
