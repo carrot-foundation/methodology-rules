@@ -82,6 +82,7 @@ const recoverWrappedGeneratorAddress: NonNullable<
   if (
     !streetBox ||
     !continuationBox ||
+    streetBox.height <= 0 ||
     Math.abs(continuationBox.left - streetBox.left) > streetBox.height ||
     continuationBox.top < streetBox.top + streetBox.height ||
     continuationBox.top - streetBox.top > 2 * streetBox.height

@@ -143,6 +143,18 @@ describe('CdfSinfatParser', () => {
       expect(data.generator?.address.confidence).toBe('low');
     });
 
+    it('should abstain when the street line has no height', () => {
+      const input = withGeneratorLines(wrappedAddress, 0.04, 0.23 + 4 * 0.012);
+      const blocks = input.blocks.map((block, index) =>
+        index === 4 && block.boundingBox
+          ? { ...block, boundingBox: { ...block.boundingBox, height: 0 } }
+          : block,
+      );
+      const { data } = parser.parse({ ...input, blocks });
+
+      expect(data.generator?.address.confidence).toBe('low');
+    });
+
     it.each([
       [2, 'Avenida dos Ipês, nº 840 RESTAURANTE INTERNO'],
       [4, 'Cidade Interior'],
