@@ -36,7 +36,10 @@ export const getApprovedExceptions = (
     return undefined;
   }
 
-  return approvedExceptions;
+  // Smaug allows event-scoped exceptions. These rules require a document category.
+  return approvedExceptions.filter(
+    (exception) => exception['Attribute Location'].Asset !== undefined,
+  );
 };
 
 export const isApprovedExceptionValid = (

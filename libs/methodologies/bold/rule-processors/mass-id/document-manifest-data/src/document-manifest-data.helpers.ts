@@ -138,7 +138,7 @@ export const hasRecyclingManifestException = (
 ): boolean =>
   exceptions?.some(
     (exception) =>
-      exception['Attribute Location'].Asset.Category ===
+      exception['Attribute Location'].Asset?.Category ===
         BoldDocumentCategory.MASS_ID &&
       exception['Attribute Location'].Event ===
         BoldDocumentEventName.RECYCLING_MANIFEST &&

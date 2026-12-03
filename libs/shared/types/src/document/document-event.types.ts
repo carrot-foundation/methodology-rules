@@ -10,7 +10,7 @@ import { DocumentParticipantSchema } from './document-participant.types';
 
 export const ApprovedExceptionSchema = z.object({
   'Attribute Location': z.object({
-    Asset: z.object({ Category: NonEmptyStringSchema }),
+    Asset: z.object({ Category: NonEmptyStringSchema }).optional(),
     Event: NonEmptyStringSchema,
   }),
   'Attribute Name': NonEmptyStringSchema,

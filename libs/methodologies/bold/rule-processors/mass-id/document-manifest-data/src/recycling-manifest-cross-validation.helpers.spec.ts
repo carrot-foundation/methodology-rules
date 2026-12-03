@@ -589,6 +589,12 @@ describe('recycling-manifest-cross-validation.helpers', () => {
           Reason: 'Fictional integration omits the year',
           ...(expiry && { 'Valid Until': expiry }),
         });
+        const eventScopedException = {
+          ...exception,
+          'Attribute Location': {
+            Event: exception['Attribute Location'].Event,
+          },
+        };
         const result = validateCdfExtractedData(
           createExtractionResult({
             documentNumber: {
@@ -599,7 +605,9 @@ describe('recycling-manifest-cross-validation.helpers', () => {
           }),
           {
             ...baseEventData,
-            approvedExceptions: enabled ? [exception] : [],
+            approvedExceptions: enabled
+              ? [eventScopedException, exception]
+              : [eventScopedException],
             documentNumber: event,
           },
         );

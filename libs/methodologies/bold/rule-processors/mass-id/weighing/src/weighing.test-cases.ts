@@ -99,6 +99,7 @@ const stubScaleTicketException = (
 });
 
 const stubBaseAccreditationDocuments = ({
+  otherExceptions = [],
   scaleTicketException,
   scaleTypeValue = scaleType,
   tareExceptionValidUntil,
@@ -107,6 +108,7 @@ const stubBaseAccreditationDocuments = ({
   withScaleTicketVerification = false,
   withTareException = false,
 }: {
+  otherExceptions?: Record<string, unknown>[];
   scaleTicketException?: Record<string, unknown>;
   scaleTypeValue?: BoldScaleType;
   tareExceptionValidUntil?: string;
@@ -115,7 +117,7 @@ const stubBaseAccreditationDocuments = ({
   withScaleTicketVerification?: boolean;
   withTareException?: boolean;
 } = {}) => {
-  const exceptions: unknown[] = [];
+  const exceptions: unknown[] = [...otherExceptions];
   const additionalVerifications = [];
 
   if (scaleTicketException) {
@@ -706,6 +708,47 @@ export const weighingTestCases: WeighingTestCase[] = [
     ),
     resultStatus: 'PASSED',
     scenario: `The one step "${WEIGHING}" event is valid with container capacity exception`,
+  },
+  {
+    accreditationDocuments: stubBaseAccreditationDocuments({
+      otherExceptions: [
+        {
+          'Attribute Location': {
+            Event: BoldDocumentEventName.LEGAL_AND_ADMINISTRATIVE_COMPLIANCE,
+          },
+          'Attribute Name': 'Fire Permit',
+          'Exception Type': BoldApprovedExceptionType.MANDATORY_ATTRIBUTE,
+          Reason: 'The site has a separate permit exemption',
+        },
+        {
+          'Attribute Location': { Event: WEIGHING },
+          'Attribute Name': TARE,
+          'Exception Type': BoldApprovedExceptionType.MANDATORY_ATTRIBUTE,
+          Reason: 'This exception does not specify a document category',
+        },
+      ],
+      withContainerCapacityException: true,
+      withTareException: true,
+    }),
+    massIDDocumentEvents: {
+      [WEIGHING]: createWeighingEvent(
+        mergeAttributes(validWeighingAttributes, [
+          [CONTAINER_TYPE, BoldContainerType.TRUCK],
+          [CONTAINER_CAPACITY, undefined],
+          [CONTAINER_QUANTITY, undefined],
+          [GROSS_WEIGHT, undefined],
+          [TARE, undefined],
+        ]),
+      ),
+    },
+    resultComment: PASSED_RESULT_COMMENTS.PASSED_WITH_TARE_EXCEPTION(
+      PASSED_RESULT_COMMENTS.PASSED_WITH_EXCEPTION(
+        PASSED_RESULT_COMMENTS.SINGLE_STEP,
+      ),
+    ),
+    resultStatus: 'PASSED',
+    scenario:
+      'valid weighing exceptions share a list with assetless exceptions',
   },
   {
     accreditationDocuments: stubBaseAccreditationDocuments({
