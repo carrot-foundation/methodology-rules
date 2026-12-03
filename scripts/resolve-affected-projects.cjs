@@ -9,7 +9,7 @@ function hasAffectedProjects(output, targets) {
     },
   );
 
-  if (result.status !== 0) {
+  if (result.error || result.status !== 0) {
     throw new Error(`Nx affected query failed for ${output}.`);
   }
 

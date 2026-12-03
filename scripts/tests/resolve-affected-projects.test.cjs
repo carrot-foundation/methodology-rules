@@ -20,7 +20,17 @@ const responses = JSON.parse(process.env.QUERY_RESPONSES);
 if (nx !== 'nx' || show !== 'show' || projects !== 'projects' || target !== '-t' || !(args in responses)) {
   process.exit(99);
 }
-const { output, status = 0 } = responses[args];
+const { output, status = 0, overflowStderr = false } = responses[args];
+if (overflowStderr) {
+  const { spawn } = require('node:child_process');
+  // Keep the stderr pipe open and overflow it after the fake pnpm process exits.
+  const writer = spawn(
+    process.execPath,
+    ['-e', 'setTimeout(() => process.stderr.write("x".repeat(2 ** 21)), 150)'],
+    { stdio: ['ignore', 'ignore', 'inherit'] },
+  );
+  writer.unref();
+}
 process.stdout.write(output);
 process.exitCode = status;
 `,
@@ -75,6 +85,18 @@ test('reports no outputs when either Nx query exits unsuccessfully', (t) => {
     uploadFailed.stderr,
     'Nx affected query failed for upload-lambda.\n',
   );
+});
+
+test('reports no outputs when capturing Nx output fails after valid stdout', (t) => {
+  const result = runQueries(
+    t,
+    { output: '[]' },
+    { output: '[]', overflowStderr: true },
+  );
+
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.equal(result.stderr, 'Nx affected query failed for upload-lambda.\n');
 });
 
 test('reports no outputs when a query returns invalid project lists', (t) => {
