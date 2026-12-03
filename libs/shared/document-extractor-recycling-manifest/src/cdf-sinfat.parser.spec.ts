@@ -113,6 +113,25 @@ describe('CdfSinfatParser', () => {
       });
     });
 
+    it('should read the wrapped address when the name and tax ID share a line', () => {
+      const { data } = parser.parse(
+        withGeneratorLines([
+          'Razão Social: Refeições Exemplo LTDA CPF/CNPJ: 55.666.777/0035-99',
+          ...wrappedAddress.slice(2),
+        ]),
+      );
+
+      expect(data.generator).toMatchObject({
+        address: {
+          confidence: 'high',
+          parsed:
+            'Avenida dos Ipes, nº 840 RESTAURANTE INTERNO BLOCO DE SERVICOS',
+        },
+        city: { confidence: 'high', parsed: 'Cidade Interior' },
+        state: { confidence: 'high', parsed: 'RS' },
+      });
+    });
+
     it.each([
       'Complemento: BLOCO DE SERVIÇOS',
       'Complemento BLOCO DE SERVIÇOS',
@@ -187,11 +206,14 @@ describe('CdfSinfatParser', () => {
       },
     );
 
-    it('should abstain when the waste section boundary is missing', () => {
+    it.each([
+      { blockCount: 2, field: 'generator identity' },
+      { blockCount: 8, field: 'waste section boundary' },
+    ])('should abstain when the $field is missing', ({ blockCount }) => {
       const input = withGeneratorLines(wrappedAddress);
       const { data } = parser.parse({
         ...input,
-        blocks: input.blocks.slice(0, 8),
+        blocks: input.blocks.slice(0, blockCount),
       });
 
       expect(data.generator?.address.confidence).toBe('low');

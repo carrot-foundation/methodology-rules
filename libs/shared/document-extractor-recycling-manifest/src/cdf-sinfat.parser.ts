@@ -44,15 +44,11 @@ const recoverWrappedGeneratorAddress: NonNullable<
     return;
   }
 
-  const [
-    name,
-    taxId,
-    streetLine,
-    continuation,
-    cityLine,
-    stateLine,
-    nextHeading,
-  ] = lines.slice(heading + 1, heading + 8);
+  const nameLine = lines[heading + 1]?.text ?? '';
+  const taxIdOnNameLine = /\sCPF\/CNPJ:\s*\d/i.test(nameLine);
+  const addressStart = heading + (taxIdOnNameLine ? 2 : 3);
+  const [streetLine, continuation, cityLine, stateLine, nextHeading] =
+    lines.slice(addressStart, addressStart + 5);
   const street = /^Endereco:([^:]+)$/i
     .exec(streetLine?.text ?? '')?.[1]
     ?.trim();
@@ -62,8 +58,9 @@ const recoverWrappedGeneratorAddress: NonNullable<
   const state = /^UF:\s*([a-z]{2})$/i.exec(stateLine?.text ?? '')?.[1];
 
   if (
-    !/^Razao Social:\s*\S/i.test(name?.text ?? '') ||
-    !/^CPF\/CNPJ:\s*\d/i.test(taxId?.text ?? '') ||
+    !/^Razao Social:\s*\S/i.test(nameLine) ||
+    (!taxIdOnNameLine &&
+      !/^CPF\/CNPJ:\s*\d/i.test(lines[heading + 2]?.text ?? '')) ||
     !street ||
     !continuation ||
     !ADDRESS_CONTINUATION.test(continuation.text) ||
