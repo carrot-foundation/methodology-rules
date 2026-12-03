@@ -58,7 +58,7 @@ test('passes public and reserved links and scans the pinned tree only', (t) => {
   const placeholder = ['https:', '', '0@o0.ingest.sentry.io', '0'].join('/');
   repo.write(
     'example.md',
-    `https://docs.carrot.eco/\nhttps://api.example.test/\n${placeholder}\nSee carrot-foundation/methodology-rules.\n`,
+    `https://docs.carrot.eco/,https://api.example.test/\n${placeholder}\nSee carrot-foundation/methodology-rules.\n`,
   );
   repo.stage('example.md');
   const tree = repo.tree();
@@ -103,6 +103,14 @@ test('rejects private network and workspace links and credentials in URL userinf
     ['https:', '', 'api.example.internal;'].join('/'),
     ['https:', '', 'operator:example,extra@example.test', 'resource'].join('/'),
     ['https:', '', 'operator:example;extra@example.test', 'resource'].join('/'),
+    ['https:', '', 'operator:example(extra)@example.test', 'resource'].join(
+      '/',
+    ),
+    ['https:', '', "operator:example'extra@example.test", 'resource'].join('/'),
+    [
+      'https://example.test/public',
+      ['https:', '', 'operator:example@example.test', 'resource'].join('/'),
+    ].join(','),
   ];
   for (const [index, url] of urls.entries())
     repo.write(`case-${index}.md`, url);
@@ -114,7 +122,7 @@ test('rejects private network and workspace links and credentials in URL userinf
       result.stderr,
       new RegExp(`case-${index}\\.md.*non-public-url`),
     );
-  for (const index of [3, 11, 12])
+  for (const index of [3, 11, 12, 13, 14, 15])
     assert.match(result.stderr, new RegExp(`case-${index}\\.md.*credential`));
   for (const index of [4, 5, 6, 7])
     assert.match(

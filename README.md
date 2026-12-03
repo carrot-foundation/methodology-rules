@@ -181,8 +181,8 @@ generator and local waste code, including the reported carbon fraction and moist
 date on or before the analysis date plus two years satisfies the freshness check.
 
 `project-period-limit` separately checks that the Recycled event falls on or after January 1 UTC
-of the year before the audit. A late report can supply the missing fraction after the Recycled
-event has aged out of the eligibility window.
+of the calendar year before the rule runs. A late report can supply the missing fraction after
+the Recycled event has aged out of the eligibility window.
 
 ## Contributing
 

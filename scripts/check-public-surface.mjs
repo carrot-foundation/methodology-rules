@@ -6,7 +6,10 @@ const credential =
   /\b(?:gh[pousr]_[a-z\d]{36}|github_pat_[a-z\d_]{82}|(?:AKIA|ASIA)[A-Z0-9]{16}|xox[baprs]-\d+-[a-z\d-]+)\b|https:\/\/hooks\.slack\.com\/services\/[a-z\d]+\/[a-z\d]+\/[a-z\d]+|-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/gi;
 const nxToken = /\bnxCloudAccessToken["']?\s*:\s*(["'])[^"'\r\n]+\1/i;
 const repository = /(?<![\w.-])carrot-foundation\/([a-z\d_.-]+)/gi;
-const webUrl = /https?:\/\/[^\s<>"'`(){}]+/gi;
+// Match each scheme independently, including URLs separated by punctuation.
+// Preserve valid userinfo punctuation before stopping at markup delimiters.
+const webUrl =
+  /(?=(https?:\/\/(?:[a-z\d._~!$&'()*+,;=:%-]+@)?[^\s<>"'`(){}]+))/gi;
 const notionId = /[a-f\d]{32}|[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}/i;
 const publicRepositories = new Set(['methodology-rules']);
 const publicHosts = new Set([
@@ -38,7 +41,7 @@ function rulesFor(line) {
     }
   }
 
-  for (const [value] of line.matchAll(webUrl)) {
+  for (const [, value] of line.matchAll(webUrl)) {
     const trimmed = value.replace(/[.,;]+$/, '');
     const url = URL.parse(trimmed) ?? URL.parse(trimmed.replace(/\]+$/, ''));
     if (!url) continue;
