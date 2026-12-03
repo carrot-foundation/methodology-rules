@@ -133,7 +133,7 @@ Rules it does not run, and why:
 | `weighing`                                                  | the audit and accreditation document graph           |
 | `no-conflicting-certificate-or-credit`                      | certificate, credit order and MassID audit documents |
 | `document-manifest-data`                                    | attachment bytes                                     |
-| `waste-mass-is-unique`                                      | Smaug over the network                               |
+| `waste-mass-is-unique`                                      | the audit API over the network                       |
 
 `version-and-sync.yaml` runs the generator on each push to `main` (unless the head commit message contains `[skip ci]`) and uploads the tree as the `methodology-event-data` artifact of that run. The `rules-manifest-updated` dispatch to the docs repo carries the run id.
 
@@ -181,6 +181,21 @@ Contributions are welcome. Before starting work:
 2. Follow the [processor development guide](.agents/skills/create-rule/SKILL.md) for the current layout and registration steps
 3. Run the [canonical quality gate](AGENTS.md#commands) and check the coverage results in CI
 4. Follow [Conventional Commits](https://www.conventionalcommits.org/) for all commit messages
+
+### Public surface check
+
+Run `node scripts/check-public-surface.mjs HEAD` from the repository root to check the tracked tree
+at `HEAD`. To check staged files, pass the tree ID returned by `git write-tree`. The check reads
+Git objects, including tracked files covered by ignore rules, and reports paths and rule IDs.
+Exit code `1` means a policy violation or a stale baseline entry. Exit code `2` means the check
+could not establish a verdict. Run the synthetic cases with `node --test scripts/check-public-surface.test.mjs`.
+
+The check detects common credential formats, non-public network and workspace links, and
+organization repository references outside the public set. The migration baseline in
+`scripts/public-surface-baseline.json` pins outstanding references by path, rule, line fingerprint
+and occurrence count. Remove entries when their references are removed. Carrot Engineering owns
+the baseline. Downstream integration changes retire compatibility entries and documentation cleanup
+retires document references. Credential findings have no baseline exception.
 
 ## Documentation
 

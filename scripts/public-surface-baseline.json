@@ -1,0 +1,40 @@
+{
+  "baseline": [
+    {
+      "path": ".github/workflows/check-and-deploy.yaml",
+      "rule": "organization-repository",
+      "fingerprint": "b6bdc4e48e976e586cbfa4ccf93014c021b798b5b44d64fef790f284a25334f7",
+      "count": 1
+    },
+    {
+      "path": ".github/workflows/version-and-sync.yaml",
+      "rule": "organization-repository",
+      "fingerprint": "6827ce086d0e5e00465bc728a397fdcba54d949fd29415271d8071ebce72d0f6",
+      "count": 1
+    },
+    {
+      "path": ".github/workflows/version-and-sync.yaml",
+      "rule": "organization-repository",
+      "fingerprint": "ea56b2e9ad5d2609d3e9f69ba06dda587dba0c11a3e5c08f0c27974a1ec1fbc0",
+      "count": 1
+    },
+    {
+      "path": "libs/methodologies/bold/rule-processors/mass-id/prevented-emissions/src/README.md",
+      "rule": "workspace-document",
+      "fingerprint": "dee746c13a75316c25064ff73fc11ea40180fb8a5b42c9e57b0ffbfa68328e2c",
+      "count": 1
+    },
+    {
+      "path": "libs/shared/methodologies/audit-api/src/audit-api.constants.spec.ts",
+      "rule": "non-public-url",
+      "fingerprint": "c23709f37f1421c8a0533749d213ec6c929d2fc31833bb493509fbb01eb925d1",
+      "count": 1
+    },
+    {
+      "path": "libs/shared/methodologies/audit-api/src/audit-api.constants.spec.ts",
+      "rule": "non-public-url",
+      "fingerprint": "e88d6d72f0aa4f18770ef00e147c211c41531d4c3e9f1cacc036bc65fbf8c5fb",
+      "count": 1
+    }
+  ]
+}
