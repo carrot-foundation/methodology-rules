@@ -146,6 +146,27 @@ test('rejects private network and workspace links and credentials in URL userinf
   for (const url of urls) assert.ok(!result.stderr.includes(url));
 });
 
+test('applies the IPv4 policy to mapped IPv6 URLs', (t) => {
+  const repo = fixture(t);
+  const blocked = [
+    '::ffff:10.0.0.1',
+    '::ffff:a9fe:1',
+    '::ffff:172.16.0.1',
+    '::ffff:c0a8:101',
+  ];
+  const allowed = ['::ffff:127.0.0.1', '::ffff:c000:201'];
+  for (const [index, address] of [...blocked, ...allowed].entries())
+    repo.write(`mapped-${index}.md`, `http://[${address}]/`);
+  repo.stage('.');
+
+  const result = repo.scan(repo.tree());
+  assert.equal(result.status, 1);
+  assert.deepEqual(
+    result.stderr.trimEnd().split('\n'),
+    blocked.map((_, index) => `"mapped-${index}.md" non-public-url`),
+  );
+});
+
 test('rejects a literal Nx Cloud access token and redacts its value', (t) => {
   const repo = fixture(t);
   const token = 'synthetic-token-without-access';
