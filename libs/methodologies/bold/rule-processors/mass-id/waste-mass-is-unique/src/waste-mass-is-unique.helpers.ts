@@ -1,7 +1,12 @@
 import {
+  getNonEmptyString,
+  normalizeString,
+} from '@carrot-fndn/shared/helpers';
+import {
   type ApiDocumentCheckDuplicatesResponse,
   AuditApiService,
 } from '@carrot-fndn/shared/methodologies/audit-api';
+import { getEventAttributeValue } from '@carrot-fndn/shared/methodologies/bold/getters';
 import {
   BoldAttributeName,
   type BoldDocument,
@@ -11,9 +16,13 @@ import {
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import { type NonEmptyString } from '@carrot-fndn/shared/types';
 
-const { VEHICLE_LICENSE_PLATE } = BoldAttributeName;
+const { LOCAL_WASTE_CLASSIFICATION_ID, VEHICLE_LICENSE_PLATE } =
+  BoldAttributeName;
 const { ACTOR, DROP_OFF, MOVE, PICK_UP } = BoldDocumentEventName;
 const { RECYCLER, WASTE_GENERATOR } = BoldDocumentEventLabel;
+// Keep MongoDB's regex whitespace aligned with JavaScript's normalizeString.
+const WASTE_CODE_WHITESPACE =
+  '\t-\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF';
 
 export type EventsData = {
   dropOffEvent: BoldDocumentEvent;
@@ -48,6 +57,49 @@ export const createLicensePlateRegex = (
 export const createAuditApiService = (): AuditApiService =>
   new AuditApiService();
 
+const matchWasteCode = (pickUpEvent: BoldDocumentEvent) => {
+  const wasteCode = getNonEmptyString(
+    getEventAttributeValue(pickUpEvent, LOCAL_WASTE_CLASSIFICATION_ID),
+  );
+
+  if (wasteCode === undefined) {
+    return {};
+  }
+
+  const escapedCharacters = [...normalizeString(wasteCode)].map((character) =>
+    character
+      .replace(/[$()*+.?[\\\]^{|}]/, String.raw`\$&`)
+      // MongoDB rejects literal null bytes in regex patterns.
+      .replace('\u0000', String.raw`\x00`),
+  );
+  const optionalWhitespace = `[${WASTE_CODE_WHITESPACE}]*`;
+  const spacedCode = escapedCharacters.join(optionalWhitespace);
+  const codePattern = `^${optionalWhitespace}${spacedCode}${optionalWhitespace}$`;
+
+  const wasteCodeAttribute = ($regex: string) => ({
+    name: LOCAL_WASTE_CLASSIFICATION_ID,
+    value: { $not: { $type: 'array' }, $regex },
+  });
+
+  // Keep the existing match for candidates without a usable code.
+  return {
+    $or: [
+      {
+        'metadata.attributes': {
+          $elemMatch: wasteCodeAttribute(codePattern),
+        },
+      },
+      {
+        'metadata.attributes': {
+          $not: {
+            $elemMatch: wasteCodeAttribute(`[^${WASTE_CODE_WHITESPACE}]`),
+          },
+        },
+      },
+    ],
+  };
+};
+
 export const mapMassIDV2Query = (
   document: BoldDocument,
   requiredData: EventsData,
@@ -76,6 +128,7 @@ export const mapMassIDV2Query = (
                   value: { $options: 'i', $regex: licensePlateRegex },
                 },
               },
+              ...matchWasteCode(pickUpEvent),
               name: PICK_UP,
             },
           },
@@ -145,6 +198,7 @@ export const mapMassIDV1Query = (
                   value: { $options: 'i', $regex: licensePlateRegex },
                 },
               },
+              ...matchWasteCode(pickUpEvent),
               name: 'OPEN',
             },
           },

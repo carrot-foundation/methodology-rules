@@ -6,12 +6,16 @@ import {
   stubBoldMassIDPickUpEvent,
   stubDocumentEvent,
 } from '@carrot-fndn/shared/methodologies/bold/testing';
-import { BoldDocumentCategory } from '@carrot-fndn/shared/methodologies/bold/types';
+import {
+  BoldAttributeName,
+  BoldDocumentCategory,
+} from '@carrot-fndn/shared/methodologies/bold/types';
 import { type NonEmptyString } from '@carrot-fndn/shared/types';
 
 import * as helpers from './waste-mass-is-unique.helpers';
 
 const { MASS_ID } = BoldDocumentCategory;
+const { LOCAL_WASTE_CLASSIFICATION_ID } = BoldAttributeName;
 
 const mockCheckDuplicateDocuments = vi.fn();
 const mockAuditApiService = {
@@ -75,6 +79,96 @@ describe('waste-mass-is-unique.helpers', () => {
       expect(query.match.$and).toBeInstanceOf(Array);
       expect(query.match.$and).toHaveLength(4);
     });
+  });
+
+  describe.each([
+    { format: 'current', mapQuery: helpers.mapMassIDV2Query },
+    { format: 'legacy', mapQuery: helpers.mapMassIDV1Query },
+  ])('$format waste code matching', ({ mapQuery }) => {
+    const getPickUpMatch = (wasteCode: string | undefined) => {
+      const { massIDDocument } = new BoldStubsBuilder()
+        .createMassIDDocuments()
+        .build();
+      const eventsData: helpers.EventsData = {
+        dropOffEvent: stubBoldMassIDDropOffEvent(),
+        pickUpEvent: stubBoldMassIDPickUpEvent({
+          metadataAttributes: [[LOCAL_WASTE_CLASSIFICATION_ID, wasteCode]],
+        }),
+        recyclerEvent: stubDocumentEvent(),
+        vehicleLicensePlate: 'ABC123',
+        wasteGeneratorEvent: stubDocumentEvent(),
+      };
+
+      return mapQuery(massIDDocument, eventsData).match.$and[0]?.externalEvents
+        .$elemMatch;
+    };
+
+    it('keeps only matching or absent waste codes on the matched pickup', () => {
+      expect(getPickUpMatch('12 34 56')).toHaveProperty('$or', [
+        {
+          'metadata.attributes': {
+            $elemMatch: {
+              name: LOCAL_WASTE_CLASSIFICATION_ID,
+              value: {
+                $not: { $type: 'array' },
+                $regex: expect.any(String),
+              },
+            },
+          },
+        },
+        {
+          'metadata.attributes': {
+            $not: {
+              $elemMatch: {
+                name: LOCAL_WASTE_CLASSIFICATION_ID,
+                value: { $not: { $type: 'array' }, $regex: expect.any(String) },
+              },
+            },
+          },
+        },
+      ]);
+    });
+
+    it.each([
+      { candidate: '12 34 57', equal: false, present: true },
+      { candidate: '123456', equal: true, present: true },
+      { candidate: '12\u00A034 56', equal: true, present: true },
+      { candidate: '\u00A0', equal: false, present: false },
+      {
+        candidate: '12\u00003456',
+        equal: true,
+        present: true,
+        subject: '12\u000034 56',
+      },
+    ])(
+      'compares candidate code $candidate',
+      ({ candidate, equal, present, subject }) => {
+        const pickUpMatch = getPickUpMatch(subject ?? '12 34 56');
+        const codePredicates =
+          pickUpMatch && '$or' in pickUpMatch ? pickUpMatch.$or : undefined;
+        const [sameCode, missingCode] = codePredicates ?? [];
+        const equalPattern =
+          sameCode?.['metadata.attributes'].$elemMatch?.value.$regex;
+        const presentPattern =
+          missingCode?.['metadata.attributes'].$not?.$elemMatch.value.$regex;
+
+        expect(equalPattern).toBeTypeOf('string');
+        expect(equalPattern).not.toContain('\u0000');
+        expect(presentPattern).toBeTypeOf('string');
+        // These regex strings come from the query builder.
+        // eslint-disable-next-line security/detect-non-literal-regexp
+        expect(new RegExp(equalPattern ?? '').test(candidate)).toBe(equal);
+        // eslint-disable-next-line security/detect-non-literal-regexp
+        expect(new RegExp(presentPattern ?? '').test(candidate)).toBe(present);
+      },
+    );
+
+    it.each([undefined, '', '  ', '\u00A0'])(
+      'omits the waste code filter when the subject code is %j',
+      (wasteCode) => {
+        expect(getPickUpMatch(wasteCode)).not.toHaveProperty('$or');
+      },
+    );
   });
 
   describe('fetchSimilarMassIDDocuments', () => {
