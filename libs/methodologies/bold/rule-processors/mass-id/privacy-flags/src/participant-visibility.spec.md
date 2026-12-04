@@ -1,15 +1,12 @@
 # Participant visibility — shared resolution spec
 
-Canonical source: `[lore:canonical/adr/participant-role-public-visibility]`.
-Published per-role policy: `[docs:en/integrations/guides/privacy-and-masking]`.
-Supply-chain vocabulary: `[docs:en/protocol/supply-chain]`.
+Published per-role policy: [Privacy & Masking](https://docs.carrot.eco/en/docs/integrations/guides/privacy-and-masking#per-role-visibility-policy).
+Supply-chain vocabulary: [Recycling Supply Chain](https://docs.carrot.eco/en/docs/protocol/supply-chain).
 
 This file and `participant-visibility.vectors.json` beside it are **vendored byte-identical
 into every repo that decides participant visibility**. A change lands in all copies in the
 same change, or the copies disagree and one surface starts publishing a participant another
 withholds.
-
-Copies live in: `palantir`, `smaug`, `methodology-rules`, `rivendell`.
 
 ## The rule
 
@@ -87,15 +84,12 @@ its published name here, and a resolver maps the wire spelling to it.
 **Waste Manager is private to stop generator re-identification, not because its own
 participation is sensitive.** A waste manager is contracted by one generator to choose the
 destination, so wherever it serves a single generator in a municipality, naming it names the
-generator beside it — and municipality and state are themselves public
-`[lore:canonical/adr/public-location-granularity]`. The generator masking is only as strong as
-the least-masked party standing next to it. Do not "correct" this back to public because the
-role's own contribution is a public-interest decision; that is the argument the ADR originally
-made, and it is about a different question than re-identification.
+generator beside it.
+[Municipality and state remain public](https://docs.carrot.eco/en/docs/integrations/guides/privacy-and-masking#location).
+The role's public-interest contribution does not change the risk of identifying the generator.
 
-**Bin Custodian is an unvalidated working assumption.** It was defined to unblock the Atlas
-data contract and has not been validated with the team. Implement it as specified, but do not
-cite it as established policy and do not publish it as public documentation.
+**Bin Custodian is an unvalidated working assumption.** Implement it as specified, but do not
+cite it as established policy or publish it as public documentation.
 
 ## Where the role comes from
 
