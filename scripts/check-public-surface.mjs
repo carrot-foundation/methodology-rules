@@ -2,8 +2,14 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-const credential =
-  /\b(?:gh[pousr]_[a-z\d]{36}|github_pat_[a-z\d_]{82}|(?:AKIA|ASIA)[A-Z0-9]{16}|xox[baprs]-\d+-[a-z\d-]+)\b|https:\/\/hooks\.slack\.com\/services\/[a-z\d]+\/[a-z\d]+\/[a-z\d]+|-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/gi;
+const credentialPatterns = [
+  /\bgh[pousr]_[a-z\d]{36}\b/i,
+  /\bgithub_pat_[a-z\d_]{82}\b/i,
+  /\b(?:AKIA|ASIA)[a-z\d]{16}\b/i,
+  /\bxox[baprs]-\d+-[a-z\d-]+\b/i,
+  /https:\/\/hooks\.slack\.com\/services\/[a-z\d]+\/[a-z\d]+\/[a-z\d]+/i,
+  /-----BEGIN (?:[a-z\d]+ )*PRIVATE KEY-----/i,
+];
 const nxToken = /\bnxCloudAccessToken["']?\s*:\s*(["'])[^"'\r\n]+\1/i;
 const repository = /(?<![\w.-])carrot-foundation\/([a-z\d_.-]+)/gi;
 // Match each scheme independently, including URLs separated by punctuation.
@@ -29,14 +35,56 @@ const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const objectId = /^(?:[a-f\d]{40}|[a-f\d]{64})$/;
 const defaultPolicyPath = 'scripts/public-surface-baseline.json';
 
+function trimTrailing(value, characters) {
+  let end = value.length;
+  while (end > 0 && characters.includes(value[end - 1])) end--;
+  return value.slice(0, end);
+}
+
+function rulesForUrl(url) {
+  const rules = [];
+  const host = url.hostname.replace(/\.$/, '');
+  const isTestDsn =
+    url.protocol === 'https:' &&
+    host === 'o0.ingest.sentry.io' &&
+    url.username === '0' &&
+    url.pathname === '/0' &&
+    !url.password &&
+    !url.port &&
+    !url.search &&
+    !url.hash;
+  if ((url.username || url.password) && !isTestDsn) rules.push('credential');
+  if (
+    /\.(?:corp|internal|local)$/.test(host) ||
+    /^(?:10\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.)\d/.test(
+      host,
+    ) ||
+    /^\[(?:f[cd]|fe[89ab])/.test(host) ||
+    (host.endsWith('.carrot.eco') && !publicHosts.has(host))
+  ) {
+    rules.push('non-public-url');
+  }
+  if (
+    (/^(?:docs|drive)\.google\.com$/.test(host) &&
+      /\/(?:d|folders)\//.test(url.pathname)) ||
+    (host === 'drive.google.com' &&
+      /^\/(?:open|uc)$/.test(url.pathname) &&
+      url.searchParams.has('id')) ||
+    (/^(?:(?:app|www)\.)?notion\.(?:com|so)$/.test(host) &&
+      notionId.test(url.pathname))
+  ) {
+    rules.push('workspace-document');
+  }
+  return rules;
+}
+
 function rulesFor(line) {
   const rules = [];
-  for (const _ of line.matchAll(credential)) rules.push('credential');
+  if (credentialPatterns.some((pattern) => pattern.test(line))) {
+    rules.push('credential');
+  }
   for (const [, slug] of line.matchAll(repository)) {
-    const name = slug
-      .toLowerCase()
-      .replace(/\.+$/, '')
-      .replace(/\.git$/, '');
+    const name = trimTrailing(slug.toLowerCase(), '.').replace(/\.git$/, '');
     if (!publicRepositories.has(name)) {
       rules.push('organization-repository');
     }
@@ -44,41 +92,9 @@ function rulesFor(line) {
 
   for (const [, value] of line.matchAll(webUrl)) {
     const [firstUrl] = value.split(nextWebUrl, 1);
-    const trimmed = firstUrl.replace(/[.,;]+$/, '');
-    const url = URL.parse(trimmed) ?? URL.parse(trimmed.replace(/\]+$/, ''));
-    if (!url) continue;
-    const host = url.hostname.replace(/\.$/, '');
-    const isTestDsn =
-      url.protocol === 'https:' &&
-      host === 'o0.ingest.sentry.io' &&
-      url.username === '0' &&
-      url.pathname === '/0' &&
-      !url.password &&
-      !url.port &&
-      !url.search &&
-      !url.hash;
-    if ((url.username || url.password) && !isTestDsn) rules.push('credential');
-    if (
-      /\.(?:corp|internal|local)$/.test(host) ||
-      /^(?:10\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.)\d/.test(
-        host,
-      ) ||
-      /^\[(?:f[cd]|fe[89ab])/.test(host) ||
-      (host.endsWith('.carrot.eco') && !publicHosts.has(host))
-    ) {
-      rules.push('non-public-url');
-    }
-    if (
-      (/^(?:docs|drive)\.google\.com$/.test(host) &&
-        /\/(?:d|folders)\//.test(url.pathname)) ||
-      (host === 'drive.google.com' &&
-        /^\/(?:open|uc)$/.test(url.pathname) &&
-        url.searchParams.has('id')) ||
-      (/^(?:(?:app|www)\.)?notion\.(?:com|so)$/.test(host) &&
-        notionId.test(url.pathname))
-    ) {
-      rules.push('workspace-document');
-    }
+    const trimmed = trimTrailing(firstUrl, '.,;');
+    const url = URL.parse(trimmed) ?? URL.parse(trimTrailing(trimmed, ']'));
+    if (url) rules.push(...rulesForUrl(url));
   }
   return rules;
 }
@@ -171,6 +187,20 @@ function hash(text) {
   return createHash('sha256').update(text).digest('hex');
 }
 
+function collectLineFindings(findings, path, text) {
+  for (const line of text.split(/\r\n?|\n/)) {
+    const rules = rulesFor(line);
+    if (rules.length === 0) continue;
+    const fingerprint = hash(line);
+    for (const rule of rules) {
+      const finding = { path, rule, fingerprint };
+      const key = findingKey(finding);
+      const count = (findings.get(key)?.count ?? 0) + 1;
+      findings.set(key, { ...finding, count });
+    }
+  }
+}
+
 function collectFindings({ entries, blobs }) {
   const findings = new Map();
   for (const { mode, oid, path } of entries) {
@@ -181,17 +211,7 @@ function collectFindings({ entries, blobs }) {
     for (const rule of pathRules) {
       findings.set(findingKey({ path, rule }), { path, rule, count: 1 });
     }
-    for (const line of text.split(/\r\n?|\n/)) {
-      const rules = rulesFor(line);
-      if (rules.length === 0) continue;
-      const fingerprint = hash(line);
-      for (const rule of rules) {
-        const finding = { path, rule, fingerprint };
-        const key = findingKey(finding);
-        const count = (findings.get(key)?.count ?? 0) + 1;
-        findings.set(key, { ...finding, count });
-      }
-    }
+    collectLineFindings(findings, path, text);
   }
   return findings;
 }
@@ -239,6 +259,11 @@ function loadBaseline(text) {
   return baseline;
 }
 
+function compareDiagnostics(left, right) {
+  if (left < right) return -1;
+  return left === right ? 0 : 1;
+}
+
 function main([ref, policyPath, ...extra]) {
   if (!ref || extra.length) {
     console.error(
@@ -277,7 +302,7 @@ function main([ref, policyPath, ...extra]) {
       }
     }
     if (diagnostics.size) {
-      for (const diagnostic of [...diagnostics].sort())
+      for (const diagnostic of [...diagnostics].sort(compareDiagnostics))
         console.error(diagnostic);
       return 1;
     }
