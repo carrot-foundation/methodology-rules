@@ -134,10 +134,16 @@ describe('waste-mass-is-unique.helpers', () => {
       { candidate: '123456', equal: true, present: true },
       { candidate: '12\u00A034 56', equal: true, present: true },
       { candidate: '\u00A0', equal: false, present: false },
+      {
+        candidate: '12\u00003456',
+        equal: true,
+        present: true,
+        subject: '12\u000034 56',
+      },
     ])(
       'compares candidate code $candidate',
-      ({ candidate, equal, present }) => {
-        const pickUpMatch = getPickUpMatch('12 34 56');
+      ({ candidate, equal, present, subject }) => {
+        const pickUpMatch = getPickUpMatch(subject ?? '12 34 56');
         const codePredicates =
           pickUpMatch && '$or' in pickUpMatch ? pickUpMatch.$or : undefined;
         const [sameCode, missingCode] = codePredicates ?? [];
@@ -147,6 +153,7 @@ describe('waste-mass-is-unique.helpers', () => {
           missingCode?.['metadata.attributes'].$not?.$elemMatch.value.$regex;
 
         expect(equalPattern).toBeTypeOf('string');
+        expect(equalPattern).not.toContain('\u0000');
         expect(presentPattern).toBeTypeOf('string');
         // These regex strings come from the query builder.
         // eslint-disable-next-line security/detect-non-literal-regexp

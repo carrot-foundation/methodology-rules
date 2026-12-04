@@ -67,7 +67,10 @@ const matchWasteCode = (pickUpEvent: BoldDocumentEvent) => {
   }
 
   const escapedCharacters = [...normalizeString(wasteCode)].map((character) =>
-    character.replace(/[$()*+.?[\\\]^{|}]/, String.raw`\$&`),
+    character
+      .replace(/[$()*+.?[\\\]^{|}]/, String.raw`\$&`)
+      // MongoDB rejects literal null bytes in regex patterns.
+      .replace('\u0000', String.raw`\x00`),
   );
   const optionalWhitespace = `[${WASTE_CODE_WHITESPACE}]*`;
   const spacedCode = escapedCharacters.join(optionalWhitespace);
