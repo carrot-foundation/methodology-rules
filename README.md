@@ -208,9 +208,10 @@ organization repository references outside the public set. Loopback URLs for loc
 and tests are allowed. The migration baseline in
 `scripts/public-surface-baseline.json` pins outstanding references by path, rule, line fingerprint
 and occurrence count. Remove entries when their references are removed. Carrot Engineering owns
-the baseline. Before using a scan to make a publication decision, review changes to the candidate
-baseline independently or pass an approved policy file as the second argument. Downstream integration
-changes retire compatibility entries and documentation cleanup retires document references.
+the baseline. For a publication decision, invoke an independently reviewed copy of the checker
+by its absolute path from the candidate repository. Pass the candidate commit or tree ID first
+and an independently approved policy file as the second argument. Downstream integration changes
+retire compatibility entries and documentation cleanup retires document references.
 Credential findings have no baseline exception.
 
 ## Documentation
