@@ -9,9 +9,10 @@ const script = join(__dirname, '../resolve-affected-projects.cjs');
 
 function runQueries(t, backend, upload, executable) {
   const dir = mkdtempSync(join(tmpdir(), 'affected-projects-'));
-  const pnpm = join(dir, 'pnpm');
+  const pnpm = join(dir, 'pnpm-fixture');
   t.after(() => rmSync(dir, { force: true, recursive: true }));
 
+  writeFileSync(join(dir, 'pnpm'), '#!/bin/sh\nexit 98\n', { mode: 0o700 });
   writeFileSync(
     pnpm,
     `#!/usr/bin/env node
