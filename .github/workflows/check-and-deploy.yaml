@@ -54,7 +54,7 @@ jobs:
         run: node --test scripts/tests/resolve-affected-projects.test.cjs
 
       - id: affected
-        run: node scripts/resolve-affected-projects.cjs >> "$GITHUB_OUTPUT"
+        run: node scripts/resolve-affected-projects.cjs "$(command -v pnpm)" >> "$GITHUB_OUTPUT"
 
   backend-check:
     name: Backend Check

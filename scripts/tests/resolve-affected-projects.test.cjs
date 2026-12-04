@@ -7,12 +7,13 @@ const { test } = require('node:test');
 
 const script = join(__dirname, '../resolve-affected-projects.cjs');
 
-function runQueries(t, backend, upload) {
+function runQueries(t, backend, upload, executable) {
   const dir = mkdtempSync(join(tmpdir(), 'affected-projects-'));
+  const pnpm = join(dir, 'pnpm');
   t.after(() => rmSync(dir, { force: true, recursive: true }));
 
   writeFileSync(
-    join(dir, 'pnpm'),
+    pnpm,
     `#!/usr/bin/env node
 const [nx, show, projects, target, ...options] = process.argv.slice(2);
 const args = JSON.stringify(options);
@@ -37,7 +38,7 @@ process.exitCode = status;
     { mode: 0o700 },
   );
 
-  return spawnSync(process.execPath, [script], {
+  return spawnSync(process.execPath, [script, executable ?? pnpm], {
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -54,6 +55,18 @@ test('reports false for valid empty project lists', (t) => {
   const result = runQueries(t, { output: '[]\n' }, { output: '[ \n ]\n' });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, 'backend=false\nupload-lambda=false\n');
+});
+
+test('requires an absolute pnpm executable path', (t) => {
+  const empty = { output: '[]' };
+  const result = runQueries(t, empty, empty, 'pnpm');
+
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.equal(
+    result.stderr,
+    'An absolute pnpm executable path is required.\n',
+  );
 });
 
 test('reports the two valid project lists independently', (t) => {

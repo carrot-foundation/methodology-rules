@@ -1,8 +1,9 @@
 const { spawnSync } = require('node:child_process');
+const { isAbsolute } = require('node:path');
 
-function hasAffectedProjects(output, targets) {
+function hasAffectedProjects(pnpm, output, targets) {
   const result = spawnSync(
-    'pnpm',
+    pnpm,
     ['nx', 'show', 'projects', '-t', ...targets, '--affected', '--json'],
     {
       encoding: 'utf8',
@@ -34,8 +35,15 @@ function hasAffectedProjects(output, targets) {
 }
 
 try {
-  const backend = hasAffectedProjects('backend', ['lint', 'ts']);
-  const uploadLambda = hasAffectedProjects('upload-lambda', ['upload-lambda']);
+  const pnpm = process.argv[2];
+  if (!pnpm || !isAbsolute(pnpm)) {
+    throw new Error('An absolute pnpm executable path is required.');
+  }
+
+  const backend = hasAffectedProjects(pnpm, 'backend', ['lint', 'ts']);
+  const uploadLambda = hasAffectedProjects(pnpm, 'upload-lambda', [
+    'upload-lambda',
+  ]);
 
   // A failed second query must not leave the first flag available to downstream jobs.
   process.stdout.write(`backend=${backend}\nupload-lambda=${uploadLambda}\n`);
