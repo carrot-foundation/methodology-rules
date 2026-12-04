@@ -146,6 +146,23 @@ test('rejects private network and workspace links and credentials in URL userinf
   for (const url of urls) assert.ok(!result.stderr.includes(url));
 });
 
+test('allows DNS names that begin with private address prefixes', (t) => {
+  const repo = fixture(t);
+  repo.write(
+    'dns.md',
+    [
+      'http://10.1.example.test/',
+      'http://169.254.1.example.test/',
+      'http://172.16.0.example.test/',
+      'http://192.168.1.example.test/',
+    ].join('\n'),
+  );
+  repo.stage('dns.md');
+
+  const result = repo.scan(repo.tree());
+  assert.equal(result.status, 0, result.stderr);
+});
+
 test('applies the IPv4 policy to mapped IPv6 URLs', (t) => {
   const repo = fixture(t);
   const blocked = [

@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { isIPv4 } from 'node:net';
 
 const credentialPatterns = [
   /\bgh[pousr]_[a-z\d]{36}\b/i,
@@ -18,7 +19,7 @@ const webUrl =
   /(?=(https?:\/\/(?:[a-z\d._~!$&'()*+,;=:%-]+@)?[^\s<>"'`(){}]+))/gi;
 const nextWebUrl = /[.,;](?=https?:\/\/)/i;
 const notionId = /[a-f\d]{32}|[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}/i;
-const privateIpv4 =
+const privateIpv4Prefix =
   /^(?:10\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.)\d/;
 const mappedIpv4 = /^\[::ffff:([a-f\d]{1,4}):([a-f\d]{1,4})\]$/;
 const publicRepositories = new Set(['methodology-rules']);
@@ -46,7 +47,7 @@ function trimTrailing(value, characters) {
 
 function isPrivateIpv4(host) {
   const mapped = mappedIpv4.exec(host);
-  if (!mapped) return privateIpv4.test(host);
+  if (!mapped) return isIPv4(host) && privateIpv4Prefix.test(host);
 
   // URL.parse serializes a mapped IPv4 address as two hexadecimal groups.
   const high = Number.parseInt(mapped[1], 16);
@@ -57,7 +58,7 @@ function isPrivateIpv4(host) {
     Math.floor(low / 256),
     low % 256,
   ];
-  return privateIpv4.test(octets.join('.'));
+  return privateIpv4Prefix.test(octets.join('.'));
 }
 
 function rulesForUrl(url) {
