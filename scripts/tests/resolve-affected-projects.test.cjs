@@ -5,16 +5,14 @@ const { tmpdir } = require('node:os');
 const { delimiter, join } = require('node:path');
 const { test } = require('node:test');
 
-const script = join(__dirname, '../resolve-affected-projects.cjs');
+const script = join(__dirname, '../resolve-affected-projects.sh');
 
-function runQueries(t, backend, upload, executable) {
+function runQueries(t, backend, upload) {
   const dir = mkdtempSync(join(tmpdir(), 'affected-projects-'));
-  const pnpm = join(dir, 'pnpm-fixture');
   t.after(() => rmSync(dir, { force: true, recursive: true }));
 
-  writeFileSync(join(dir, 'pnpm'), '#!/bin/sh\nexit 98\n', { mode: 0o700 });
   writeFileSync(
-    pnpm,
+    join(dir, 'pnpm'),
     `#!/usr/bin/env node
 const [nx, show, projects, target, ...options] = process.argv.slice(2);
 const args = JSON.stringify(options);
@@ -22,24 +20,18 @@ const responses = JSON.parse(process.env.QUERY_RESPONSES);
 if (nx !== 'nx' || show !== 'show' || projects !== 'projects' || target !== '-t' || !(args in responses)) {
   process.exit(99);
 }
-const { output, status = 0, overflowStderr = false } = responses[args];
-if (overflowStderr) {
-  const { spawn } = require('node:child_process');
-  // Keep the stderr pipe open and overflow it after the fake pnpm process exits.
-  const writer = spawn(
-    process.execPath,
-    ['-e', 'setTimeout(() => process.stderr.write("x".repeat(2 ** 21)), 150)'],
-    { stdio: ['ignore', 'ignore', 'inherit'] },
-  );
-  writer.unref();
+const { output, status = 0, stderrBytes = 0 } = responses[args];
+if (stderrBytes > 0) {
+  process.stderr.write(Buffer.alloc(stderrBytes, 'x'));
 }
-process.stdout.write(output);
+process.stdout.write(Array.isArray(output) ? Buffer.from(output) : output);
 process.exitCode = status;
 `,
     { mode: 0o700 },
   );
 
-  return spawnSync(process.execPath, [script, executable ?? pnpm], {
+  return spawnSync('/bin/sh', [script], {
+    cwd: join(__dirname, '../..'),
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -56,18 +48,6 @@ test('reports false for valid empty project lists', (t) => {
   const result = runQueries(t, { output: '[]\n' }, { output: '[ \n ]\n' });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, 'backend=false\nupload-lambda=false\n');
-});
-
-test('requires an absolute pnpm executable path', (t) => {
-  const empty = { output: '[]' };
-  const result = runQueries(t, empty, empty, 'pnpm');
-
-  assert.equal(result.status, 1);
-  assert.equal(result.stdout, '');
-  assert.equal(
-    result.stderr,
-    'An absolute pnpm executable path is required.\n',
-  );
 });
 
 test('reports the two valid project lists independently', (t) => {
@@ -101,16 +81,16 @@ test('reports no outputs when either Nx query exits unsuccessfully', (t) => {
   );
 });
 
-test('reports no outputs when capturing Nx output fails after valid stdout', (t) => {
+test('reads valid Nx output without buffering stderr', (t) => {
   const result = runQueries(
     t,
     { output: '[]' },
-    { output: '[]', overflowStderr: true },
+    { output: '["synthetic-project"]', stderrBytes: 2 ** 21 },
   );
 
-  assert.equal(result.status, 1);
-  assert.equal(result.stdout, '');
-  assert.equal(result.stderr, 'Nx affected query failed for upload-lambda.\n');
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'backend=false\nupload-lambda=true\n');
+  assert.equal(result.stderr, '');
 });
 
 test('reports no outputs when a query returns invalid project lists', (t) => {
@@ -122,6 +102,8 @@ test('reports no outputs when a query returns invalid project lists', (t) => {
     '["  "]',
     '[17]',
     '[]\n[]',
+    '[]\0',
+    [0x5b, 0x22, 0xff, 0x22, 0x5d],
   ]) {
     const result = runQueries(t, { output: '[]' }, { output });
     assert.equal(result.status, 1);
