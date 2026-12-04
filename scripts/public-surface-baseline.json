@@ -35,6 +35,12 @@
       "rule": "non-public-url",
       "fingerprint": "e88d6d72f0aa4f18770ef00e147c211c41531d4c3e9f1cacc036bc65fbf8c5fb",
       "count": 1
+    },
+    {
+      "path": "tools/apply-methodology-rule.js",
+      "rule": "organization-repository",
+      "fingerprint": "e16537576b279114c5a8246dd79a5c66eab8c0d5301418cb97ec05da76060274",
+      "count": 1
     }
   ]
 }
