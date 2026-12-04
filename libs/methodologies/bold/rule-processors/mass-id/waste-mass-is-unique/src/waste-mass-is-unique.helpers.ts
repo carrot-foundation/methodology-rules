@@ -1,7 +1,12 @@
 import {
+  getNonEmptyString,
+  normalizeString,
+} from '@carrot-fndn/shared/helpers';
+import {
   type ApiDocumentCheckDuplicatesResponse,
   AuditApiService,
 } from '@carrot-fndn/shared/methodologies/audit-api';
+import { getEventAttributeValue } from '@carrot-fndn/shared/methodologies/bold/getters';
 import {
   BoldAttributeName,
   type BoldDocument,
@@ -11,7 +16,8 @@ import {
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import { type NonEmptyString } from '@carrot-fndn/shared/types';
 
-const { VEHICLE_LICENSE_PLATE } = BoldAttributeName;
+const { LOCAL_WASTE_CLASSIFICATION_ID, VEHICLE_LICENSE_PLATE } =
+  BoldAttributeName;
 const { ACTOR, DROP_OFF, MOVE, PICK_UP } = BoldDocumentEventName;
 const { RECYCLER, WASTE_GENERATOR } = BoldDocumentEventLabel;
 
@@ -48,6 +54,43 @@ export const createLicensePlateRegex = (
 export const createAuditApiService = (): AuditApiService =>
   new AuditApiService();
 
+const matchWasteCode = (pickUpEvent: BoldDocumentEvent) => {
+  const wasteCode = getNonEmptyString(
+    getEventAttributeValue(pickUpEvent, LOCAL_WASTE_CLASSIFICATION_ID),
+  );
+
+  if (wasteCode === undefined) {
+    return {};
+  }
+
+  const escapedCharacters = [...normalizeString(wasteCode)].map((character) =>
+    character.replace(/[$()*+.?[\\\]^{|}]/, String.raw`\$&`),
+  );
+  const spacedCode = escapedCharacters.join(String.raw`\s*`);
+  const codePattern = String.raw`^\s*${spacedCode}\s*$`;
+
+  const wasteCodeAttribute = ($regex: string) => ({
+    name: LOCAL_WASTE_CLASSIFICATION_ID,
+    value: { $not: { $type: 'array' }, $regex },
+  });
+
+  // Keep the existing match for candidates without a usable code.
+  return {
+    $or: [
+      {
+        'metadata.attributes': {
+          $elemMatch: wasteCodeAttribute(codePattern),
+        },
+      },
+      {
+        'metadata.attributes': {
+          $not: { $elemMatch: wasteCodeAttribute(String.raw`\S`) },
+        },
+      },
+    ],
+  };
+};
+
 export const mapMassIDV2Query = (
   document: BoldDocument,
   requiredData: EventsData,
@@ -76,6 +119,7 @@ export const mapMassIDV2Query = (
                   value: { $options: 'i', $regex: licensePlateRegex },
                 },
               },
+              ...matchWasteCode(pickUpEvent),
               name: PICK_UP,
             },
           },
@@ -145,6 +189,7 @@ export const mapMassIDV1Query = (
                   value: { $options: 'i', $regex: licensePlateRegex },
                 },
               },
+              ...matchWasteCode(pickUpEvent),
               name: 'OPEN',
             },
           },
