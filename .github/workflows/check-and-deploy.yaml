@@ -50,10 +50,11 @@ jobs:
           aws_account_id: ${{ secrets.AWS_ACCOUNT_ID_DEVELOPMENT }}
           nx_key: ${{ secrets.NX_KEY }}
 
+      - name: Test affected project output handling
+        run: node --test scripts/tests/resolve-affected-projects.test.cjs
+
       - id: affected
-        run: |
-          echo "backend=$([ $(pnpm nx show projects -t lint ts --affected --json) = '[]' ] && echo 'false' || echo 'true')" >> $GITHUB_OUTPUT
-          echo "upload-lambda=$([ $(pnpm nx show projects -t upload-lambda --affected --json) = '[]' ] && echo 'false' || echo 'true')" >> $GITHUB_OUTPUT
+        run: sh scripts/resolve-affected-projects.sh >> "$GITHUB_OUTPUT"
 
   backend-check:
     name: Backend Check
