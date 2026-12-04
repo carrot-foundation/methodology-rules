@@ -100,7 +100,7 @@ function rulesFor(line) {
 }
 
 function git(args, input) {
-  return execFileSync('git', args, {
+  return execFileSync('/usr/bin/git', args, {
     env: {
       ...process.env,
       GIT_NO_LAZY_FETCH: '1',

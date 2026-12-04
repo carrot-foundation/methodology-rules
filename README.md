@@ -198,12 +198,14 @@ Contributions are welcome. Before starting work:
 Run `node scripts/check-public-surface.mjs HEAD` from the repository root to check the tracked tree
 at `HEAD`. To check staged files, pass the tree ID returned by `git write-tree`. The check reads
 the baseline, paths and blobs from that tree, including paths covered by ignore rules.
+It uses the system Git executable at `/usr/bin/git` on Linux and macOS.
 Findings carry paths and rule IDs. A successful check prints the tree ID and the baseline digest.
 Exit code `1` means a policy violation or a stale baseline entry. Exit code `2` means the check
 could not establish a verdict. Run the synthetic cases with `node --test scripts/check-public-surface.test.mjs`.
 
-The check detects common credential formats, non-public network and workspace links, and
-organization repository references outside the public set. The migration baseline in
+The check detects common credential formats, private network and workspace links, and
+organization repository references outside the public set. Loopback URLs for local development
+and tests are allowed. The migration baseline in
 `scripts/public-surface-baseline.json` pins outstanding references by path, rule, line fingerprint
 and occurrence count. Remove entries when their references are removed. Carrot Engineering owns
 the baseline. Downstream integration changes retire compatibility entries and documentation cleanup

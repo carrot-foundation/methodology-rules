@@ -33,12 +33,12 @@ function fixture(t) {
     write('policy.json', JSON.stringify({ baseline }));
   const tree = () => git('write-tree');
   const stage = (...paths) => git('add', '--force', '--', ...paths);
-  const scan = (ref, policyPath = 'policy.json') => {
+  const scan = (ref, policyPath = 'policy.json', overrides = {}) => {
     const args =
       policyPath === null ? [checker, ref] : [checker, ref, policyPath];
     const result = spawnSync(process.execPath, args, {
       cwd,
-      env,
+      env: { ...env, ...overrides },
       encoding: 'utf8',
     });
     if (result.error) throw result.error;
@@ -58,12 +58,20 @@ test('passes public and reserved links and scans the pinned tree only', (t) => {
   const placeholder = ['https:', '', '0@o0.ingest.sentry.io', '0'].join('/');
   repo.write(
     'example.md',
-    `https://docs.carrot.eco/,https://api.example.test/\n${placeholder}\nSee carrot-foundation/methodology-rules.\n`,
+    `https://docs.carrot.eco/,https://api.example.test/\n${placeholder}\nhttp://localhost/\nhttp://127.0.0.1/\nhttp://[::1]/\nSee carrot-foundation/methodology-rules.\n`,
   );
   repo.stage('example.md');
   const tree = repo.tree();
   repo.write('example.md', privateRepo);
   assert.equal(repo.scan(tree).status, 0);
+});
+
+test('scans a tree without Git on the caller search path', (t) => {
+  const repo = fixture(t);
+  const result = repo.scan(repo.tree(), 'policy.json', {
+    PATH: join(repo.cwd, 'missing'),
+  });
+  assert.equal(result.status, 0, result.stderr);
 });
 
 test('checks ignored tracked blobs and redacts forbidden values and filenames', (t) => {
