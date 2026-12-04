@@ -20,6 +20,9 @@ const { LOCAL_WASTE_CLASSIFICATION_ID, VEHICLE_LICENSE_PLATE } =
   BoldAttributeName;
 const { ACTOR, DROP_OFF, MOVE, PICK_UP } = BoldDocumentEventName;
 const { RECYCLER, WASTE_GENERATOR } = BoldDocumentEventLabel;
+// Keep MongoDB's regex whitespace aligned with JavaScript's normalizeString.
+const WASTE_CODE_WHITESPACE =
+  '\t-\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF';
 
 export type EventsData = {
   dropOffEvent: BoldDocumentEvent;
@@ -66,8 +69,9 @@ const matchWasteCode = (pickUpEvent: BoldDocumentEvent) => {
   const escapedCharacters = [...normalizeString(wasteCode)].map((character) =>
     character.replace(/[$()*+.?[\\\]^{|}]/, String.raw`\$&`),
   );
-  const spacedCode = escapedCharacters.join(String.raw`\s*`);
-  const codePattern = String.raw`^\s*${spacedCode}\s*$`;
+  const optionalWhitespace = `[${WASTE_CODE_WHITESPACE}]*`;
+  const spacedCode = escapedCharacters.join(optionalWhitespace);
+  const codePattern = `^${optionalWhitespace}${spacedCode}${optionalWhitespace}$`;
 
   const wasteCodeAttribute = ($regex: string) => ({
     name: LOCAL_WASTE_CLASSIFICATION_ID,
@@ -84,7 +88,9 @@ const matchWasteCode = (pickUpEvent: BoldDocumentEvent) => {
       },
       {
         'metadata.attributes': {
-          $not: { $elemMatch: wasteCodeAttribute(String.raw`\S`) },
+          $not: {
+            $elemMatch: wasteCodeAttribute(`[^${WASTE_CODE_WHITESPACE}]`),
+          },
         },
       },
     ],

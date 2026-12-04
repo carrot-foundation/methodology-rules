@@ -111,7 +111,7 @@ describe('waste-mass-is-unique.helpers', () => {
               name: LOCAL_WASTE_CLASSIFICATION_ID,
               value: {
                 $not: { $type: 'array' },
-                $regex: String.raw`^\s*1\s*2\s*3\s*4\s*5\s*6\s*$`,
+                $regex: expect.any(String),
               },
             },
           },
@@ -121,7 +121,7 @@ describe('waste-mass-is-unique.helpers', () => {
             $not: {
               $elemMatch: {
                 name: LOCAL_WASTE_CLASSIFICATION_ID,
-                value: { $not: { $type: 'array' }, $regex: String.raw`\S` },
+                value: { $not: { $type: 'array' }, $regex: expect.any(String) },
               },
             },
           },
@@ -129,7 +129,34 @@ describe('waste-mass-is-unique.helpers', () => {
       ]);
     });
 
-    it.each([undefined, '', '  '])(
+    it.each([
+      { candidate: '12 34 57', equal: false, present: true },
+      { candidate: '123456', equal: true, present: true },
+      { candidate: '12\u00A034 56', equal: true, present: true },
+      { candidate: '\u00A0', equal: false, present: false },
+    ])(
+      'compares candidate code $candidate',
+      ({ candidate, equal, present }) => {
+        const pickUpMatch = getPickUpMatch('12 34 56');
+        const codePredicates =
+          pickUpMatch && '$or' in pickUpMatch ? pickUpMatch.$or : undefined;
+        const [sameCode, missingCode] = codePredicates ?? [];
+        const equalPattern =
+          sameCode?.['metadata.attributes'].$elemMatch?.value.$regex;
+        const presentPattern =
+          missingCode?.['metadata.attributes'].$not?.$elemMatch.value.$regex;
+
+        expect(equalPattern).toBeTypeOf('string');
+        expect(presentPattern).toBeTypeOf('string');
+        // These regex strings come from the query builder.
+        // eslint-disable-next-line security/detect-non-literal-regexp
+        expect(new RegExp(equalPattern ?? '').test(candidate)).toBe(equal);
+        // eslint-disable-next-line security/detect-non-literal-regexp
+        expect(new RegExp(presentPattern ?? '').test(candidate)).toBe(present);
+      },
+    );
+
+    it.each([undefined, '', '  ', '\u00A0'])(
       'omits the waste code filter when the subject code is %j',
       (wasteCode) => {
         expect(getPickUpMatch(wasteCode)).not.toHaveProperty('$or');
