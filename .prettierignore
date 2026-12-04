@@ -2,7 +2,6 @@
 /dist
 /coverage
 
-# Vendored byte-identical across palantir, smaug, methodology-rules and rivendell.
-# Reformatting either file desynchronizes the copies.
+# Vendored copies must remain byte-identical across repositories.
 **/participant-visibility.spec.md
 **/participant-visibility.vectors.json

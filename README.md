@@ -133,7 +133,7 @@ Rules it does not run, and why:
 | `weighing`                                                  | the audit and accreditation document graph           |
 | `no-conflicting-certificate-or-credit`                      | certificate, credit order and MassID audit documents |
 | `document-manifest-data`                                    | attachment bytes                                     |
-| `waste-mass-is-unique`                                      | Smaug over the network                               |
+| `waste-mass-is-unique`                                      | the audit API over the network                       |
 
 `version-and-sync.yaml` runs the generator on each push to `main` (unless the head commit message contains `[skip ci]`) and uploads the tree as the `methodology-event-data` artifact of that run. The `rules-manifest-updated` dispatch to the docs repo carries the run id.
 
@@ -173,6 +173,17 @@ Design principles:
 - **Determinism** — Same input always produces the same output
 - **Standard compliance** — Follows [Carrot dMRV Standard](https://docs.carrot.eco/docs/concepts/dmrv) requirements
 
+### Evidence freshness and credit eligibility
+
+For the `Others (if organic)` subtype, `prevented-emissions` uses the methodology's configured
+carbon fraction when available. Otherwise it looks for a valid characterization for the waste
+generator and local waste code, including the reported carbon fraction and moisture. A pickup
+date on or before the analysis date plus two years satisfies the freshness check.
+
+`project-period-limit` separately checks that the Recycled event falls on or after January 1 UTC
+of the calendar year before the rule runs. A late report can supply the missing fraction after
+the Recycled event has aged out of the eligibility window.
+
 ## Contributing
 
 Contributions are welcome. Before starting work:
@@ -181,6 +192,27 @@ Contributions are welcome. Before starting work:
 2. Follow the [processor development guide](.agents/skills/create-rule/SKILL.md) for the current layout and registration steps
 3. Run the [canonical quality gate](AGENTS.md#commands) and check the coverage results in CI
 4. Follow [Conventional Commits](https://www.conventionalcommits.org/) for all commit messages
+
+### Public surface check
+
+Run `node scripts/check-public-surface.mjs HEAD` from the repository root to check the tracked tree
+at `HEAD`. To check staged files, pass the tree ID returned by `git write-tree`. The check reads
+the baseline, paths and blobs from that tree, including paths covered by ignore rules.
+It uses the system Git executable at `/usr/bin/git` on Linux and macOS.
+Findings carry paths and rule IDs. A successful check prints the tree ID and the baseline digest.
+Exit code `1` means a policy violation or a stale baseline entry. Exit code `2` means the check
+could not establish a verdict. Run the synthetic cases with `node --test scripts/check-public-surface.test.mjs`.
+
+The check detects common credential formats, private network and workspace links, and
+organization repository references outside the public set. Loopback URLs for local development
+and tests are allowed. The migration baseline in
+`scripts/public-surface-baseline.json` pins outstanding references by path, rule, line fingerprint
+and occurrence count. Remove entries when their references are removed. Carrot Engineering owns
+the baseline. For a publication decision, invoke an independently reviewed copy of the checker
+by its absolute path from the candidate repository. Pass the candidate commit or tree ID first
+and an independently approved policy file as the second argument. Downstream integration changes
+retire compatibility entries and documentation cleanup retires document references.
+Credential findings have no baseline exception.
 
 ## Documentation
 

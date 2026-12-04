@@ -219,7 +219,7 @@ describe('dryRunCommand', () => {
     expect(documentIdOption?.description).toBe('MassID document ID');
   });
 
-  it('should document executable local and registered processor-path commands', () => {
+  it('should document the dry-run environment and both processor-path modes', () => {
     const readme = fs.readFileSync(
       path.resolve(process.cwd(), '../../README.md'),
       'utf8',
