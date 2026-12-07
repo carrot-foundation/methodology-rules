@@ -669,6 +669,27 @@ describe('string-comparison.helpers', () => {
       },
     );
 
+    it.each([
+      { expected: true, first: '91/92', second: '91/92' },
+      { expected: true, first: '91/92', second: '91-92' },
+      { expected: false, first: '91/92', second: '91-93' },
+      { expected: false, first: '91/92', second: '91' },
+      { expected: false, first: '91', second: '92' },
+    ])(
+      'should compare compact kilometer stretches ($first vs $second: $expected)',
+      ({ expected, first, second }) => {
+        const firstAddress = `Rodovia Inventada, S/N, Km ${first}, Vila Inventada, SP`;
+        const secondAddress = `Rodovia Inventada, S/N, Km ${second}, Vila Inventada, SP`;
+
+        expect(isAddressMatch(firstAddress, secondAddress).isMatch).toBe(
+          expected,
+        );
+        expect(isAddressMatch(secondAddress, firstAddress).isMatch).toBe(
+          expected,
+        );
+      },
+    );
+
     it('should deduplicate repeated equivalent kilometer markers from OCR', () => {
       expect(
         isAddressMatch(
