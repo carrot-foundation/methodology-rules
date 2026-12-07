@@ -673,6 +673,7 @@ describe('string-comparison.helpers', () => {
       { expected: true, first: '91/92', second: '91/92' },
       { expected: true, first: '91/92', second: '91-92' },
       { expected: false, first: '91/92', second: '91-93' },
+      { expected: false, first: '91/92', second: '92-91' },
       { expected: false, first: '91/92', second: '91' },
       { expected: false, first: '91', second: '92' },
     ])(
@@ -689,6 +690,13 @@ describe('string-comparison.helpers', () => {
         );
       },
     );
+
+    it('should reject different roads with the same compact kilometer stretch', () => {
+      expect(
+        isAddressMatch('Rodovia Alfa, Km 91/92', 'Rodovia Beta, Km 91-92')
+          .isMatch,
+      ).toBe(false);
+    });
 
     it('should deduplicate repeated equivalent kilometer markers from OCR', () => {
       expect(

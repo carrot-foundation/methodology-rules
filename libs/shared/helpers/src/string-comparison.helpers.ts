@@ -559,13 +559,22 @@ export const isAddressMatch = (
 ): { isMatch: boolean; score: number } => {
   const kilometersA = normalizeKilometerMarkers(a);
   const kilometersB = normalizeKilometerMarkers(b);
+  const kilometersMatch =
+    !kilometersA.invalid &&
+    !kilometersB.invalid &&
+    kilometerMarkersMatch(kilometersA, kilometersB);
   const hasKilometerMarker =
     kilometersA.distances.length > 0 || kilometersB.distances.length > 0;
   // A stretch's distances are compared as markers, so its km numbers must not count as missing words.
   const comparedKilometers =
     kilometersA.distances.length > 0 && kilometersB.distances.length > 0;
+  const comparedCompactStretch =
+    kilometersMatch &&
+    kilometersA.hasCompactStretch &&
+    kilometersB.hasCompactStretch;
   const comparedStretch =
-    comparedKilometers && (kilometersA.isRange || kilometersB.isRange);
+    comparedKilometers &&
+    (kilometersA.isRange || kilometersB.isRange || comparedCompactStretch);
   const tokensOf = (value: string): string[] =>
     normalizeAddress(
       comparedStretch ? withoutKilometerDistances(value) : value,
@@ -589,11 +598,7 @@ export const isAddressMatch = (
   const score = diceCoefficient(normalizedA, normalizedB);
 
   // Kilometer distances cannot use the street-number OCR repetition tolerance.
-  if (
-    kilometersA.invalid ||
-    kilometersB.invalid ||
-    !kilometerMarkersMatch(kilometersA, kilometersB)
-  ) {
+  if (!kilometersMatch) {
     return { isMatch: false, score };
   }
 
