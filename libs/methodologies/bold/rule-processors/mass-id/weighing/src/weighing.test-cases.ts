@@ -503,6 +503,87 @@ export const weighingTestCases: WeighingTestCase[] = [
     scenario: `The "${SCALE_TYPE}" "${BoldScaleType.WEIGHBRIDGE_SHORT}" matches accreditation "${BoldScaleType.WEIGHBRIDGE}" as equivalent`,
   },
   {
+    accreditationDocuments: stubBaseAccreditationDocuments({
+      scaleTypeValue: BoldScaleType.ONBOARD_TRUCK_SCALE,
+    }),
+    massIDDocumentEvents: {
+      [WEIGHING]: createWeighingEvent(
+        mergeAttributes(validWeighingAttributes, [
+          [SCALE_TYPE, 'Onboard truck scale'],
+        ]),
+      ),
+    },
+    resultComment: PASSED_RESULT_COMMENTS.SINGLE_STEP,
+    resultStatus: 'PASSED',
+    scenario: `The "${SCALE_TYPE}" in sentence case matches the accreditation in its canonical form`,
+  },
+  {
+    accreditationDocuments: stubBaseAccreditationDocuments({
+      scaleTypeValue: 'Onboard truck scale' as BoldScaleType,
+    }),
+    massIDDocumentEvents: {
+      [WEIGHING]: createWeighingEvent(
+        mergeAttributes(validWeighingAttributes, [
+          [SCALE_TYPE, BoldScaleType.ONBOARD_TRUCK_SCALE],
+        ]),
+      ),
+    },
+    resultComment: PASSED_RESULT_COMMENTS.SINGLE_STEP,
+    resultStatus: 'PASSED',
+    scenario: `The accreditation "${SCALE_TYPE}" in sentence case matches the event in its canonical form`,
+  },
+  {
+    accreditationDocuments: stubBaseAccreditationDocuments({
+      scaleTypeValue: 'Weighbridge (truck scale)' as BoldScaleType,
+    }),
+    massIDDocumentEvents: {
+      [WEIGHING]: createWeighingEvent(
+        mergeAttributes(validWeighingAttributes, [
+          [SCALE_TYPE, BoldScaleType.WEIGHBRIDGE_SHORT],
+        ]),
+      ),
+    },
+    resultComment: PASSED_RESULT_COMMENTS.SINGLE_STEP,
+    resultStatus: 'PASSED',
+    scenario: `The accreditation "${SCALE_TYPE}" in sentence case keeps the "${BoldScaleType.WEIGHBRIDGE_SHORT}" equivalence`,
+  },
+  {
+    accreditationDocuments: stubBaseAccreditationDocuments({
+      scaleTypeValue: BoldScaleType.ONBOARD_TRUCK_SCALE,
+    }),
+    massIDDocumentEvents: {
+      [WEIGHING]: createWeighingEvent(
+        mergeAttributes(validWeighingAttributes, [
+          [SCALE_TYPE, 'onboard truck scale'],
+        ]),
+      ),
+    },
+    resultComment: `${INVALID_RESULT_COMMENTS.SCALE_TYPE_MISMATCH(
+      'onboard truck scale',
+      BoldScaleType.ONBOARD_TRUCK_SCALE,
+    )} ${INVALID_RESULT_COMMENTS.SCALE_TYPE('onboard truck scale')}`,
+    resultStatus: 'FAILED',
+    scenario: `The "${SCALE_TYPE}" in all lowercase is not accepted`,
+  },
+  {
+    accreditationDocuments: stubBaseAccreditationDocuments({
+      scaleTypeValue: 'onboard truck scale' as BoldScaleType,
+    }),
+    massIDDocumentEvents: {
+      [WEIGHING]: createWeighingEvent(
+        mergeAttributes(validWeighingAttributes, [
+          [SCALE_TYPE, BoldScaleType.ONBOARD_TRUCK_SCALE],
+        ]),
+      ),
+    },
+    resultComment: INVALID_RESULT_COMMENTS.SCALE_TYPE_MISMATCH(
+      BoldScaleType.ONBOARD_TRUCK_SCALE,
+      'onboard truck scale',
+    ),
+    resultStatus: 'FAILED',
+    scenario: `The accreditation "${SCALE_TYPE}" in all lowercase does not match`,
+  },
+  {
     accreditationDocuments: stubBaseAccreditationDocuments(),
     massIDDocumentEvents: {
       [WEIGHING]: createWeighingEvent(
@@ -843,6 +924,18 @@ export const weighingTestCases: WeighingTestCase[] = [
     }),
     resultStatus: 'FAILED',
     scenario: `The two step "${WEIGHING}" event "${CONTAINER_CAPACITY}" attribute values do not match`,
+  },
+  {
+    accreditationDocuments: stubBaseAccreditationDocuments({
+      scaleTypeValue: twoStepScaleType,
+    }),
+    massIDDocumentEvents: createTwoStepWeighingEvents(
+      'Weighbridge (truck scale)' as BoldScaleType,
+      twoStepWeighingEventParticipant,
+    ),
+    resultComment: PASSED_RESULT_COMMENTS.TWO_STEP,
+    resultStatus: 'PASSED',
+    scenario: `The two step "${WEIGHING}" events accept the scale type in sentence case`,
   },
   {
     accreditationDocuments: stubBaseAccreditationDocuments({

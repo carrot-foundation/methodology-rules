@@ -1,4 +1,8 @@
-import { getNonEmptyString, isNonEmptyString } from './string.helpers';
+import {
+  findCanonicalValue,
+  getNonEmptyString,
+  isNonEmptyString,
+} from './string.helpers';
 
 describe('string helpers', () => {
   describe('isNonEmptyString', () => {
@@ -26,6 +30,31 @@ describe('string helpers', () => {
 
     it('should return undefined if the value is not a string', () => {
       expect(getNonEmptyString(123)).toBe(undefined);
+    });
+  });
+
+  describe('findCanonicalValue', () => {
+    const canonicalValues = ['First Sample Value', 'Second (Other Sample)'];
+
+    it.each([
+      ['First Sample Value', 'First Sample Value'],
+      ['First sample value', 'First Sample Value'],
+      ['Second (other sample)', 'Second (Other Sample)'],
+    ])('should resolve "%s" to "%s"', (value, expected) => {
+      expect(findCanonicalValue(value, canonicalValues)).toBe(expected);
+    });
+
+    it.each([
+      'first sample value',
+      'FIRST SAMPLE VALUE',
+      'First Sample value',
+      ' First sample value',
+      'Unknown value',
+      '',
+      undefined,
+      123,
+    ])('should return undefined for %j', (value) => {
+      expect(findCanonicalValue(value, canonicalValues)).toBeUndefined();
     });
   });
 });
