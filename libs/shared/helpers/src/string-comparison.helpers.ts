@@ -74,7 +74,7 @@ const deduplicateConsecutiveTokens = (tokens: string[]): string[] => {
 };
 
 const KILOMETER_MARKER_PATTERN =
-  /(?<![\p{L}_])km\.?\s*((?:[^\p{L}\p{N}\s][^\p{L}\p{N}]*)?\d(?:[\d.+]|[-,](?=\d))*)/giu;
+  /(?<![\p{L}_])km\.?\s*((?:[^\p{L}\p{N}\s][^\p{L}\p{N}]*)?\d(?:[\d.+]|[-,/](?=\d))*)/giu;
 
 const SPACED_METER_OFFSET_PATTERN =
   /(?<![\p{L}_])(km\.?\s*\d+)\s*\+\s*(\d{1,3})\s*(?:m|mts?|metros)(?![\p{L}\p{N}])\.?/giu;
@@ -89,6 +89,7 @@ const KILOMETER_RANGE_PATTERN =
 
 interface KilometerMarkers {
   distances: string[];
+  hasCompactStretch: boolean;
   invalid: boolean;
   isRange: boolean;
   isWholeKilometer: boolean;
@@ -106,7 +107,9 @@ const normalizeKilometerMarkers = (address: string): KilometerMarkers => {
     KILOMETER_MARKER_PATTERN,
     (marker: string, notation: string, offset: number): string => {
       const trimmedNotation = notation.replace(/[,.]$/, '');
-      const distance = /^(\d+)(?:([.,+])(\d{1,3}))?$/.exec(trimmedNotation);
+      const distance = /^(\d+)(?:([.,+])(\d{1,3})|[/-](\d+))?$/.exec(
+        trimmedNotation,
+      );
 
       const remainder = value.slice(offset + marker.length);
 
@@ -122,6 +125,14 @@ const normalizeKilometerMarkers = (address: string): KilometerMarkers => {
       }
 
       const kilometers = stripLeadingZeros(distance[1]!);
+      const stretchEnd = distance[4];
+
+      if (stretchEnd !== undefined) {
+        distances.push(`${kilometers}/${stripLeadingZeros(stretchEnd)}`);
+
+        return marker;
+      }
+
       const fraction = distance[3] ?? '';
       const meters =
         distance[2] === '+'
@@ -141,13 +152,18 @@ const normalizeKilometerMarkers = (address: string): KilometerMarkers => {
   );
 
   const distinctDistances = new Set(distances).size;
+  const hasCompactStretch = distances.some((distance) =>
+    distance.includes('/'),
+  );
   const isRange =
+    !hasCompactStretch &&
     distinctDistances === 2 &&
     distances.length === 2 &&
     KILOMETER_RANGE_PATTERN.test(value);
 
   return {
     distances: deduplicateConsecutiveTokens(distances),
+    hasCompactStretch,
     invalid: invalidMarkers.length > 0 || (distinctDistances > 1 && !isRange),
     isRange,
     isWholeKilometer: !hasFraction,
@@ -179,6 +195,11 @@ const kilometerMarkersMatch = (
   a: KilometerMarkers,
   b: KilometerMarkers,
 ): boolean => {
+  // Compact stretches require both endpoints on each side.
+  if (a.hasCompactStretch || b.hasCompactStretch) {
+    return a.distances.join(' ') === b.distances.join(' ');
+  }
+
   if (a.distances.length === 0 || b.distances.length === 0) {
     return true;
   }
@@ -538,13 +559,22 @@ export const isAddressMatch = (
 ): { isMatch: boolean; score: number } => {
   const kilometersA = normalizeKilometerMarkers(a);
   const kilometersB = normalizeKilometerMarkers(b);
+  const kilometersMatch =
+    !kilometersA.invalid &&
+    !kilometersB.invalid &&
+    kilometerMarkersMatch(kilometersA, kilometersB);
   const hasKilometerMarker =
     kilometersA.distances.length > 0 || kilometersB.distances.length > 0;
   // A stretch's distances are compared as markers, so its km numbers must not count as missing words.
   const comparedKilometers =
     kilometersA.distances.length > 0 && kilometersB.distances.length > 0;
+  const comparedCompactStretch =
+    kilometersMatch &&
+    kilometersA.hasCompactStretch &&
+    kilometersB.hasCompactStretch;
   const comparedStretch =
-    comparedKilometers && (kilometersA.isRange || kilometersB.isRange);
+    comparedKilometers &&
+    (kilometersA.isRange || kilometersB.isRange || comparedCompactStretch);
   const tokensOf = (value: string): string[] =>
     normalizeAddress(
       comparedStretch ? withoutKilometerDistances(value) : value,
@@ -568,11 +598,7 @@ export const isAddressMatch = (
   const score = diceCoefficient(normalizedA, normalizedB);
 
   // Kilometer distances cannot use the street-number OCR repetition tolerance.
-  if (
-    kilometersA.invalid ||
-    kilometersB.invalid ||
-    !kilometerMarkersMatch(kilometersA, kilometersB)
-  ) {
+  if (!kilometersMatch) {
     return { isMatch: false, score };
   }
 
