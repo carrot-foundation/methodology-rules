@@ -1,6 +1,7 @@
 import type { RenderedRuleFinding } from '@carrot-fndn/shared/rule/result';
 
 import {
+  findCanonicalValue,
   getOrDefault,
   isNil,
   isNonEmptyString,
@@ -460,14 +461,23 @@ const validators: Record<string, Validator> = {
       };
     }
 
+    const scaleTypes = Object.values(BoldScaleType);
+    const scaleType = findCanonicalValue(values.scaleType, scaleTypes);
+    const accreditationScaleType = findCanonicalValue(
+      values.accreditationScaleType,
+      scaleTypes,
+    );
+
     const normalizeScaleType = (value: unknown): string =>
       String(value) === BoldScaleType.WEIGHBRIDGE
         ? BoldScaleType.WEIGHBRIDGE_SHORT
         : String(value);
 
     if (
-      normalizeScaleType(values.scaleType) !==
-      normalizeScaleType(values.accreditationScaleType)
+      normalizeScaleType(scaleType ?? values.scaleType) !==
+      normalizeScaleType(
+        accreditationScaleType ?? values.accreditationScaleType,
+      )
     ) {
       errors.push(
         WEIGHING_FINDINGS.render(
@@ -478,9 +488,7 @@ const validators: Record<string, Validator> = {
       );
     }
 
-    if (
-      !(Object.values(BoldScaleType) as unknown[]).includes(values.scaleType)
-    ) {
+    if (!scaleType) {
       errors.push(
         WEIGHING_FINDINGS.render('INVALID.SCALE_TYPE', values.scaleType),
       );
@@ -488,8 +496,8 @@ const validators: Record<string, Validator> = {
 
     if (
       isTwoStep === true &&
-      values.scaleType !== BoldScaleType.WEIGHBRIDGE &&
-      values.scaleType !== BoldScaleType.WEIGHBRIDGE_SHORT
+      scaleType !== BoldScaleType.WEIGHBRIDGE &&
+      scaleType !== BoldScaleType.WEIGHBRIDGE_SHORT
     ) {
       errors.push(
         WEIGHING_FINDINGS.render(
