@@ -1,4 +1,6 @@
-import { type AxiosInstance } from 'axios';
+import { type AxiosInstance, create as createAxios } from 'axios';
+import { once } from 'node:events';
+import { createServer, type IncomingHttpHeaders } from 'node:http';
 
 import { AwsHttpService } from './aws-http.service';
 import * as awsHelpers from './aws-http.service.helpers';
@@ -33,6 +35,58 @@ describe('HttpService', () => {
   });
 
   describe('post', () => {
+    it('should send the signed body and headers through the Node transport', async () => {
+      const receiveHeaders = vi.fn<(headers: IncomingHttpHeaders) => void>();
+      const server = createServer((request, response) => {
+        receiveHeaders(request.headers);
+        request.pipe(response);
+      }).listen(0, 'localhost');
+
+      await once(server, 'listening');
+
+      try {
+        const address = server.address();
+
+        if (!address || typeof address === 'string') {
+          throw new Error('Expected a local TCP address');
+        }
+
+        const body = '{"match": {"key":"value"}}';
+        const headers = {
+          authorization: 'synthetic-signature',
+          'content-type': 'application/json',
+          host: 'audit.example',
+        };
+        vi.mocked(awsHelpers.signRequest).mockResolvedValueOnce({
+          body,
+          headers,
+          hostname: 'audit.example',
+          method: 'POST',
+          path: '/documents/check-duplicates',
+          protocol: 'https',
+        });
+
+        const httpService = new AwsHttpService(
+          createAxios({ proxy: false, responseType: 'text' }),
+        );
+
+        await expect(
+          httpService['post'](
+            `http://localhost:${address.port}/documents/check-duplicates`,
+            { match: { key: 'value' } },
+          ),
+        ).resolves.toBe(body);
+        expect(receiveHeaders).toHaveBeenCalledWith(
+          expect.objectContaining(headers),
+        );
+      } finally {
+        const closed = once(server, 'close');
+
+        server.close();
+        await closed;
+      }
+    });
+
     it('should successfully make a POST request', async () => {
       const mockResponse = { success: true };
 

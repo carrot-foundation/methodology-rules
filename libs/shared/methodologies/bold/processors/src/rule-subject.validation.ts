@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { BaseProcessorErrors } from './base-processor.errors';
 
-export function validateRuleSubjectOrThrow<TSchema extends z.ZodTypeAny>({
+export function validateRuleSubjectOrThrow<TSchema extends z.ZodType>({
   errors,
   input,
   schema,

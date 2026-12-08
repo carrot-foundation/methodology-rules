@@ -11,20 +11,20 @@ importers:
         specifier: 5.2.0
         version: 5.2.0
       '@aws-sdk/client-cloudwatch':
-        specifier: 3.1014.0
-        version: 3.1014.0
+        specifier: 3.1185.0
+        version: 3.1185.0
       '@aws-sdk/client-s3':
-        specifier: 3.1014.0
-        version: 3.1014.0
+        specifier: 3.1185.0
+        version: 3.1185.0
       '@aws-sdk/client-sts':
-        specifier: 3.1014.0
-        version: 3.1014.0
+        specifier: 3.1185.0
+        version: 3.1185.0
       '@aws-sdk/client-textract':
-        specifier: 3.1014.0
-        version: 3.1014.0
+        specifier: 3.1185.0
+        version: 3.1185.0
       '@aws-sdk/credential-providers':
-        specifier: 3.1014.0
-        version: 3.1014.0
+        specifier: 3.1185.0
+        version: 3.1185.0
       '@commander-js/extra-typings':
         specifier: 14.0.0
         version: 14.0.0(commander@14.0.3)
@@ -44,11 +44,11 @@ importers:
         specifier: 7.120.4
         version: 7.120.4
       '@smithy/signature-v4':
-        specifier: 5.3.12
-        version: 5.3.12
+        specifier: 5.7.6
+        version: 5.7.6
       axios:
-        specifier: 1.13.6
-        version: 1.13.6(debug@4.4.3(supports-color@10.2.2))
+        specifier: 1.22.0
+        version: 1.22.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       bignumber.js:
         specifier: 10.0.2
         version: 10.0.2
@@ -80,8 +80,8 @@ importers:
         specifier: 1.9.1
         version: 1.9.1
       zod:
-        specifier: 4.3.6
-        version: 4.3.6
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@codecov/webpack-plugin':
         specifier: 1.9.1
@@ -106,31 +106,31 @@ importers:
         version: 10.3.0
       '@nx/eslint-plugin':
         specifier: 22.6.1
-        version: 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@typescript-eslint/parser@8.57.1(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3))(debug@4.4.3(supports-color@10.2.2))(eslint-config-prettier@10.1.8(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2)))(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)(typescript@5.9.3)
+        version: 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@typescript-eslint/parser@8.57.1(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3))(debug@4.4.3(supports-color@10.2.2))(eslint-config-prettier@10.1.8(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2)))(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3)
       '@nx/js':
         specifier: 22.6.1
-        version: 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)
+        version: 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)
       '@nx/linter':
         specifier: 19.8.4
         version: 19.8.4
       '@nx/node':
         specifier: 22.6.1
-        version: 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(@zkochan/js-yaml@0.0.7)(babel-plugin-macros@3.1.0)(debug@4.4.3(supports-color@10.2.2))(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)(ts-node@10.9.2(@swc/core@1.15.21)(@types/node@25.5.0)(typescript@5.9.3))(typescript@5.9.3)
+        version: 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(@zkochan/js-yaml@0.0.7)(babel-plugin-macros@3.1.0)(debug@4.4.3(supports-color@10.2.2))(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(ts-node@10.9.2(@swc/core@1.15.21)(@types/node@25.5.0)(typescript@5.9.3))(typescript@5.9.3)
       '@nx/powerpack-license':
         specifier: 5.0.2
         version: 5.0.2(debug@4.4.3(supports-color@10.2.2))
       '@nx/powerpack-s3-cache':
         specifier: 5.0.2
-        version: 5.0.2(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))
+        version: 5.0.2(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
       '@nx/vitest':
         specifier: 22.6.1
-        version: 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)(typescript@5.9.3)(vite@8.0.2(@types/node@25.5.0)(esbuild@0.27.4)(jiti@2.6.1)(less@4.5.1)(sass-embedded@1.98.0)(sass@1.98.0)(stylus@0.64.0(supports-color@10.2.2))(terser@5.46.1)(tsx@4.21.0)(yaml@2.8.3))(vitest@4.1.0(@opentelemetry/api@1.9.0)(@types/node@25.5.0)(vite@8.0.2(@types/node@25.5.0)(esbuild@0.27.4)(jiti@2.6.1)(less@4.5.1)(sass-embedded@1.98.0)(sass@1.98.0)(stylus@0.64.0(supports-color@10.2.2))(terser@5.46.1)(tsx@4.21.0)(yaml@2.8.3)))
+        version: 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3)(vite@8.0.2(@types/node@25.5.0)(esbuild@0.27.4)(jiti@2.6.1)(less@4.5.1)(sass-embedded@1.98.0)(sass@1.98.0)(stylus@0.64.0(supports-color@10.2.2))(terser@5.46.1)(tsx@4.21.0)(yaml@2.8.3))(vitest@4.1.0(@opentelemetry/api@1.9.0)(@types/node@25.5.0)(vite@8.0.2(@types/node@25.5.0)(esbuild@0.27.4)(jiti@2.6.1)(less@4.5.1)(sass-embedded@1.98.0)(sass@1.98.0)(stylus@0.64.0(supports-color@10.2.2))(terser@5.46.1)(tsx@4.21.0)(yaml@2.8.3)))
       '@nx/webpack':
         specifier: 22.6.1
-        version: 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(csso@5.0.5)(debug@4.4.3(supports-color@10.2.2))(esbuild@0.27.4)(lightningcss@1.32.0)(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)(typescript@5.9.3)
+        version: 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(csso@5.0.5)(debug@4.4.3(supports-color@10.2.2))(esbuild@0.27.4)(lightningcss@1.32.0)(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3)
       '@smithy/util-stream':
-        specifier: 4.5.20
-        version: 4.5.20
+        specifier: 4.8.2
+        version: 4.8.2
       '@swc-node/register':
         specifier: 1.11.1
         version: 1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3)
@@ -253,7 +253,7 @@ importers:
         version: 8.0.1(npm-package-json-lint@9.1.0(supports-color@10.2.2)(typescript@5.9.3))
       nx:
         specifier: 22.6.1
-        version: 22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))
+        version: 22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       prettier:
         specifier: 3.8.1
         version: 3.8.1
@@ -289,7 +289,7 @@ importers:
         version: 4.1.0(@opentelemetry/api@1.9.0)(@types/node@25.5.0)(vite@8.0.2(@types/node@25.5.0)(esbuild@0.27.4)(jiti@2.6.1)(less@4.5.1)(sass-embedded@1.98.0)(sass@1.98.0)(stylus@0.64.0(supports-color@10.2.2))(terser@5.46.1)(tsx@4.21.0)(yaml@2.8.3))
       zocker:
         specifier: 3.0.0
-        version: 3.0.0(zod@4.3.6)
+        version: 3.0.0(zod@4.6.7)
 
 packages:
   '@actions/core@1.11.1':
@@ -372,10 +372,17 @@ packages:
         integrity: sha512-4RkU9EsI6ZpBve5fseQlGNUWKMa1RLPQ1dnjnQoe07ldfIzcsGb5hC5W0Dm7u423KWzawlrpbjXBrXCEv9zazQ==,
       }
 
-  '@aws-sdk/client-cloudwatch@3.1014.0':
+  '@aws-sdk/checksums@3.1002.8':
     resolution:
       {
-        integrity: sha512-8B22fb13ZkMbVDfxjNbS2zf++iZiYm12y1fvJW5WwRY8at3Ecob288MjhQuP5fo/tz8+jz4VYQBejRaCoA8X9A==,
+        integrity: sha512-ZyhZXsDqSDjJaOeg5w22mjeJK0bb9W2zWURxyDBCBxO1IoaAmKfZtbldEsjZn4TdCYojcfTP2Ei/4gBmma9RzA==,
+      }
+    engines: { node: '>=20.0.0' }
+
+  '@aws-sdk/client-cloudwatch@3.1185.0':
+    resolution:
+      {
+        integrity: sha512-9LnD3BNI9nUbp3hWAzhzNgbi23I1msY1uqASUbJ+wz+5Bfh+v5pxsHYSE6kU/f0WI5mwl9wlywVf3xV0AaDFtw==,
       }
     engines: { node: '>=20.0.0' }
 
@@ -386,13 +393,6 @@ packages:
       }
     engines: { node: '>=20.0.0' }
 
-  '@aws-sdk/client-cognito-identity@3.1014.0':
-    resolution:
-      {
-        integrity: sha512-NvNThzNvdKigwy9gNQnipeefydZ1HGU1kReXl5FPMxclzNgYB0IzwmJSW0mXICdd7PWARUblcfz72LeoOyXs0A==,
-      }
-    engines: { node: '>=20.0.0' }
-
   '@aws-sdk/client-s3@3.1000.0':
     resolution:
       {
@@ -400,24 +400,24 @@ packages:
       }
     engines: { node: '>=20.0.0' }
 
-  '@aws-sdk/client-s3@3.1014.0':
+  '@aws-sdk/client-s3@3.1185.0':
     resolution:
       {
-        integrity: sha512-0XLrOT4Cm3NEhhiME7l/8LbTXS4KdsbR4dSrY207KNKTcHLLTZ9EXt4ZpgnTfLvWQF3pGP2us4Zi1fYLo0N+Ow==,
+        integrity: sha512-bKxPVMUeCJjCp6laUWj31+cczGKNwSOOZ9Nmdcw5bkLRVo9nQ6XhLBNpypfgBIbF//Eta9xj9xQVKTNjRhF5Hw==,
       }
     engines: { node: '>=20.0.0' }
 
-  '@aws-sdk/client-sts@3.1014.0':
+  '@aws-sdk/client-sts@3.1185.0':
     resolution:
       {
-        integrity: sha512-kRul8psoJJeXm80FVcfMMfj/fT+taG0cVG15o2dJudQ0iBE5tg7GHYQ3s4WPPnWxzQkgDZf7J2bEIzTYyjmOSg==,
+        integrity: sha512-Wc29fe/G5XVPynrQz9PpzcUOWHnWQPRlgWZkRnTzkmw5oePof6PAIEQUwLl6zuvbY5fesfsWzXRYanQ/F/bzAw==,
       }
     engines: { node: '>=20.0.0' }
 
-  '@aws-sdk/client-textract@3.1014.0':
+  '@aws-sdk/client-textract@3.1185.0':
     resolution:
       {
-        integrity: sha512-go4Wsbz6UrrtbsEMT0urj/zESL9CJ36B6cOMf+WxgOr3qUq/40+hLO30BtIN5C9psyAMVGgNi6Wv9abaejuezQ==,
+        integrity: sha512-pFeRGcuspSiRwM5KxAEKLCicO9dcnE88l3FZtb0vDNBuTtT393ucgpDQFqOA8j9kop0GoDbkjkF/H66oQ3XgsQ==,
       }
     engines: { node: '>=20.0.0' }
 
@@ -425,6 +425,13 @@ packages:
     resolution:
       {
         integrity: sha512-aoJncvD1XvloZ9JLnKqTRL9dBy+Szkryoag9VT+V1TqsuUgIxV9cnBVM/hrDi2vE8bDqLiDR8nirdRcCdtJu0w==,
+      }
+    engines: { node: '>=20.0.0' }
+
+  '@aws-sdk/core@3.981.3':
+    resolution:
+      {
+        integrity: sha512-lJO8Trx8KKaI6Q75Zl1tvi/HcCtVCJOse1OJ3pZJGu5U0Ud73ATw++5ZfExfBJTNlkhu0UspaF6jbkT9ueeTdQ==,
       }
     engines: { node: '>=20.0.0' }
 
@@ -442,10 +449,10 @@ packages:
       }
     engines: { node: '>=20.0.0' }
 
-  '@aws-sdk/credential-provider-cognito-identity@3.972.16':
+  '@aws-sdk/credential-provider-cognito-identity@3.972.86':
     resolution:
       {
-        integrity: sha512-WLdg4ErAu1Zkf9uPKQFC+UryHjaLTXji5SyBF3pTtqbbYOQHIfmf9Gsvn5zFol1T4SOWE4nDc8entfBAkAVHYQ==,
+        integrity: sha512-vYH6n4TR6TFRFr1giXn+Jp72ATS6jj0KhKuRn8IU+jZ7Ts3SK9QD3o3wzl6bTwY/npHAEavPJpviG3amXYHv3w==,
       }
     engines: { node: '>=20.0.0' }
 
@@ -463,6 +470,13 @@ packages:
       }
     engines: { node: '>=20.0.0' }
 
+  '@aws-sdk/credential-provider-env@3.972.87':
+    resolution:
+      {
+        integrity: sha512-pNJu3e53eT3qE52CXQdWioYOOvc0GH/CaRMYTPPg9cayIVeEBnYpwcb6zuWgl6f17S+mwOSTjZW+9WiNUOsTvg==,
+      }
+    engines: { node: '>=20.0.0' }
+
   '@aws-sdk/credential-provider-http@3.972.21':
     resolution:
       {
@@ -474,6 +488,13 @@ packages:
     resolution:
       {
         integrity: sha512-4XZ3+Gu5DY8/n8zQFHBgcKTF7hWQl42G6CY9xfXVo2d25FM/lYkpmuzhYopYoPL1ITWkJ2OSBQfYEu5JRfHOhA==,
+      }
+    engines: { node: '>=20.0.0' }
+
+  '@aws-sdk/credential-provider-http@3.972.90':
+    resolution:
+      {
+        integrity: sha512-/LPa/r97SuTV7rmNn1T9oJAOlqi/okigvNp5I5S0LTHlJD6JSbG6tCev8ICew8HyzardwuHSOygXxDWDLLoLLQ==,
       }
     engines: { node: '>=20.0.0' }
 
@@ -491,6 +512,13 @@ packages:
       }
     engines: { node: '>=20.0.0' }
 
+  '@aws-sdk/credential-provider-ini@3.973.34':
+    resolution:
+      {
+        integrity: sha512-iB8gL3WvUMv9YVWedFTYPeDJGfOJL21lQ8ZKUe4F/j/crD0XSq6lyRHt7mFQVfesQU+cA1f/Y1YleBq5q8rHeQ==,
+      }
+    engines: { node: '>=20.0.0' }
+
   '@aws-sdk/credential-provider-login@3.972.21':
     resolution:
       {
@@ -502,6 +530,20 @@ packages:
     resolution:
       {
         integrity: sha512-OmE/pSkbMM3dCj1HdOnZ5kXnKK+R/Yz+kbBugraBecp0pGAs21eEURfQRz+1N2gzIHLVyGIP1MEjk/uSrFsngg==,
+      }
+    engines: { node: '>=20.0.0' }
+
+  '@aws-sdk/credential-provider-login@3.972.95':
+    resolution:
+      {
+        integrity: sha512-gD5ngHIHqFNjvNg/XHQoy1NHGgIELsGnMYvzs2QCmp4ngQ030hu6sGPRFrtXqophyde4TshHfzN+RF5WoUguYA==,
+      }
+    engines: { node: '>=20.0.0' }
+
+  '@aws-sdk/credential-provider-node@3.972.101':
+    resolution:
+      {
+        integrity: sha512-dYlRb0q3I8o8MUkU1t5RW6zJh4IHXmOT/swLkHEKOQPgufAqVIKLSMNMkD4pIejnXmBbbnaezT4AC9RjRlP+nQ==,
       }
     engines: { node: '>=20.0.0' }
 
@@ -526,6 +568,13 @@ packages:
       }
     engines: { node: '>=20.0.0' }
 
+  '@aws-sdk/credential-provider-process@3.972.87':
+    resolution:
+      {
+        integrity: sha512-TTZ7LLiX5Rytc7N/vulzIoPBEcDxWZQxbo2Ij+GKl0SBjedAFCEtz4rytIsWonW7rk5vmHA0bEYkBFDI2GXcRg==,
+      }
+    engines: { node: '>=20.0.0' }
+
   '@aws-sdk/credential-provider-sso@3.972.21':
     resolution:
       {
@@ -537,6 +586,13 @@ packages:
     resolution:
       {
         integrity: sha512-APUccADuYPLL0f2htpM8Z4czabSmHOdo4r41W6lKEZdy++cNJ42Radqy6x4TopENzr3hR6WYMyhiuiqtbf/nAA==,
+      }
+    engines: { node: '>=20.0.0' }
+
+  '@aws-sdk/credential-provider-sso@3.973.31':
+    resolution:
+      {
+        integrity: sha512-S81T7/nz97/umklJnIBmfIkidSeSaCnKPt9gu9/hlMk32irizjkdIXjkYlxE7kKDHKF5C3CZW6KoBLJqGnE4ag==,
       }
     engines: { node: '>=20.0.0' }
 
@@ -554,6 +610,13 @@ packages:
       }
     engines: { node: '>=20.0.0' }
 
+  '@aws-sdk/credential-provider-web-identity@3.972.93':
+    resolution:
+      {
+        integrity: sha512-77+EJoxk3zV3osIHq3jpMDdwnqlx24xuT2GQ+QPYaudRekXcQ6tdJho4E93eLDig0DTyXtzGxK+3HrOYXN4Y5w==,
+      }
+    engines: { node: '>=20.0.0' }
+
   '@aws-sdk/credential-providers@3.1000.0':
     resolution:
       {
@@ -561,10 +624,10 @@ packages:
       }
     engines: { node: '>=20.0.0' }
 
-  '@aws-sdk/credential-providers@3.1014.0':
+  '@aws-sdk/credential-providers@3.1185.0':
     resolution:
       {
-        integrity: sha512-2GM4JBB08RTwHPEVa9+AE+Q3mtyZyv+XS93rdlw5o/Emfu0nseDU6I72cbmKXcMnHXYEN+DdxEF/RvfnB0/GXw==,
+        integrity: sha512-mfuFeT9GHKfpDW7bnfWRXhEr6gTosUAmYXddKtXHjoJMoBPOHJHYBtXvn1JZNrW6GEWNO9W23n3Oyt2PqAzRzQ==,
       }
     engines: { node: '>=20.0.0' }
 
@@ -595,13 +658,6 @@ packages:
     resolution:
       {
         integrity: sha512-1MQ8czTjW8b8SpM+ZoQ0k5yD4rd19G9ALPlGgbFdRS7bwlm9ArxXWu2M22mUgSjsGJwzDkpV8e9tjUnre6adAw==,
-      }
-    engines: { node: '>=20.0.0' }
-
-  '@aws-sdk/middleware-flexible-checksums@3.974.3':
-    resolution:
-      {
-        integrity: sha512-fB7FNLH1+VPUs0QL3PLrHW+DD4gKu6daFgWtyq3R0Y0Lx8DLZPvyGAxCZNFBxH+M2xt9KvBJX6USwjuqvitmCQ==,
       }
     engines: { node: '>=20.0.0' }
 
@@ -640,10 +696,10 @@ packages:
       }
     engines: { node: '>=20.0.0' }
 
-  '@aws-sdk/middleware-sdk-s3@3.972.23':
+  '@aws-sdk/middleware-sdk-s3@3.972.93':
     resolution:
       {
-        integrity: sha512-50QgHGPQAb2veqFOmTF1A3GsAklLHZXL47KbY35khIkfbXH5PLvqpEc/gOAEBPj/yFxrlgxz/8mqWcWTNxBkwQ==,
+        integrity: sha512-9vyucsc8JyOGezLAlaD2ylqADBqKTk6L9xgZpKxWonepXSYnn1PxblM1+z16YAbxtPJp4xjbteyXBBH5Y1CxEA==,
       }
     engines: { node: '>=20.0.0' }
 
@@ -675,6 +731,13 @@ packages:
       }
     engines: { node: '>=20.0.0' }
 
+  '@aws-sdk/nested-clients@3.998.6':
+    resolution:
+      {
+        integrity: sha512-e9lyMp9sAlqvgrg6MAx01f0ydpVeXNAKFVLFnnX6yqj9PF2QhHv9kSFilJBKDUD++qJITCMl7MohN98FbOjPRQ==,
+      }
+    engines: { node: '>=20.0.0' }
+
   '@aws-sdk/region-config-resolver@3.972.9':
     resolution:
       {
@@ -682,10 +745,10 @@ packages:
       }
     engines: { node: '>=20.0.0' }
 
-  '@aws-sdk/signature-v4-multi-region@3.996.11':
+  '@aws-sdk/signature-v4-multi-region@3.996.53':
     resolution:
       {
-        integrity: sha512-SKgZY7x6AloLUXO20FJGnkKJ3a6CXzNDt6PYs2yqoPzgU0xKWcUoGGJGEBTsfM5eihKW42lbwp+sXzACLbSsaA==,
+        integrity: sha512-Qsy2NibCVCoacZk3thQzWJ9OIsec64cCRhH+6vO/ugqty71Km/w+vnqX4dcJzj6ExaTmE4C1t6qei8Xg6I0W7w==,
       }
     engines: { node: '>=20.0.0' }
 
@@ -710,10 +773,24 @@ packages:
       }
     engines: { node: '>=20.0.0' }
 
+  '@aws-sdk/token-providers@3.1185.0':
+    resolution:
+      {
+        integrity: sha512-9fVb5fMD/AFPbI/SKmC4hkt7JtjAvLPrx8GyUOz3x2Zth4rROGdABE4YID4RMEWBjL5yrxdTohXFwrSt6OvrAw==,
+      }
+    engines: { node: '>=20.0.0' }
+
   '@aws-sdk/types@3.973.6':
     resolution:
       {
         integrity: sha512-Atfcy4E++beKtwJHiDln2Nby8W/mam64opFPTiHEqgsthqeydFS1pY+OUlN1ouNOmf8ArPU/6cDS65anOP3KQw==,
+      }
+    engines: { node: '>=20.0.0' }
+
+  '@aws-sdk/types@3.975.2':
+    resolution:
+      {
+        integrity: sha512-i5x3rnVFwM3ILVRDwCYDEFME/ij1peaqXyS0QiQprTMlUSkjIDp/YQ54KvUkKSjowovJstHVkqafog25RzfTTg==,
       }
     engines: { node: '>=20.0.0' }
 
@@ -763,10 +840,24 @@ packages:
       }
     engines: { node: '>=20.0.0' }
 
+  '@aws-sdk/xml-builder@3.972.44':
+    resolution:
+      {
+        integrity: sha512-X3QR1tGXXyvaN3KXkFK+B6w9z26E7aiZsqleqCI6jY9g2Byajrindz8ogVvpfgsrBbmM5myvaWZmFSbtIImBIQ==,
+      }
+    engines: { node: '>=20.0.0' }
+
   '@aws/lambda-invoke-store@0.2.4':
     resolution:
       {
         integrity: sha512-iY8yvjE0y651BixKNPgmv1WrQc+GZ142sb0z4gYnChDDY2YqI4P/jsSopBWrKfAt7LOJAkOXt7rC/hms+WclQQ==,
+      }
+    engines: { node: '>=18.0.0' }
+
+  '@aws/lambda-invoke-store@0.3.0':
+    resolution:
+      {
+        integrity: sha512-sl4Bm6yiMNYrZKkqqDFWN0UfnWhlS8ivKxrYl+6t0gCLrqr8y3B2IqZZbFRkfaVVp7C/baApyh71P+LeE1A2sQ==,
       }
     engines: { node: '>=18.0.0' }
 
@@ -5041,10 +5132,24 @@ packages:
       }
     engines: { node: '>=18.0.0' }
 
+  '@smithy/core@3.42.0':
+    resolution:
+      {
+        integrity: sha512-qyh3zXvxCWOLWa6cyQEsyEDDIwUoBExz6cp5Aj2LOwbO3mgrFB8POL0wggbCXRrUt7gRDkgmVH3w2TP/UBiuFA==,
+      }
+    engines: { node: '>=18.0.0' }
+
   '@smithy/credential-provider-imds@4.2.12':
     resolution:
       {
         integrity: sha512-cr2lR792vNZcYMriSIj+Um3x9KWrjcu98kn234xA6reOAFMmbRpQMOv8KPgEmLLtx3eldU6c5wALKFqNOhugmg==,
+      }
+    engines: { node: '>=18.0.0' }
+
+  '@smithy/credential-provider-imds@4.6.0':
+    resolution:
+      {
+        integrity: sha512-cqIzl6UkKl2O/KvGhO0Ebgq72POAsYp6n65n5Zh2CtCCcCaMsaG0D8f58j0uI/M7YlYn9Lplc6e/jtQzCc/bOA==,
       }
     engines: { node: '>=18.0.0' }
 
@@ -5087,6 +5192,13 @@ packages:
     resolution:
       {
         integrity: sha512-T4jFU5N/yiIfrtrsb9uOQn7RdELdM/7HbyLNr6uO/mpkj1ctiVs7CihVr51w4LyQlXWDpXFn4BElf1WmQvZu/A==,
+      }
+    engines: { node: '>=18.0.0' }
+
+  '@smithy/fetch-http-handler@5.8.1':
+    resolution:
+      {
+        integrity: sha512-h8BdMUrUBhMhMaeK7QqAdINRZezCGuYOCpcOZZ1ewxbHST9rdTd09xwNpvLTYfzDRehxQiReK4SKbdYZxBA+ew==,
       }
     engines: { node: '>=18.0.0' }
 
@@ -5139,10 +5251,10 @@ packages:
       }
     engines: { node: '>=18.0.0' }
 
-  '@smithy/middleware-compression@4.3.41':
+  '@smithy/middleware-compression@4.6.2':
     resolution:
       {
-        integrity: sha512-lJ/yTWaPQZfvT5GJUgGpjjmG4ZgNhlPmvAN+SfQKcsNBApY+CaW2vg/x7GhsD3g/liKlo7suMAAZNK5RVQ9OIQ==,
+        integrity: sha512-Q9d+luiRjyHT6kCL/9NyGpdZJgodh4vtvfHC6H8SqoVKrV2k9RoyI9/IloVfdCYks3/2DIi7BsYYLcda5KZS0A==,
       }
     engines: { node: '>=18.0.0' }
 
@@ -5185,6 +5297,13 @@ packages:
     resolution:
       {
         integrity: sha512-tr2oKX2xMcO+rBOjobSwVAkV05SIfUKz8iI53rzxEmgW3GOOPOv0UioSDk+J8OpRQnpnhsO3Af6IEBabQBVmiw==,
+      }
+    engines: { node: '>=18.0.0' }
+
+  '@smithy/node-http-handler@4.14.2':
+    resolution:
+      {
+        integrity: sha512-i1uORV1v3qBqP43ayRKzIdm1q5x14tf8N4Dd06/QUX1Szm6VxHMrTsu20X5E63UFsaNZCRjI4SXG0jDmqYa+3w==,
       }
     engines: { node: '>=18.0.0' }
 
@@ -5237,10 +5356,10 @@ packages:
       }
     engines: { node: '>=18.0.0' }
 
-  '@smithy/signature-v4@5.3.12':
+  '@smithy/signature-v4@5.7.6':
     resolution:
       {
-        integrity: sha512-B/FBwO3MVOL00DaRSXfXfa/TRXRheagt/q5A2NM13u7q+sHS59EOVGQNfG7DkmVtdQm5m3vOosoKAXSqn/OEgw==,
+        integrity: sha512-pUD4rYByPT0JzealoFbIO5XkyeJxYjrXCjMAdKL16pOKH4aVIY3PnD3RUfWrHv0/NLxQDV4r/uS6RVDdB3sANw==,
       }
     engines: { node: '>=18.0.0' }
 
@@ -5250,11 +5369,21 @@ packages:
         integrity: sha512-q3gqnwml60G44FECaEEsdQMplYhDMZYCtYhMCzadCnRnnHIobZJjegmdoUo6ieLQlPUzvrMdIJUpx6DoPmzANQ==,
       }
     engines: { node: '>=18.0.0' }
+    deprecated: |-
+      Deprecated due to a bug in custom logger data redaction. Upgrade to the latest version. If you used a custom logger with
+        this version, review your logs and rotate any credentials or other secrets. See https://github.com/aws/aws-sdk-js-v3/issues/8393.
 
   '@smithy/types@4.13.1':
     resolution:
       {
         integrity: sha512-787F3yzE2UiJIQ+wYW1CVg2odHjmaWLGksnKQHUrK/lYZSEcy1msuLVvxaR/sI2/aDe9U+TBuLsXnr3vod1g0g==,
+      }
+    engines: { node: '>=18.0.0' }
+
+  '@smithy/types@4.21.0':
+    resolution:
+      {
+        integrity: sha512-4zXqqxCPZFUQ5ByaqaCrMCiaKo2aJ7df05sVEy+hdWMtDzNXIkPoy8S0ZpgYZSrBAii/3YtLAAkfq92lNeEd0g==,
       }
     engines: { node: '>=18.0.0' }
 
@@ -5349,10 +5478,10 @@ packages:
       }
     engines: { node: '>=18.0.0' }
 
-  '@smithy/util-stream@4.5.20':
+  '@smithy/util-stream@4.8.2':
     resolution:
       {
-        integrity: sha512-4yXLm5n/B5SRBR2p8cZ90Sbv4zL4NKsgxdzCzp/83cXw2KxLEumt5p+GAVyRNZgQOSrzXn9ARpO0lUe8XSlSDw==,
+        integrity: sha512-R+S7jmu8VdbtOygMUSIGfkmOBp0SowT8+8LZdk21oXdmmKfN4G/bwN5IGIi0UH3RwWc9KJWDH1Dzm45DClyUvw==,
       }
     engines: { node: '>=18.0.0' }
 
@@ -6396,6 +6525,13 @@ packages:
       }
     engines: { node: '>= 10.0.0' }
 
+  agent-base@6.0.2:
+    resolution:
+      {
+        integrity: sha512-RZNwNclF7+MS/8bDg70amg32dyeZGZxiDuQmZxKLAlQjr3jGyLx+4Kkk58UO7D2QdgFIQCovuSuZESne6RG6XQ==,
+      }
+    engines: { node: '>= 6.0.0' }
+
   ajv-errors@1.0.1:
     resolution:
       {
@@ -6714,6 +6850,7 @@ packages:
       {
         integrity: sha512-aR99oXhpEDGo0UuAlYcn2iGRds30k366Zfa05XWScR9QaQD4JYiP3/1Qt1u7YlefUOK+cn0CcwoL1oefavQUlQ==,
       }
+    deprecated: axios-retry is no longer maintained. See https://github.com/softonic/axios-retry for alternatives.
     peerDependencies:
       axios: 0.x || 1.x
 
@@ -6721,6 +6858,12 @@ packages:
     resolution:
       {
         integrity: sha512-ChTCHMouEe2kn713WHbQGcuYrr6fXTBiu460OTwWrWob16g1bXn4vtz07Ope7ewMozJAnEquLk5lWQWtBig9DQ==,
+      }
+
+  axios@1.22.0:
+    resolution:
+      {
+        integrity: sha512-lVasoE0YvI6ep7jo1dAsukB7lV6VO7uqQZv03ylIc4g7Y2Vamnl0Fim+EBPgp24gUPgqbDXRAMvynAW4KK119g==,
       }
 
   axobject-query@4.1.0:
@@ -9017,10 +9160,10 @@ packages:
       picomatch:
         optional: true
 
-  fflate@0.8.1:
+  fflate@0.8.3:
     resolution:
       {
-        integrity: sha512-/exOvEuc+/iaUm105QIiOt4LpBdMTWsXxqR0HDF35vx3fmaKzw7354gTilCh5rkzEt8WYyG//ku3h3nRmd7CHQ==,
+        integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==,
       }
 
   figures@3.2.0:
@@ -9124,6 +9267,18 @@ packages:
       debug:
         optional: true
 
+  follow-redirects@1.16.3:
+    resolution:
+      {
+        integrity: sha512-toOSoqN6d51Wjf1aOFJYcoVv1aND9rj/CwjLU0Vz40oDuSpWDayCeKe4JpL5NL0WdFvoOOCI3BRo69HahjbR1A==,
+      }
+    engines: { node: '>=4.0' }
+    peerDependencies:
+      debug: '*'
+    peerDependenciesMeta:
+      debug:
+        optional: true
+
   for-each@0.3.5:
     resolution:
       {
@@ -9152,6 +9307,13 @@ packages:
     resolution:
       {
         integrity: sha512-8RipRLol37bNs2bhoV67fiTEvdTrbMUYcFTiy3+wuuOnUog2QBHCZWXDRijWQfAkhBj2Uf5UnVaiWwA5vdd82w==,
+      }
+    engines: { node: '>= 6' }
+
+  form-data@4.0.6:
+    resolution:
+      {
+        integrity: sha512-vKatAh4SlVfgbv+YtmhiRjhEMJsYpsG1Y2rMQtR+SVSbytsSD1YGzDIcrAJmdFec88u/+VoGmxnl+80gL1tRCQ==,
       }
     engines: { node: '>= 6' }
 
@@ -9542,6 +9704,13 @@ packages:
       }
     engines: { node: '>= 0.4' }
 
+  hasown@2.0.4:
+    resolution:
+      {
+        integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==,
+      }
+    engines: { node: '>= 0.4' }
+
   help-me@5.0.0:
     resolution:
       {
@@ -9636,6 +9805,13 @@ packages:
         integrity: sha512-7mz/721AbnJwIVbnaSv1Cz3Am0ZLT/UBwkC92VlxhXv/k/BBQfM2fXElQNC27BVGr0uwUpplYPQM9LnaBMR5NQ==,
       }
     engines: { node: '>=8.0.0' }
+
+  https-proxy-agent@5.0.1:
+    resolution:
+      {
+        integrity: sha512-dFcAjpTQFgoLMzC2VwU+C/CbS7uRL0lWmxDITmqm7C+7F0Odmj6s9l6alZc6AELXhrnggM2CeWSXHGOdX2YtwA==,
+      }
+    engines: { node: '>= 6' }
 
   husky@9.1.7:
     resolution:
@@ -11435,6 +11611,7 @@ packages:
         integrity: sha512-bJt3QxmisODFvlvD/fqaS1/zsxgJETA1mF2H7Lm2LJDXYh9TpQqYg3opCI9singOq9FJjSQNnEpFm+dUjlUMqw==,
       }
     engines: { node: '>=20.0.0', npm: '>=10.0.0' }
+    deprecated: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
     peerDependencies:
       npm-package-json-lint: ^9.0.0
 
@@ -14770,10 +14947,10 @@ packages:
         integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==,
       }
 
-  zod@4.3.6:
+  zod@4.6.7:
     resolution:
       {
-        integrity: sha512-rftlrkhHZOcjDwkGlnUtZZkvaPHCsDATp4pGpuOOMDaTdDDXF91wuVDJoWoPsKX/3YPQ5fHuF3STjcYyKr+Qhg==,
+        integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==,
       }
 
 snapshots:
@@ -14853,97 +15030,27 @@ snapshots:
       '@smithy/util-utf8': 2.3.0
       tslib: 2.8.1
 
-  '@aws-sdk/client-cloudwatch@3.1014.0':
+  '@aws-sdk/checksums@3.1002.8':
     dependencies:
-      '@aws-crypto/sha256-browser': 5.2.0
-      '@aws-crypto/sha256-js': 5.2.0
-      '@aws-sdk/core': 3.973.23
-      '@aws-sdk/credential-provider-node': 3.972.24
-      '@aws-sdk/middleware-host-header': 3.972.8
-      '@aws-sdk/middleware-logger': 3.972.8
-      '@aws-sdk/middleware-recursion-detection': 3.972.8
-      '@aws-sdk/middleware-user-agent': 3.972.24
-      '@aws-sdk/region-config-resolver': 3.972.9
-      '@aws-sdk/types': 3.973.6
-      '@aws-sdk/util-endpoints': 3.996.5
-      '@aws-sdk/util-user-agent-browser': 3.972.8
-      '@aws-sdk/util-user-agent-node': 3.973.10
-      '@smithy/config-resolver': 4.4.13
-      '@smithy/core': 3.23.12
-      '@smithy/fetch-http-handler': 5.3.15
-      '@smithy/hash-node': 4.2.12
-      '@smithy/invalid-dependency': 4.2.12
-      '@smithy/middleware-compression': 4.3.41
-      '@smithy/middleware-content-length': 4.2.12
-      '@smithy/middleware-endpoint': 4.4.27
-      '@smithy/middleware-retry': 4.4.44
-      '@smithy/middleware-serde': 4.2.15
-      '@smithy/middleware-stack': 4.2.12
-      '@smithy/node-config-provider': 4.3.12
-      '@smithy/node-http-handler': 4.5.0
-      '@smithy/protocol-http': 5.3.12
-      '@smithy/smithy-client': 4.12.7
-      '@smithy/types': 4.13.1
-      '@smithy/url-parser': 4.2.12
-      '@smithy/util-base64': 4.3.2
-      '@smithy/util-body-length-browser': 4.2.2
-      '@smithy/util-body-length-node': 4.2.3
-      '@smithy/util-defaults-mode-browser': 4.3.43
-      '@smithy/util-defaults-mode-node': 4.2.47
-      '@smithy/util-endpoints': 3.3.3
-      '@smithy/util-middleware': 4.2.12
-      '@smithy/util-retry': 4.2.12
-      '@smithy/util-utf8': 4.2.2
-      '@smithy/util-waiter': 4.2.13
+      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
-    transitivePeerDependencies:
-      - aws-crt
+
+  '@aws-sdk/client-cloudwatch@3.1185.0':
+    dependencies:
+      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/credential-provider-node': 3.972.101
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/middleware-compression': 4.6.2
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.21.0
+      tslib: 2.8.1
 
   '@aws-sdk/client-cognito-identity@3.1000.0':
-    dependencies:
-      '@aws-crypto/sha256-browser': 5.2.0
-      '@aws-crypto/sha256-js': 5.2.0
-      '@aws-sdk/core': 3.973.23
-      '@aws-sdk/credential-provider-node': 3.972.24
-      '@aws-sdk/middleware-host-header': 3.972.8
-      '@aws-sdk/middleware-logger': 3.972.8
-      '@aws-sdk/middleware-recursion-detection': 3.972.8
-      '@aws-sdk/middleware-user-agent': 3.972.24
-      '@aws-sdk/region-config-resolver': 3.972.9
-      '@aws-sdk/types': 3.973.6
-      '@aws-sdk/util-endpoints': 3.996.5
-      '@aws-sdk/util-user-agent-browser': 3.972.8
-      '@aws-sdk/util-user-agent-node': 3.973.10
-      '@smithy/config-resolver': 4.4.13
-      '@smithy/core': 3.23.12
-      '@smithy/fetch-http-handler': 5.3.15
-      '@smithy/hash-node': 4.2.12
-      '@smithy/invalid-dependency': 4.2.12
-      '@smithy/middleware-content-length': 4.2.12
-      '@smithy/middleware-endpoint': 4.4.27
-      '@smithy/middleware-retry': 4.4.44
-      '@smithy/middleware-serde': 4.2.15
-      '@smithy/middleware-stack': 4.2.12
-      '@smithy/node-config-provider': 4.3.12
-      '@smithy/node-http-handler': 4.5.0
-      '@smithy/protocol-http': 5.3.12
-      '@smithy/smithy-client': 4.12.7
-      '@smithy/types': 4.13.1
-      '@smithy/url-parser': 4.2.12
-      '@smithy/util-base64': 4.3.2
-      '@smithy/util-body-length-browser': 4.2.2
-      '@smithy/util-body-length-node': 4.2.3
-      '@smithy/util-defaults-mode-browser': 4.3.43
-      '@smithy/util-defaults-mode-node': 4.2.47
-      '@smithy/util-endpoints': 3.3.3
-      '@smithy/util-middleware': 4.2.12
-      '@smithy/util-retry': 4.2.12
-      '@smithy/util-utf8': 4.2.2
-      tslib: 2.8.1
-    transitivePeerDependencies:
-      - aws-crt
-
-  '@aws-sdk/client-cognito-identity@3.1014.0':
     dependencies:
       '@aws-crypto/sha256-browser': 5.2.0
       '@aws-crypto/sha256-js': 5.2.0
@@ -15040,160 +15147,49 @@ snapshots:
       '@smithy/util-endpoints': 3.3.3
       '@smithy/util-middleware': 4.2.12
       '@smithy/util-retry': 4.2.12
-      '@smithy/util-stream': 4.5.20
+      '@smithy/util-stream': 4.8.2
       '@smithy/util-utf8': 4.2.2
       '@smithy/util-waiter': 4.2.13
       tslib: 2.8.1
     transitivePeerDependencies:
       - aws-crt
 
-  '@aws-sdk/client-s3@3.1014.0':
+  '@aws-sdk/client-s3@3.1185.0':
     dependencies:
-      '@aws-crypto/sha1-browser': 5.2.0
-      '@aws-crypto/sha256-browser': 5.2.0
-      '@aws-crypto/sha256-js': 5.2.0
-      '@aws-sdk/core': 3.973.23
-      '@aws-sdk/credential-provider-node': 3.972.24
-      '@aws-sdk/middleware-bucket-endpoint': 3.972.8
-      '@aws-sdk/middleware-expect-continue': 3.972.8
-      '@aws-sdk/middleware-flexible-checksums': 3.974.3
-      '@aws-sdk/middleware-host-header': 3.972.8
-      '@aws-sdk/middleware-location-constraint': 3.972.8
-      '@aws-sdk/middleware-logger': 3.972.8
-      '@aws-sdk/middleware-recursion-detection': 3.972.8
-      '@aws-sdk/middleware-sdk-s3': 3.972.23
-      '@aws-sdk/middleware-ssec': 3.972.8
-      '@aws-sdk/middleware-user-agent': 3.972.24
-      '@aws-sdk/region-config-resolver': 3.972.9
-      '@aws-sdk/signature-v4-multi-region': 3.996.11
-      '@aws-sdk/types': 3.973.6
-      '@aws-sdk/util-endpoints': 3.996.5
-      '@aws-sdk/util-user-agent-browser': 3.972.8
-      '@aws-sdk/util-user-agent-node': 3.973.10
-      '@smithy/config-resolver': 4.4.13
-      '@smithy/core': 3.23.12
-      '@smithy/eventstream-serde-browser': 4.2.12
-      '@smithy/eventstream-serde-config-resolver': 4.3.12
-      '@smithy/eventstream-serde-node': 4.2.12
-      '@smithy/fetch-http-handler': 5.3.15
-      '@smithy/hash-blob-browser': 4.2.13
-      '@smithy/hash-node': 4.2.12
-      '@smithy/hash-stream-node': 4.2.12
-      '@smithy/invalid-dependency': 4.2.12
-      '@smithy/md5-js': 4.2.12
-      '@smithy/middleware-content-length': 4.2.12
-      '@smithy/middleware-endpoint': 4.4.27
-      '@smithy/middleware-retry': 4.4.44
-      '@smithy/middleware-serde': 4.2.15
-      '@smithy/middleware-stack': 4.2.12
-      '@smithy/node-config-provider': 4.3.12
-      '@smithy/node-http-handler': 4.5.0
-      '@smithy/protocol-http': 5.3.12
-      '@smithy/smithy-client': 4.12.7
-      '@smithy/types': 4.13.1
-      '@smithy/url-parser': 4.2.12
-      '@smithy/util-base64': 4.3.2
-      '@smithy/util-body-length-browser': 4.2.2
-      '@smithy/util-body-length-node': 4.2.3
-      '@smithy/util-defaults-mode-browser': 4.3.43
-      '@smithy/util-defaults-mode-node': 4.2.47
-      '@smithy/util-endpoints': 3.3.3
-      '@smithy/util-middleware': 4.2.12
-      '@smithy/util-retry': 4.2.12
-      '@smithy/util-stream': 4.5.20
-      '@smithy/util-utf8': 4.2.2
-      '@smithy/util-waiter': 4.2.13
+      '@aws-sdk/checksums': 3.1002.8
+      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/credential-provider-node': 3.972.101
+      '@aws-sdk/middleware-sdk-s3': 3.972.93
+      '@aws-sdk/signature-v4-multi-region': 3.996.53
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
-    transitivePeerDependencies:
-      - aws-crt
 
-  '@aws-sdk/client-sts@3.1014.0':
+  '@aws-sdk/client-sts@3.1185.0':
     dependencies:
-      '@aws-crypto/sha256-browser': 5.2.0
-      '@aws-crypto/sha256-js': 5.2.0
-      '@aws-sdk/core': 3.973.23
-      '@aws-sdk/credential-provider-node': 3.972.24
-      '@aws-sdk/middleware-host-header': 3.972.8
-      '@aws-sdk/middleware-logger': 3.972.8
-      '@aws-sdk/middleware-recursion-detection': 3.972.8
-      '@aws-sdk/middleware-user-agent': 3.972.24
-      '@aws-sdk/region-config-resolver': 3.972.9
-      '@aws-sdk/types': 3.973.6
-      '@aws-sdk/util-endpoints': 3.996.5
-      '@aws-sdk/util-user-agent-browser': 3.972.8
-      '@aws-sdk/util-user-agent-node': 3.973.10
-      '@smithy/config-resolver': 4.4.13
-      '@smithy/core': 3.23.12
-      '@smithy/fetch-http-handler': 5.3.15
-      '@smithy/hash-node': 4.2.12
-      '@smithy/invalid-dependency': 4.2.12
-      '@smithy/middleware-content-length': 4.2.12
-      '@smithy/middleware-endpoint': 4.4.27
-      '@smithy/middleware-retry': 4.4.44
-      '@smithy/middleware-serde': 4.2.15
-      '@smithy/middleware-stack': 4.2.12
-      '@smithy/node-config-provider': 4.3.12
-      '@smithy/node-http-handler': 4.5.0
-      '@smithy/protocol-http': 5.3.12
-      '@smithy/smithy-client': 4.12.7
-      '@smithy/types': 4.13.1
-      '@smithy/url-parser': 4.2.12
-      '@smithy/util-base64': 4.3.2
-      '@smithy/util-body-length-browser': 4.2.2
-      '@smithy/util-body-length-node': 4.2.3
-      '@smithy/util-defaults-mode-browser': 4.3.43
-      '@smithy/util-defaults-mode-node': 4.2.47
-      '@smithy/util-endpoints': 3.3.3
-      '@smithy/util-middleware': 4.2.12
-      '@smithy/util-retry': 4.2.12
-      '@smithy/util-utf8': 4.2.2
+      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/credential-provider-node': 3.972.101
+      '@aws-sdk/signature-v4-multi-region': 3.996.53
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
-    transitivePeerDependencies:
-      - aws-crt
 
-  '@aws-sdk/client-textract@3.1014.0':
+  '@aws-sdk/client-textract@3.1185.0':
     dependencies:
-      '@aws-crypto/sha256-browser': 5.2.0
-      '@aws-crypto/sha256-js': 5.2.0
-      '@aws-sdk/core': 3.973.23
-      '@aws-sdk/credential-provider-node': 3.972.24
-      '@aws-sdk/middleware-host-header': 3.972.8
-      '@aws-sdk/middleware-logger': 3.972.8
-      '@aws-sdk/middleware-recursion-detection': 3.972.8
-      '@aws-sdk/middleware-user-agent': 3.972.24
-      '@aws-sdk/region-config-resolver': 3.972.9
-      '@aws-sdk/types': 3.973.6
-      '@aws-sdk/util-endpoints': 3.996.5
-      '@aws-sdk/util-user-agent-browser': 3.972.8
-      '@aws-sdk/util-user-agent-node': 3.973.10
-      '@smithy/config-resolver': 4.4.13
-      '@smithy/core': 3.23.12
-      '@smithy/fetch-http-handler': 5.3.15
-      '@smithy/hash-node': 4.2.12
-      '@smithy/invalid-dependency': 4.2.12
-      '@smithy/middleware-content-length': 4.2.12
-      '@smithy/middleware-endpoint': 4.4.27
-      '@smithy/middleware-retry': 4.4.44
-      '@smithy/middleware-serde': 4.2.15
-      '@smithy/middleware-stack': 4.2.12
-      '@smithy/node-config-provider': 4.3.12
-      '@smithy/node-http-handler': 4.5.0
-      '@smithy/protocol-http': 5.3.12
-      '@smithy/smithy-client': 4.12.7
-      '@smithy/types': 4.13.1
-      '@smithy/url-parser': 4.2.12
-      '@smithy/util-base64': 4.3.2
-      '@smithy/util-body-length-browser': 4.2.2
-      '@smithy/util-body-length-node': 4.2.3
-      '@smithy/util-defaults-mode-browser': 4.3.43
-      '@smithy/util-defaults-mode-node': 4.2.47
-      '@smithy/util-endpoints': 3.3.3
-      '@smithy/util-middleware': 4.2.12
-      '@smithy/util-retry': 4.2.12
-      '@smithy/util-utf8': 4.2.2
+      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/credential-provider-node': 3.972.101
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
-    transitivePeerDependencies:
-      - aws-crt
 
   '@aws-sdk/core@3.973.23':
     dependencies:
@@ -15203,12 +15199,23 @@ snapshots:
       '@smithy/node-config-provider': 4.3.12
       '@smithy/property-provider': 4.2.12
       '@smithy/protocol-http': 5.3.12
-      '@smithy/signature-v4': 5.3.12
+      '@smithy/signature-v4': 5.7.6
       '@smithy/smithy-client': 4.12.7
       '@smithy/types': 4.13.1
       '@smithy/util-base64': 4.3.2
       '@smithy/util-middleware': 4.2.12
       '@smithy/util-utf8': 4.2.2
+      tslib: 2.8.1
+
+  '@aws-sdk/core@3.981.3':
+    dependencies:
+      '@aws-sdk/types': 3.975.2
+      '@aws-sdk/xml-builder': 3.972.44
+      '@aws/lambda-invoke-store': 0.3.0
+      '@smithy/core': 3.42.0
+      '@smithy/signature-v4': 5.7.6
+      '@smithy/types': 4.21.0
+      bowser: 2.14.1
       tslib: 2.8.1
 
   '@aws-sdk/crc64-nvme@3.972.5':
@@ -15226,15 +15233,13 @@ snapshots:
     transitivePeerDependencies:
       - aws-crt
 
-  '@aws-sdk/credential-provider-cognito-identity@3.972.16':
+  '@aws-sdk/credential-provider-cognito-identity@3.972.86':
     dependencies:
-      '@aws-sdk/nested-clients': 3.996.13
-      '@aws-sdk/types': 3.973.6
-      '@smithy/property-provider': 4.2.12
-      '@smithy/types': 4.13.1
+      '@aws-sdk/nested-clients': 3.998.6
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
-    transitivePeerDependencies:
-      - aws-crt
 
   '@aws-sdk/credential-provider-env@3.972.19':
     dependencies:
@@ -15252,6 +15257,14 @@ snapshots:
       '@smithy/types': 4.13.1
       tslib: 2.8.1
 
+  '@aws-sdk/credential-provider-env@3.972.87':
+    dependencies:
+      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/types': 4.21.0
+      tslib: 2.8.1
+
   '@aws-sdk/credential-provider-http@3.972.21':
     dependencies:
       '@aws-sdk/core': 3.973.23
@@ -15262,7 +15275,7 @@ snapshots:
       '@smithy/protocol-http': 5.3.12
       '@smithy/smithy-client': 4.12.7
       '@smithy/types': 4.13.1
-      '@smithy/util-stream': 4.5.20
+      '@smithy/util-stream': 4.8.2
       tslib: 2.8.1
 
   '@aws-sdk/credential-provider-http@3.972.23':
@@ -15275,7 +15288,17 @@ snapshots:
       '@smithy/protocol-http': 5.3.12
       '@smithy/smithy-client': 4.12.7
       '@smithy/types': 4.13.1
-      '@smithy/util-stream': 4.5.20
+      '@smithy/util-stream': 4.8.2
+      tslib: 2.8.1
+
+  '@aws-sdk/credential-provider-http@3.972.90':
+    dependencies:
+      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
 
   '@aws-sdk/credential-provider-ini@3.972.21':
@@ -15316,6 +15339,22 @@ snapshots:
     transitivePeerDependencies:
       - aws-crt
 
+  '@aws-sdk/credential-provider-ini@3.973.34':
+    dependencies:
+      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/credential-provider-env': 3.972.87
+      '@aws-sdk/credential-provider-http': 3.972.90
+      '@aws-sdk/credential-provider-login': 3.972.95
+      '@aws-sdk/credential-provider-process': 3.972.87
+      '@aws-sdk/credential-provider-sso': 3.973.31
+      '@aws-sdk/credential-provider-web-identity': 3.972.93
+      '@aws-sdk/nested-clients': 3.998.6
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/credential-provider-imds': 4.6.0
+      '@smithy/types': 4.21.0
+      tslib: 2.8.1
+
   '@aws-sdk/credential-provider-login@3.972.21':
     dependencies:
       '@aws-sdk/core': 3.973.23
@@ -15341,6 +15380,29 @@ snapshots:
       tslib: 2.8.1
     transitivePeerDependencies:
       - aws-crt
+
+  '@aws-sdk/credential-provider-login@3.972.95':
+    dependencies:
+      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/nested-clients': 3.998.6
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/types': 4.21.0
+      tslib: 2.8.1
+
+  '@aws-sdk/credential-provider-node@3.972.101':
+    dependencies:
+      '@aws-sdk/credential-provider-env': 3.972.87
+      '@aws-sdk/credential-provider-http': 3.972.90
+      '@aws-sdk/credential-provider-ini': 3.973.34
+      '@aws-sdk/credential-provider-process': 3.972.87
+      '@aws-sdk/credential-provider-sso': 3.973.31
+      '@aws-sdk/credential-provider-web-identity': 3.972.93
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/credential-provider-imds': 4.6.0
+      '@smithy/types': 4.21.0
+      tslib: 2.8.1
 
   '@aws-sdk/credential-provider-node@3.972.24':
     dependencies:
@@ -15377,6 +15439,14 @@ snapshots:
       '@smithy/types': 4.13.1
       tslib: 2.8.1
 
+  '@aws-sdk/credential-provider-process@3.972.87':
+    dependencies:
+      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/types': 4.21.0
+      tslib: 2.8.1
+
   '@aws-sdk/credential-provider-sso@3.972.21':
     dependencies:
       '@aws-sdk/core': 3.973.23
@@ -15403,6 +15473,16 @@ snapshots:
     transitivePeerDependencies:
       - aws-crt
 
+  '@aws-sdk/credential-provider-sso@3.973.31':
+    dependencies:
+      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/nested-clients': 3.998.6
+      '@aws-sdk/token-providers': 3.1185.0
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/types': 4.21.0
+      tslib: 2.8.1
+
   '@aws-sdk/credential-provider-web-identity@3.972.21':
     dependencies:
       '@aws-sdk/core': 3.973.23
@@ -15426,6 +15506,15 @@ snapshots:
       tslib: 2.8.1
     transitivePeerDependencies:
       - aws-crt
+
+  '@aws-sdk/credential-provider-web-identity@3.972.93':
+    dependencies:
+      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/nested-clients': 3.998.6
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/types': 4.21.0
+      tslib: 2.8.1
 
   '@aws-sdk/credential-providers@3.1000.0':
     dependencies:
@@ -15452,30 +15541,24 @@ snapshots:
     transitivePeerDependencies:
       - aws-crt
 
-  '@aws-sdk/credential-providers@3.1014.0':
+  '@aws-sdk/credential-providers@3.1185.0':
     dependencies:
-      '@aws-sdk/client-cognito-identity': 3.1014.0
-      '@aws-sdk/core': 3.973.23
-      '@aws-sdk/credential-provider-cognito-identity': 3.972.16
-      '@aws-sdk/credential-provider-env': 3.972.21
-      '@aws-sdk/credential-provider-http': 3.972.23
-      '@aws-sdk/credential-provider-ini': 3.972.23
-      '@aws-sdk/credential-provider-login': 3.972.23
-      '@aws-sdk/credential-provider-node': 3.972.24
-      '@aws-sdk/credential-provider-process': 3.972.21
-      '@aws-sdk/credential-provider-sso': 3.972.23
-      '@aws-sdk/credential-provider-web-identity': 3.972.23
-      '@aws-sdk/nested-clients': 3.996.13
-      '@aws-sdk/types': 3.973.6
-      '@smithy/config-resolver': 4.4.13
-      '@smithy/core': 3.23.12
-      '@smithy/credential-provider-imds': 4.2.12
-      '@smithy/node-config-provider': 4.3.12
-      '@smithy/property-provider': 4.2.12
-      '@smithy/types': 4.13.1
+      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/credential-provider-cognito-identity': 3.972.86
+      '@aws-sdk/credential-provider-env': 3.972.87
+      '@aws-sdk/credential-provider-http': 3.972.90
+      '@aws-sdk/credential-provider-ini': 3.973.34
+      '@aws-sdk/credential-provider-login': 3.972.95
+      '@aws-sdk/credential-provider-node': 3.972.101
+      '@aws-sdk/credential-provider-process': 3.972.87
+      '@aws-sdk/credential-provider-sso': 3.973.31
+      '@aws-sdk/credential-provider-web-identity': 3.972.93
+      '@aws-sdk/nested-clients': 3.998.6
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/credential-provider-imds': 4.6.0
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
-    transitivePeerDependencies:
-      - aws-crt
 
   '@aws-sdk/lib-storage@3.1000.0(@aws-sdk/client-s3@3.1000.0)':
     dependencies:
@@ -15518,24 +15601,7 @@ snapshots:
       '@smithy/protocol-http': 5.3.12
       '@smithy/types': 4.13.1
       '@smithy/util-middleware': 4.2.12
-      '@smithy/util-stream': 4.5.20
-      '@smithy/util-utf8': 4.2.2
-      tslib: 2.8.1
-
-  '@aws-sdk/middleware-flexible-checksums@3.974.3':
-    dependencies:
-      '@aws-crypto/crc32': 5.2.0
-      '@aws-crypto/crc32c': 5.2.0
-      '@aws-crypto/util': 5.2.0
-      '@aws-sdk/core': 3.973.23
-      '@aws-sdk/crc64-nvme': 3.972.5
-      '@aws-sdk/types': 3.973.6
-      '@smithy/is-array-buffer': 4.2.2
-      '@smithy/node-config-provider': 4.3.12
-      '@smithy/protocol-http': 5.3.12
-      '@smithy/types': 4.13.1
-      '@smithy/util-middleware': 4.2.12
-      '@smithy/util-stream': 4.5.20
+      '@smithy/util-stream': 4.8.2
       '@smithy/util-utf8': 4.2.2
       tslib: 2.8.1
 
@@ -15574,30 +15640,22 @@ snapshots:
       '@smithy/core': 3.23.12
       '@smithy/node-config-provider': 4.3.12
       '@smithy/protocol-http': 5.3.12
-      '@smithy/signature-v4': 5.3.12
+      '@smithy/signature-v4': 5.7.6
       '@smithy/smithy-client': 4.12.7
       '@smithy/types': 4.13.1
       '@smithy/util-config-provider': 4.2.2
       '@smithy/util-middleware': 4.2.12
-      '@smithy/util-stream': 4.5.20
+      '@smithy/util-stream': 4.8.2
       '@smithy/util-utf8': 4.2.2
       tslib: 2.8.1
 
-  '@aws-sdk/middleware-sdk-s3@3.972.23':
+  '@aws-sdk/middleware-sdk-s3@3.972.93':
     dependencies:
-      '@aws-sdk/core': 3.973.23
-      '@aws-sdk/types': 3.973.6
-      '@aws-sdk/util-arn-parser': 3.972.3
-      '@smithy/core': 3.23.12
-      '@smithy/node-config-provider': 4.3.12
-      '@smithy/protocol-http': 5.3.12
-      '@smithy/signature-v4': 5.3.12
-      '@smithy/smithy-client': 4.12.7
-      '@smithy/types': 4.13.1
-      '@smithy/util-config-provider': 4.2.2
-      '@smithy/util-middleware': 4.2.12
-      '@smithy/util-stream': 4.5.20
-      '@smithy/util-utf8': 4.2.2
+      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/signature-v4-multi-region': 3.996.53
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
 
   '@aws-sdk/middleware-ssec@3.972.8':
@@ -15703,6 +15761,17 @@ snapshots:
     transitivePeerDependencies:
       - aws-crt
 
+  '@aws-sdk/nested-clients@3.998.6':
+    dependencies:
+      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/signature-v4-multi-region': 3.996.53
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.21.0
+      tslib: 2.8.1
+
   '@aws-sdk/region-config-resolver@3.972.9':
     dependencies:
       '@aws-sdk/types': 3.973.6
@@ -15711,13 +15780,11 @@ snapshots:
       '@smithy/types': 4.13.1
       tslib: 2.8.1
 
-  '@aws-sdk/signature-v4-multi-region@3.996.11':
+  '@aws-sdk/signature-v4-multi-region@3.996.53':
     dependencies:
-      '@aws-sdk/middleware-sdk-s3': 3.972.23
-      '@aws-sdk/types': 3.973.6
-      '@smithy/protocol-http': 5.3.12
-      '@smithy/signature-v4': 5.3.12
-      '@smithy/types': 4.13.1
+      '@aws-sdk/types': 3.975.2
+      '@smithy/signature-v4': 5.7.6
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
 
   '@aws-sdk/signature-v4-multi-region@3.996.9':
@@ -15725,7 +15792,7 @@ snapshots:
       '@aws-sdk/middleware-sdk-s3': 3.972.21
       '@aws-sdk/types': 3.973.6
       '@smithy/protocol-http': 5.3.12
-      '@smithy/signature-v4': 5.3.12
+      '@smithy/signature-v4': 5.7.6
       '@smithy/types': 4.13.1
       tslib: 2.8.1
 
@@ -15753,9 +15820,23 @@ snapshots:
     transitivePeerDependencies:
       - aws-crt
 
+  '@aws-sdk/token-providers@3.1185.0':
+    dependencies:
+      '@aws-sdk/core': 3.981.3
+      '@aws-sdk/nested-clients': 3.998.6
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.0
+      '@smithy/types': 4.21.0
+      tslib: 2.8.1
+
   '@aws-sdk/types@3.973.6':
     dependencies:
       '@smithy/types': 4.13.1
+      tslib: 2.8.1
+
+  '@aws-sdk/types@3.975.2':
+    dependencies:
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
 
   '@aws-sdk/util-arn-parser@3.972.3':
@@ -15796,7 +15877,14 @@ snapshots:
       fast-xml-parser: 5.5.8
       tslib: 2.8.1
 
+  '@aws-sdk/xml-builder@3.972.44':
+    dependencies:
+      '@smithy/types': 4.21.0
+      tslib: 2.8.1
+
   '@aws/lambda-invoke-store@0.2.4': {}
+
+  '@aws/lambda-invoke-store@0.3.0': {}
 
   '@babel/code-frame@7.29.0':
     dependencies:
@@ -17638,15 +17726,15 @@ snapshots:
 
   '@nolyfill/is-core-module@1.0.39': {}
 
-  '@nrwl/devkit@19.8.4(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))':
+  '@nrwl/devkit@19.8.4(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))':
     dependencies:
-      '@nx/devkit': 19.8.4(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))
+      '@nx/devkit': 19.8.4(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
     transitivePeerDependencies:
       - nx
 
-  '@nrwl/js@19.8.4(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)(typescript@5.9.3)':
+  '@nrwl/js@19.8.4(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3)':
     dependencies:
-      '@nx/js': 19.8.4(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)(typescript@5.9.3)
+      '@nx/js': 19.8.4(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3)
     transitivePeerDependencies:
       - '@babel/traverse'
       - '@swc-node/register'
@@ -17659,83 +17747,85 @@ snapshots:
       - typescript
       - verdaccio
 
-  '@nrwl/tao@19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))':
+  '@nrwl/tao@19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)':
     dependencies:
-      nx: 19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))
+      nx: 19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       tslib: 2.8.1
     transitivePeerDependencies:
       - '@swc-node/register'
       - '@swc/core'
       - debug
+      - supports-color
 
-  '@nrwl/workspace@19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))':
+  '@nrwl/workspace@19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)':
     dependencies:
-      '@nx/workspace': 19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))
+      '@nx/workspace': 19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
     transitivePeerDependencies:
       - '@swc-node/register'
       - '@swc/core'
       - debug
+      - supports-color
 
-  '@nx/devkit@19.8.4(nx@19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))':
+  '@nx/devkit@19.8.4(nx@19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))':
     dependencies:
-      '@nrwl/devkit': 19.8.4(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))
+      '@nrwl/devkit': 19.8.4(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
       ejs: 3.1.10
       enquirer: 2.3.6
       ignore: 5.3.2
       minimatch: 9.0.3
-      nx: 19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))
+      nx: 19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       semver: 7.7.4
       tmp: 0.2.5
       tslib: 2.8.1
       yargs-parser: 21.1.1
 
-  '@nx/devkit@19.8.4(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))':
+  '@nx/devkit@19.8.4(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))':
     dependencies:
-      '@nrwl/devkit': 19.8.4(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))
+      '@nrwl/devkit': 19.8.4(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
       ejs: 3.1.10
       enquirer: 2.3.6
       ignore: 5.3.2
       minimatch: 9.0.3
-      nx: 22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))
+      nx: 22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       semver: 7.7.4
       tmp: 0.2.5
       tslib: 2.8.1
       yargs-parser: 21.1.1
 
-  '@nx/devkit@22.0.3(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))':
+  '@nx/devkit@22.0.3(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))':
     dependencies:
       '@zkochan/js-yaml': 0.0.7
       ejs: 3.1.10
       enquirer: 2.3.6
       minimatch: 9.0.3
-      nx: 22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))
+      nx: 22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       semver: 7.7.4
       tslib: 2.8.1
       yargs-parser: 21.1.1
 
-  '@nx/devkit@22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))':
+  '@nx/devkit@22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))':
     dependencies:
       '@zkochan/js-yaml': 0.0.7
       ejs: 3.1.10
       enquirer: 2.3.6
       minimatch: 10.2.4
-      nx: 22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))
+      nx: 22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       semver: 7.7.4
       tslib: 2.8.1
       yargs-parser: 21.1.1
 
-  '@nx/docker@22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))':
+  '@nx/docker@22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))':
     dependencies:
-      '@nx/devkit': 22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))
+      '@nx/devkit': 22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
       enquirer: 2.3.6
       tslib: 2.8.1
     transitivePeerDependencies:
       - nx
 
-  '@nx/eslint-plugin@22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@typescript-eslint/parser@8.57.1(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3))(debug@4.4.3(supports-color@10.2.2))(eslint-config-prettier@10.1.8(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2)))(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)(typescript@5.9.3)':
+  '@nx/eslint-plugin@22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@typescript-eslint/parser@8.57.1(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3))(debug@4.4.3(supports-color@10.2.2))(eslint-config-prettier@10.1.8(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2)))(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3)':
     dependencies:
-      '@nx/devkit': 22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))
-      '@nx/js': 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)
+      '@nx/devkit': 22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
+      '@nx/js': 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)
       '@phenomnomnominal/tsquery': 6.1.4(typescript@5.9.3)
       '@typescript-eslint/parser': 8.57.1(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3)
       '@typescript-eslint/type-utils': 8.57.1(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3)
@@ -17759,10 +17849,10 @@ snapshots:
       - typescript
       - verdaccio
 
-  '@nx/eslint@19.8.4(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(@zkochan/js-yaml@0.0.7)(debug@4.4.3(supports-color@10.2.2))(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)':
+  '@nx/eslint@19.8.4(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(@zkochan/js-yaml@0.0.7)(debug@4.4.3(supports-color@10.2.2))(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)':
     dependencies:
-      '@nx/devkit': 19.8.4(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))
-      '@nx/js': 19.8.4(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)(typescript@5.4.5)
+      '@nx/devkit': 19.8.4(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
+      '@nx/js': 19.8.4(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.4.5)
       '@nx/linter': 19.8.4
       eslint: 9.27.0(jiti@2.6.1)(supports-color@10.2.2)
       semver: 7.7.4
@@ -17781,10 +17871,10 @@ snapshots:
       - supports-color
       - verdaccio
 
-  '@nx/eslint@22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@zkochan/js-yaml@0.0.7)(debug@4.4.3(supports-color@10.2.2))(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)':
+  '@nx/eslint@22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@zkochan/js-yaml@0.0.7)(debug@4.4.3(supports-color@10.2.2))(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)':
     dependencies:
-      '@nx/devkit': 22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))
-      '@nx/js': 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)
+      '@nx/devkit': 22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
+      '@nx/js': 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)
       eslint: 9.27.0(jiti@2.6.1)(supports-color@10.2.2)
       semver: 7.7.4
       tslib: 2.8.1
@@ -17800,12 +17890,12 @@ snapshots:
       - supports-color
       - verdaccio
 
-  '@nx/jest@22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(babel-plugin-macros@3.1.0)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)(ts-node@10.9.2(@swc/core@1.15.21)(@types/node@25.5.0)(typescript@5.9.3))(typescript@5.9.3)':
+  '@nx/jest@22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(babel-plugin-macros@3.1.0)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(ts-node@10.9.2(@swc/core@1.15.21)(@types/node@25.5.0)(typescript@5.9.3))(typescript@5.9.3)':
     dependencies:
       '@jest/reporters': 30.3.0(supports-color@10.2.2)
       '@jest/test-result': 30.3.0
-      '@nx/devkit': 22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))
-      '@nx/js': 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)
+      '@nx/devkit': 22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
+      '@nx/js': 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)
       '@phenomnomnominal/tsquery': 6.1.4(typescript@5.9.3)
       identity-obj-proxy: 3.0.0
       jest-config: 30.3.0(@types/node@25.5.0)(babel-plugin-macros@3.1.0)(supports-color@10.2.2)(ts-node@10.9.2(@swc/core@1.15.21)(@types/node@25.5.0)(typescript@5.9.3))
@@ -17832,7 +17922,7 @@ snapshots:
       - typescript
       - verdaccio
 
-  '@nx/js@19.8.4(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)(typescript@5.4.5)':
+  '@nx/js@19.8.4(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.4.5)':
     dependencies:
       '@babel/core': 7.29.0(supports-color@10.2.2)
       '@babel/plugin-proposal-decorators': 7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2)
@@ -17841,9 +17931,9 @@ snapshots:
       '@babel/preset-env': 7.29.2(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/preset-typescript': 7.28.5(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/runtime': 7.29.2
-      '@nrwl/js': 19.8.4(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)(typescript@5.9.3)
-      '@nx/devkit': 19.8.4(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))
-      '@nx/workspace': 19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))
+      '@nrwl/js': 19.8.4(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3)
+      '@nx/devkit': 19.8.4(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
+      '@nx/workspace': 19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       babel-plugin-const-enum: 1.2.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2)
       babel-plugin-macros: 2.8.0
       babel-plugin-transform-typescript-metadata: 0.3.2(@babel/core@7.29.0(supports-color@10.2.2))(@babel/traverse@7.29.0(supports-color@10.2.2))
@@ -17875,7 +17965,7 @@ snapshots:
       - supports-color
       - typescript
 
-  '@nx/js@19.8.4(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)(typescript@5.9.3)':
+  '@nx/js@19.8.4(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3)':
     dependencies:
       '@babel/core': 7.29.0(supports-color@10.2.2)
       '@babel/plugin-proposal-decorators': 7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2)
@@ -17884,9 +17974,9 @@ snapshots:
       '@babel/preset-env': 7.29.2(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/preset-typescript': 7.28.5(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/runtime': 7.29.2
-      '@nrwl/js': 19.8.4(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)(typescript@5.9.3)
-      '@nx/devkit': 19.8.4(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))
-      '@nx/workspace': 19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))
+      '@nrwl/js': 19.8.4(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3)
+      '@nx/devkit': 19.8.4(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
+      '@nx/workspace': 19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       babel-plugin-const-enum: 1.2.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2)
       babel-plugin-macros: 2.8.0
       babel-plugin-transform-typescript-metadata: 0.3.2(@babel/core@7.29.0(supports-color@10.2.2))(@babel/traverse@7.29.0(supports-color@10.2.2))
@@ -17918,7 +18008,7 @@ snapshots:
       - supports-color
       - typescript
 
-  '@nx/js@22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)':
+  '@nx/js@22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)':
     dependencies:
       '@babel/core': 7.29.0(supports-color@10.2.2)
       '@babel/plugin-proposal-decorators': 7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2)
@@ -17927,8 +18017,8 @@ snapshots:
       '@babel/preset-env': 7.29.2(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/preset-typescript': 7.28.5(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/runtime': 7.29.2
-      '@nx/devkit': 22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))
-      '@nx/workspace': 22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))
+      '@nx/devkit': 22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
+      '@nx/workspace': 22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       '@zkochan/js-yaml': 0.0.7
       babel-plugin-const-enum: 1.2.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2)
       babel-plugin-macros: 3.1.0
@@ -18004,15 +18094,15 @@ snapshots:
 
   '@nx/linter@19.8.4':
     dependencies:
-      '@nx/eslint': 19.8.4(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(@zkochan/js-yaml@0.0.7)(debug@4.4.3(supports-color@10.2.2))(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)
+      '@nx/eslint': 19.8.4(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(@zkochan/js-yaml@0.0.7)(debug@4.4.3(supports-color@10.2.2))(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)
 
-  '@nx/node@22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(@zkochan/js-yaml@0.0.7)(babel-plugin-macros@3.1.0)(debug@4.4.3(supports-color@10.2.2))(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)(ts-node@10.9.2(@swc/core@1.15.21)(@types/node@25.5.0)(typescript@5.9.3))(typescript@5.9.3)':
+  '@nx/node@22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(@zkochan/js-yaml@0.0.7)(babel-plugin-macros@3.1.0)(debug@4.4.3(supports-color@10.2.2))(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(ts-node@10.9.2(@swc/core@1.15.21)(@types/node@25.5.0)(typescript@5.9.3))(typescript@5.9.3)':
     dependencies:
-      '@nx/devkit': 22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))
-      '@nx/docker': 22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))
-      '@nx/eslint': 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@zkochan/js-yaml@0.0.7)(debug@4.4.3(supports-color@10.2.2))(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)
-      '@nx/jest': 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(babel-plugin-macros@3.1.0)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)(ts-node@10.9.2(@swc/core@1.15.21)(@types/node@25.5.0)(typescript@5.9.3))(typescript@5.9.3)
-      '@nx/js': 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)
+      '@nx/devkit': 22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
+      '@nx/docker': 22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
+      '@nx/eslint': 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@zkochan/js-yaml@0.0.7)(debug@4.4.3(supports-color@10.2.2))(eslint@9.27.0(jiti@2.6.1)(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)
+      '@nx/jest': 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(@types/node@25.5.0)(babel-plugin-macros@3.1.0)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(ts-node@10.9.2(@swc/core@1.15.21)(@types/node@25.5.0)(typescript@5.9.3))(typescript@5.9.3)
+      '@nx/js': 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)
       kill-port: 1.6.1
       tcp-port-used: 1.0.2(supports-color@10.2.2)
       tslib: 2.8.1
@@ -18099,9 +18189,9 @@ snapshots:
     transitivePeerDependencies:
       - debug
 
-  '@nx/powerpack-s3-cache@5.0.2(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))':
+  '@nx/powerpack-s3-cache@5.0.2(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))':
     dependencies:
-      '@nx/s3-cache': 5.0.2(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))
+      '@nx/s3-cache': 5.0.2(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
     transitivePeerDependencies:
       - aws-crt
       - bare-abort-controller
@@ -18110,16 +18200,16 @@ snapshots:
       - nx
       - react-native-b4a
 
-  '@nx/s3-cache@5.0.2(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))':
+  '@nx/s3-cache@5.0.2(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))':
     dependencies:
       '@aws-sdk/client-s3': 3.1000.0
       '@aws-sdk/credential-providers': 3.1000.0
       '@aws-sdk/lib-storage': 3.1000.0(@aws-sdk/client-s3@3.1000.0)
-      '@nx/devkit': 22.0.3(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))
+      '@nx/devkit': 22.0.3(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
       '@nx/key': 5.0.2(debug@4.4.3(supports-color@10.2.2))
       '@smithy/property-provider': 4.2.12
       enquirer: 2.4.1
-      nx: 22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))
+      nx: 22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       semver: 7.5.4
       tar-stream: 3.1.8
     transitivePeerDependencies:
@@ -18129,10 +18219,10 @@ snapshots:
       - debug
       - react-native-b4a
 
-  '@nx/vitest@22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)(typescript@5.9.3)(vite@8.0.2(@types/node@25.5.0)(esbuild@0.27.4)(jiti@2.6.1)(less@4.5.1)(sass-embedded@1.98.0)(sass@1.98.0)(stylus@0.64.0(supports-color@10.2.2))(terser@5.46.1)(tsx@4.21.0)(yaml@2.8.3))(vitest@4.1.0(@opentelemetry/api@1.9.0)(@types/node@25.5.0)(vite@8.0.2(@types/node@25.5.0)(esbuild@0.27.4)(jiti@2.6.1)(less@4.5.1)(sass-embedded@1.98.0)(sass@1.98.0)(stylus@0.64.0(supports-color@10.2.2))(terser@5.46.1)(tsx@4.21.0)(yaml@2.8.3)))':
+  '@nx/vitest@22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3)(vite@8.0.2(@types/node@25.5.0)(esbuild@0.27.4)(jiti@2.6.1)(less@4.5.1)(sass-embedded@1.98.0)(sass@1.98.0)(stylus@0.64.0(supports-color@10.2.2))(terser@5.46.1)(tsx@4.21.0)(yaml@2.8.3))(vitest@4.1.0(@opentelemetry/api@1.9.0)(@types/node@25.5.0)(vite@8.0.2(@types/node@25.5.0)(esbuild@0.27.4)(jiti@2.6.1)(less@4.5.1)(sass-embedded@1.98.0)(sass@1.98.0)(stylus@0.64.0(supports-color@10.2.2))(terser@5.46.1)(tsx@4.21.0)(yaml@2.8.3)))':
     dependencies:
-      '@nx/devkit': 22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))
-      '@nx/js': 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)
+      '@nx/devkit': 22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
+      '@nx/js': 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)
       '@phenomnomnominal/tsquery': 6.1.4(typescript@5.9.3)
       semver: 7.7.4
       tslib: 2.8.1
@@ -18149,11 +18239,11 @@ snapshots:
       - typescript
       - verdaccio
 
-  '@nx/webpack@22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(csso@5.0.5)(debug@4.4.3(supports-color@10.2.2))(esbuild@0.27.4)(lightningcss@1.32.0)(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)(typescript@5.9.3)':
+  '@nx/webpack@22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(csso@5.0.5)(debug@4.4.3(supports-color@10.2.2))(esbuild@0.27.4)(lightningcss@1.32.0)(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)(typescript@5.9.3)':
     dependencies:
       '@babel/core': 7.29.0(supports-color@10.2.2)
-      '@nx/devkit': 22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))
-      '@nx/js': 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))(supports-color@10.2.2)
+      '@nx/devkit': 22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
+      '@nx/js': 22.6.1(@babel/traverse@7.29.0(supports-color@10.2.2))(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(supports-color@10.2.2)
       '@phenomnomnominal/tsquery': 6.1.4(typescript@5.9.3)
       ajv: 8.18.0
       autoprefixer: 10.4.27(postcss@8.5.8)
@@ -18210,27 +18300,28 @@ snapshots:
       - verdaccio
       - webpack-cli
 
-  '@nx/workspace@19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))':
+  '@nx/workspace@19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)':
     dependencies:
-      '@nrwl/workspace': 19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))
-      '@nx/devkit': 19.8.4(nx@19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))
+      '@nrwl/workspace': 19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+      '@nx/devkit': 19.8.4(nx@19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
       chalk: 4.1.2
       enquirer: 2.3.6
-      nx: 19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))
+      nx: 19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       tslib: 2.8.1
       yargs-parser: 21.1.1
     transitivePeerDependencies:
       - '@swc-node/register'
       - '@swc/core'
       - debug
+      - supports-color
 
-  '@nx/workspace@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))':
+  '@nx/workspace@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)':
     dependencies:
-      '@nx/devkit': 22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)))
+      '@nx/devkit': 22.6.1(nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
       '@zkochan/js-yaml': 0.0.7
       chalk: 4.1.2
       enquirer: 2.3.6
-      nx: 22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))
+      nx: 22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       picomatch: 4.0.2
       semver: 7.7.4
       tslib: 2.8.1
@@ -18239,6 +18330,7 @@ snapshots:
       - '@swc-node/register'
       - '@swc/core'
       - debug
+      - supports-color
 
   '@octokit/auth-token@4.0.0': {}
 
@@ -19053,9 +19145,14 @@ snapshots:
       '@smithy/util-base64': 4.3.2
       '@smithy/util-body-length-browser': 4.2.2
       '@smithy/util-middleware': 4.2.12
-      '@smithy/util-stream': 4.5.20
+      '@smithy/util-stream': 4.8.2
       '@smithy/util-utf8': 4.2.2
       '@smithy/uuid': 1.1.2
+      tslib: 2.8.1
+
+  '@smithy/core@3.42.0':
+    dependencies:
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
 
   '@smithy/credential-provider-imds@4.2.12':
@@ -19064,6 +19161,12 @@ snapshots:
       '@smithy/property-provider': 4.2.12
       '@smithy/types': 4.13.1
       '@smithy/url-parser': 4.2.12
+      tslib: 2.8.1
+
+  '@smithy/credential-provider-imds@4.6.0':
+    dependencies:
+      '@smithy/core': 3.42.0
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
 
   '@smithy/eventstream-codec@4.2.12':
@@ -19102,6 +19205,12 @@ snapshots:
       '@smithy/querystring-builder': 4.2.12
       '@smithy/types': 4.13.1
       '@smithy/util-base64': 4.3.2
+      tslib: 2.8.1
+
+  '@smithy/fetch-http-handler@5.8.1':
+    dependencies:
+      '@smithy/core': 3.42.0
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
 
   '@smithy/hash-blob-browser@4.2.13':
@@ -19143,17 +19252,11 @@ snapshots:
       '@smithy/util-utf8': 4.2.2
       tslib: 2.8.1
 
-  '@smithy/middleware-compression@4.3.41':
+  '@smithy/middleware-compression@4.6.2':
     dependencies:
-      '@smithy/core': 3.23.12
-      '@smithy/is-array-buffer': 4.2.2
-      '@smithy/node-config-provider': 4.3.12
-      '@smithy/protocol-http': 5.3.12
-      '@smithy/types': 4.13.1
-      '@smithy/util-config-provider': 4.2.2
-      '@smithy/util-middleware': 4.2.12
-      '@smithy/util-utf8': 4.2.2
-      fflate: 0.8.1
+      '@smithy/core': 3.42.0
+      '@smithy/types': 4.21.0
+      fflate: 0.8.3
       tslib: 2.8.1
 
   '@smithy/middleware-content-length@4.2.12':
@@ -19204,6 +19307,12 @@ snapshots:
       '@smithy/types': 4.13.1
       tslib: 2.8.1
 
+  '@smithy/node-http-handler@4.14.2':
+    dependencies:
+      '@smithy/core': 3.42.0
+      '@smithy/types': 4.21.0
+      tslib: 2.8.1
+
   '@smithy/node-http-handler@4.5.0':
     dependencies:
       '@smithy/abort-controller': 4.2.12
@@ -19242,15 +19351,10 @@ snapshots:
       '@smithy/types': 4.13.1
       tslib: 2.8.1
 
-  '@smithy/signature-v4@5.3.12':
+  '@smithy/signature-v4@5.7.6':
     dependencies:
-      '@smithy/is-array-buffer': 4.2.2
-      '@smithy/protocol-http': 5.3.12
-      '@smithy/types': 4.13.1
-      '@smithy/util-hex-encoding': 4.2.2
-      '@smithy/util-middleware': 4.2.12
-      '@smithy/util-uri-escape': 4.2.2
-      '@smithy/util-utf8': 4.2.2
+      '@smithy/core': 3.42.0
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
 
   '@smithy/smithy-client@4.12.7':
@@ -19260,10 +19364,14 @@ snapshots:
       '@smithy/middleware-stack': 4.2.12
       '@smithy/protocol-http': 5.3.12
       '@smithy/types': 4.13.1
-      '@smithy/util-stream': 4.5.20
+      '@smithy/util-stream': 4.8.2
       tslib: 2.8.1
 
   '@smithy/types@4.13.1':
+    dependencies:
+      tslib: 2.8.1
+
+  '@smithy/types@4.21.0':
     dependencies:
       tslib: 2.8.1
 
@@ -19339,15 +19447,9 @@ snapshots:
       '@smithy/types': 4.13.1
       tslib: 2.8.1
 
-  '@smithy/util-stream@4.5.20':
+  '@smithy/util-stream@4.8.2':
     dependencies:
-      '@smithy/fetch-http-handler': 5.3.15
-      '@smithy/node-http-handler': 4.5.0
-      '@smithy/types': 4.13.1
-      '@smithy/util-base64': 4.3.2
-      '@smithy/util-buffer-from': 4.2.2
-      '@smithy/util-hex-encoding': 4.2.2
-      '@smithy/util-utf8': 4.2.2
+      '@smithy/core': 3.42.0
       tslib: 2.8.1
 
   '@smithy/util-uri-escape@4.2.2':
@@ -19998,6 +20100,12 @@ snapshots:
 
   address@1.2.2: {}
 
+  agent-base@6.0.2(supports-color@10.2.2):
+    dependencies:
+      debug: 4.4.3(supports-color@10.2.2)
+    transitivePeerDependencies:
+      - supports-color
+
   ajv-errors@1.0.1(ajv@6.14.0):
     dependencies:
       ajv: 6.14.0
@@ -20202,6 +20310,15 @@ snapshots:
       proxy-from-env: 1.1.0
     transitivePeerDependencies:
       - debug
+
+  axios@1.22.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2):
+    dependencies:
+      follow-redirects: 1.16.3(debug@4.4.3(supports-color@10.2.2))
+      form-data: 4.0.6
+      https-proxy-agent: 5.0.1(supports-color@10.2.2)
+    transitivePeerDependencies:
+      - debug
+      - supports-color
 
   axobject-query@4.1.0: {}
 
@@ -21567,8 +21684,8 @@ snapshots:
       '@babel/parser': 7.29.2
       eslint: 9.27.0(jiti@2.6.1)(supports-color@10.2.2)
       hermes-parser: 0.25.1
-      zod: 4.3.6
-      zod-validation-error: 4.0.2(zod@4.3.6)
+      zod: 4.6.7
+      zod-validation-error: 4.0.2(zod@4.6.7)
     transitivePeerDependencies:
       - supports-color
 
@@ -21892,7 +22009,7 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.3
 
-  fflate@0.8.1: {}
+  fflate@0.8.3: {}
 
   figures@3.2.0:
     dependencies:
@@ -21957,6 +22074,10 @@ snapshots:
     optionalDependencies:
       debug: 4.4.3(supports-color@10.2.2)
 
+  follow-redirects@1.16.3(debug@4.4.3(supports-color@10.2.2)):
+    optionalDependencies:
+      debug: 4.4.3(supports-color@10.2.2)
+
   for-each@0.3.5:
     dependencies:
       is-callable: 1.2.7
@@ -21989,6 +22110,14 @@ snapshots:
       combined-stream: 1.0.8
       es-set-tostringtag: 2.1.0
       hasown: 2.0.2
+      mime-types: 2.1.35
+
+  form-data@4.0.6:
+    dependencies:
+      asynckit: 0.4.0
+      combined-stream: 1.0.8
+      es-set-tostringtag: 2.1.0
+      hasown: 2.0.4
       mime-types: 2.1.35
 
   forwarded-parse@2.1.2: {}
@@ -22189,6 +22318,10 @@ snapshots:
     dependencies:
       function-bind: 1.1.2
 
+  hasown@2.0.4:
+    dependencies:
+      function-bind: 1.1.2
+
   help-me@5.0.0: {}
 
   hermes-estree@0.25.1: {}
@@ -22255,6 +22388,13 @@ snapshots:
       requires-port: 1.0.0
     transitivePeerDependencies:
       - debug
+
+  https-proxy-agent@5.0.1(supports-color@10.2.2):
+    dependencies:
+      agent-base: 6.0.2(supports-color@10.2.2)
+      debug: 4.4.3(supports-color@10.2.2)
+    transitivePeerDependencies:
+      - supports-color
 
   husky@9.1.7: {}
 
@@ -23407,14 +23547,14 @@ snapshots:
     dependencies:
       boolbase: 1.0.0
 
-  nx@19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)):
+  nx@19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2):
     dependencies:
       '@napi-rs/wasm-runtime': 0.2.4
-      '@nrwl/tao': 19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))
+      '@nrwl/tao': 19.8.4(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       '@yarnpkg/lockfile': 1.1.0
       '@yarnpkg/parsers': 3.0.0-rc.46
       '@zkochan/js-yaml': 0.0.7
-      axios: 1.13.6(debug@4.4.3(supports-color@10.2.2))
+      axios: 1.22.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       chalk: 4.1.2
       cli-cursor: 3.1.0
       cli-spinners: 2.6.1
@@ -23458,15 +23598,16 @@ snapshots:
       '@swc/core': 1.15.21
     transitivePeerDependencies:
       - debug
+      - supports-color
 
-  nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2)):
+  nx@22.6.1(@swc-node/register@1.11.1(@swc/core@1.15.21)(@swc/types@0.1.25)(supports-color@10.2.2)(typescript@5.9.3))(@swc/core@1.15.21)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2):
     dependencies:
       '@ltd/j-toml': 1.38.0
       '@napi-rs/wasm-runtime': 0.2.4
       '@yarnpkg/lockfile': 1.1.0
       '@yarnpkg/parsers': 3.0.2
       '@zkochan/js-yaml': 0.0.7
-      axios: 1.13.6(debug@4.4.3(supports-color@10.2.2))
+      axios: 1.22.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       cli-cursor: 3.1.0
       cli-spinners: 2.6.1
       cliui: 8.0.1
@@ -23512,6 +23653,7 @@ snapshots:
       '@swc/core': 1.15.21
     transitivePeerDependencies:
       - debug
+      - supports-color
 
   object-assign@4.1.1: {}
 
@@ -25622,16 +25764,16 @@ snapshots:
 
   yoctocolors@2.1.2: {}
 
-  zocker@3.0.0(zod@4.3.6):
+  zocker@3.0.0(zod@4.6.7):
     dependencies:
       '@faker-js/faker': 10.3.0
       randexp: 0.5.3
-      zod: 4.3.6
+      zod: 4.6.7
 
-  zod-validation-error@4.0.2(zod@4.3.6):
+  zod-validation-error@4.0.2(zod@4.6.7):
     dependencies:
-      zod: 4.3.6
+      zod: 4.6.7
 
   zod@3.25.76: {}
 
-  zod@4.3.6: {}
+  zod@4.6.7: {}

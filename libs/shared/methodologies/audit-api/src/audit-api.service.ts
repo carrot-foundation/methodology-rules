@@ -1,7 +1,7 @@
 import type { NonEmptyString } from '@carrot-fndn/shared/types';
 
 import { AwsHttpService } from '@carrot-fndn/shared/aws-http';
-import axios from 'axios';
+import { create as createAxios } from 'axios';
 
 import type { CheckDuplicatesDto } from './audit.api.dto';
 
@@ -15,7 +15,7 @@ export interface ApiDocumentCheckDuplicatesResponse {
 
 export class AuditApiService extends AwsHttpService {
   constructor() {
-    super(axios.create());
+    super(createAxios());
   }
 
   async checkDuplicateDocuments(

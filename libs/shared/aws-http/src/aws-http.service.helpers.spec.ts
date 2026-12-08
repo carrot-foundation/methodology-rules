@@ -108,6 +108,40 @@ describe('signRequest', () => {
     });
   });
 
+  it('should preserve the SigV4 authorization for a fixed callback', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-02T03:04:05.000Z'));
+
+    try {
+      const request = await signRequest(
+        {
+          body: { taskToken: 'synthetic-token' },
+          method: 'POST',
+          query: { tag: ['a b', 'a+b'] },
+          url: new URL('https://audit.example/callbacks/example'),
+        },
+        'us-east-1',
+        () =>
+          Promise.resolve({
+            accessKeyId: 'test-access-key',
+            secretAccessKey: 'test-secret-key',
+            sessionToken: 'test-session-token',
+          }),
+      );
+
+      expect(request.headers).toMatchObject({
+        authorization:
+          'AWS4-HMAC-SHA256 Credential=test-access-key/20260102/us-east-1/execute-api/aws4_request, ' +
+          'SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date;x-amz-security-token, ' +
+          'Signature=fcef8e05155acef0b73abfb2438aa8739848eb3096de0e0657b6b1a51f68db34',
+        'x-amz-date': '20260102T030405Z',
+        'x-amz-security-token': 'test-session-token',
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each(['development', 'production'])(
     'should return http request object with authorization header for %s',
     async (nodeEnvironment) => {
