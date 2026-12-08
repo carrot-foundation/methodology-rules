@@ -16,7 +16,7 @@ import {
 } from '@carrot-fndn/shared/document-extractor';
 import { logger } from '@carrot-fndn/shared/helpers';
 import {
-  computeFileHash,
+  computeLocalFileCacheKey,
   computeStringHash,
   loadCachedResult,
   saveCachedResult,
@@ -278,18 +278,18 @@ export const handleExtract = async (
 
     const localFileBytes =
       cacheEnabled && !s3Uri ? await readFile(filePath) : undefined;
-    let cacheHash: string | undefined;
+    let cacheKey: string | undefined;
     if (localFileBytes) {
-      cacheHash = await computeFileHash(localFileBytes);
+      cacheKey = await computeLocalFileCacheKey(localFileBytes);
     } else if (cacheEnabled && s3Uri) {
-      cacheHash = computeStringHash(`s3://${s3Uri.bucket}/${s3Uri.key}`);
+      cacheKey = computeStringHash(`s3://${s3Uri.bucket}/${s3Uri.key}`);
     }
 
-    const cachedResult = cacheHash
-      ? await loadCachedResult(CACHE_DIR, cacheHash)
+    const cachedResult = cacheKey
+      ? await loadCachedResult(CACHE_DIR, cacheKey)
       : undefined;
-    if (cachedResult && cacheHash) {
-      logger.info(`Using cached Textract output (...${cacheHash.slice(-8)})`);
+    if (cachedResult && cacheKey) {
+      logger.info(`Using cached Textract output (...${cacheKey.slice(-8)})`);
     }
 
     const extractionDescription = documentType
@@ -316,10 +316,10 @@ export const handleExtract = async (
       cacheEnabled &&
       !cachedResult &&
       result.textExtractionResult &&
-      cacheHash
+      cacheKey
     ) {
-      await saveCachedResult(CACHE_DIR, cacheHash, result.textExtractionResult);
-      logger.info(`Cached Textract output (...${cacheHash.slice(-8)})`);
+      await saveCachedResult(CACHE_DIR, cacheKey, result.textExtractionResult);
+      logger.info(`Cached Textract output (...${cacheKey.slice(-8)})`);
     }
 
     if (result.layoutId) {

@@ -8,7 +8,7 @@ import type {
 } from './text-extractor.types';
 
 import {
-  computeFileHash,
+  computeLocalFileCacheKey,
   computeStringHash,
   loadCachedResult,
   saveCachedResult,
@@ -55,7 +55,7 @@ export class CachedTextExtractor implements TextExtractor {
     localFileBytes: Uint8Array | undefined,
   ): Promise<string | undefined> {
     if (input.filePath) {
-      return localFileBytes && computeFileHash(localFileBytes);
+      return localFileBytes && computeLocalFileCacheKey(localFileBytes);
     }
 
     if (input.s3Bucket && input.s3Key) {

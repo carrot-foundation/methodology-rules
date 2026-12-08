@@ -7,6 +7,7 @@ import {
 import { logger } from '@carrot-fndn/shared/helpers';
 import {
   computeFileHash,
+  computeLocalFileCacheKey,
   computeStringHash,
   loadCachedResult,
   saveCachedResult,
@@ -116,7 +117,7 @@ describe('local file OCR caching', () => {
     expect(process.exitCode).toBeUndefined();
     expect(saveCachedResult).toHaveBeenCalledWith(
       expect.any(String),
-      await computeFileHash(Buffer.from('original')),
+      `local-${await computeFileHash(Buffer.from('original'))}`,
       { blocks: [], rawText: 'original' },
     );
 
@@ -160,8 +161,8 @@ describe('local file OCR caching', () => {
 
   it('bypasses disk cache through the --no-cache command option', async () => {
     await writeFile(filePath, 'fresh');
-    const hash = await computeFileHash(filePath);
-    await saveCachedResult(fixture.cacheDirectory, hash, {
+    const cacheKey = await computeLocalFileCacheKey(filePath);
+    await saveCachedResult(fixture.cacheDirectory, cacheKey, {
       blocks: [],
       rawText: 'stale',
     });

@@ -16,7 +16,7 @@ vi.mock('./textract-cache', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./textract-cache')>();
 
   return {
-    computeFileHash: actual.computeFileHash,
+    computeLocalFileCacheKey: actual.computeLocalFileCacheKey,
     computeStringHash: actual.computeStringHash,
     loadCachedResult: vi.fn(),
     saveCachedResult: vi.fn(),
@@ -133,6 +133,11 @@ describe('CachedTextExtractor', () => {
       await expect(extractor.extractText({ filePath })).resolves.toMatchObject({
         rawText: 'first',
       });
+      expect(mockSaveCachedResult).toHaveBeenCalledWith(
+        cachePath,
+        `local-${await actual.computeFileHash(filePath)}`,
+        { blocks: [], rawText: 'first' },
+      );
       await writeFile(filePath, 'first');
       await expect(extractor.extractText({ filePath })).resolves.toMatchObject({
         rawText: 'first',
