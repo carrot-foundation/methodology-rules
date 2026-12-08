@@ -19,7 +19,7 @@ const getService = (): DocumentLoader => {
       ? new CachedDocumentLoaderService(
           documentLoaderService,
           cacheDirectory,
-          repository.getCacheSource(),
+          () => repository.getCacheSource(),
         )
       : documentLoaderService;
   }

@@ -49,6 +49,33 @@ describe('provideDocumentLoaderService', () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 
+  it('loads without caching when the source fails and retries on a later load', async () => {
+    vi.stubEnv('DOCUMENT_CACHE_DIR', path.join(directory, 'cache'));
+    const document = stubDocumentEntity();
+    const { DocumentRepository } = await import('./document.repository');
+    const source = vi
+      .spyOn(DocumentRepository.prototype, 'getCacheSource')
+      .mockRejectedValueOnce(new Error('synthetic source resolution failure'))
+      .mockResolvedValue('test-source');
+    const send = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({
+      Body: { transformToString: () => JSON.stringify(document) },
+    } as never);
+    const { provideDocumentLoaderService } =
+      await import('./document-loader.provider');
+
+    await expect(provideDocumentLoaderService.load(key)).resolves.toStrictEqual(
+      document,
+    );
+    await expect(provideDocumentLoaderService.load(key)).resolves.toStrictEqual(
+      document,
+    );
+    await expect(provideDocumentLoaderService.load(key)).resolves.toStrictEqual(
+      document,
+    );
+    expect(source).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
   it('isolates identical bucket and key across endpoints resolved from shared AWS configs', async () => {
     const first = stubDocumentEntity();
     const second = stubDocumentEntity();

@@ -12,15 +12,26 @@ import type {
 import { assertDocumentEntity } from './document.validators';
 
 export class CachedDocumentLoaderService implements DocumentLoader {
+  private resolvedSource: Promise<string> | undefined;
+
   constructor(
     private readonly delegate: DocumentLoader,
     private readonly cacheDirectory: string,
-    private readonly source: Promise<string> | string,
+    private readonly source: (() => Promise<string>) | string,
   ) {}
 
   async load(dto: DocumentKeyDto): Promise<DocumentEntity> {
+    let source: string;
+    try {
+      source = await this.getSource();
+    } catch {
+      logger.warn('Unable to resolve document cache source');
+
+      return this.delegate.load(dto);
+    }
+
     const cacheKey = createHash('sha256')
-      .update(JSON.stringify([await this.source, dto.key]))
+      .update(JSON.stringify([source, dto.key]))
       .digest('hex');
     const filePath = path.join(this.cacheDirectory, `v1-${cacheKey}.json`);
 
@@ -61,5 +72,25 @@ export class CachedDocumentLoaderService implements DocumentLoader {
     }
 
     return result;
+  }
+
+  private getSource(): Promise<string> | string {
+    if (typeof this.source === 'string') {
+      return this.source;
+    }
+
+    this.resolvedSource ??= this.resolveSource(this.source());
+
+    return this.resolvedSource;
+  }
+
+  private async resolveSource(pending: Promise<string>): Promise<string> {
+    try {
+      return await pending;
+    } catch (error) {
+      this.resolvedSource = undefined;
+
+      throw error;
+    }
   }
 }
