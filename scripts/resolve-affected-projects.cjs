@@ -159,7 +159,7 @@ try {
   const head = values.head ? resolveCommit(values.head) : undefined;
   if (head && head !== checkout)
     throw new Error('Check out --head before planning its Nx targets.');
-  if (head && git('status', '--porcelain')) {
+  if (head && git('status', '--porcelain', '--untracked-files=normal')) {
     throw new Error(
       'Use a clean checkout with --head, or omit --head to include working-tree changes.',
     );

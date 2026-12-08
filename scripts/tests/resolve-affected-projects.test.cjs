@@ -12,7 +12,7 @@ const { delimiter, join } = require('node:path');
 const { test } = require('node:test');
 
 const root = join(__dirname, '../..');
-function runPlan(t, response, { dirty = false } = {}) {
+function runPlan(t, response, { dirty = false, untracked = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'affected-projects-'));
   t.after(() => rmSync(dir, { force: true, recursive: true }));
 
@@ -38,6 +38,10 @@ function runPlan(t, response, { dirty = false } = {}) {
     'Fixture',
   );
   git('update-ref', 'HEAD', base);
+  if (untracked) {
+    git('config', 'status.showUntrackedFiles', 'no');
+    writeFileSync(join(workspace, 'project.json'), '{"name":"uncommitted"}');
+  }
   if (dirty) writeFileSync(join(workspace, 'nx.json'), '{ "changed": true }');
 
   const project = (root, targets) => ({
@@ -161,6 +165,13 @@ test('rejects an affected query without a freshly computed project graph', (t) =
 
 test('rejects a dirty checkout when an explicit head is supplied', (t) => {
   const result = runPlan(t, { output: '[]' }, { dirty: true });
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /Use a clean checkout with --head/);
+});
+
+test('includes untracked files in the exact-head cleanliness check regardless of Git config', (t) => {
+  const result = runPlan(t, { output: '[]' }, { untracked: true });
   assert.equal(result.status, 1);
   assert.equal(result.stdout, '');
   assert.match(result.stderr, /Use a clean checkout with --head/);
