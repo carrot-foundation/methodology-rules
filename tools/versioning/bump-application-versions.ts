@@ -166,10 +166,10 @@ function appendToChangelog(
   methodologyKey: string,
   version: string,
   applicationBump: ApplicationBump,
+  date: string,
 ): void {
   const changelogPath = getChangelogPath(methodologyKey);
 
-  const date = getReleaseDate();
   const sections: string[] = [];
 
   if (applicationBump.addedRules.length > 0) {
@@ -349,6 +349,7 @@ function analyzeMethodologyBumps(ruleBumps: RuleBump[]): AnalysisResult {
 }
 
 function persistMethodologyBumps(results: MethodologyBumpResult[]): void {
+  const date = getReleaseDate();
   for (const { methodology, applicationBump } of results) {
     updateConfigVersion(
       methodology.configPath,
@@ -361,6 +362,7 @@ function persistMethodologyBumps(results: MethodologyBumpResult[]): void {
       methodology.key,
       applicationBump.newVersion,
       applicationBump,
+      date,
     );
     console.log(`  Updated CHANGELOG.md`);
   }

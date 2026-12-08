@@ -12,8 +12,16 @@ export function readApplicationVersion(source: string): string | undefined {
 export function getReleaseDate(): string {
   const epoch = process.env['SOURCE_DATE_EPOCH'];
   const timestamp = epoch === undefined ? Date.now() : Number(epoch) * 1000;
+  const date = new Date(timestamp);
+  if (
+    epoch !== undefined &&
+    (!/^\d+$/.test(epoch) || Number.isNaN(date.getTime()))
+  ) {
+    throw new Error('SOURCE_DATE_EPOCH must be valid Unix epoch seconds.');
+  }
 
-  return new Date(timestamp).toISOString().slice(0, 10);
+  const iso = date.toISOString();
+  return iso.slice(0, iso.indexOf('T'));
 }
 
 export function getApplicationReleaseBase(

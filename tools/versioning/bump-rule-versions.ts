@@ -216,9 +216,9 @@ function appendToChangelog(
   ruleDir: string,
   version: string,
   commits: string[],
+  date: string,
 ): void {
   const changelogPath = path.join(ruleDir, 'CHANGELOG.md');
-  const date = getReleaseDate();
   const commitLines = commits.map((c) => `- ${c}`).join('\n');
   const newEntry = `## ${version} (${date})\n\n${commitLines}`;
 
@@ -249,6 +249,7 @@ function main(): void {
       : '=== Bumping rule versions ===',
   );
 
+  const date = getReleaseDate();
   const releaseBases = getRuleReleaseBases();
   console.log(
     `Discovered ${String(releaseBases.size)} registered library rules with a release base`,
@@ -270,7 +271,7 @@ function main(): void {
 
     if (!DRY_RUN) {
       updateRuleDefinitionVersion(rule.filePath, rule.version, newVersion);
-      appendToChangelog(rule.ruleDir, newVersion, commits);
+      appendToChangelog(rule.ruleDir, newVersion, commits, date);
     }
 
     results.push({

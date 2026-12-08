@@ -257,14 +257,14 @@ test('bumps only changed registered rules across a merge and rolls up both appli
     'dir',
   );
   const releaseTimestamp = '1700000000';
-  const run = (script) =>
+  const run = (script, timestamp = releaseTimestamp) =>
     execFileSync(
       process.execPath,
       ['--import', 'tsx', `tools/versioning/bump-${script}-versions.ts`],
       {
         cwd,
         encoding: 'utf8',
-        env: { ...process.env, SOURCE_DATE_EPOCH: releaseTimestamp },
+        env: { ...process.env, SOURCE_DATE_EPOCH: timestamp },
       },
     );
   const loadBumps = (kind) =>
@@ -273,7 +273,13 @@ test('bumps only changed registered rules across a merge and rolls up both appli
     );
   const loadVersion = (file) => fs.readFileSync(path.join(cwd, file), 'utf8');
 
+  assert.throws(() => run('rule', 'invalid'));
+  assert.equal(git(cwd, 'status', '--porcelain'), '');
+
   run('rule');
+  const beforeApplicationBump = git(cwd, 'status', '--porcelain');
+  assert.throws(() => run('application', ''));
+  assert.equal(git(cwd, 'status', '--porcelain'), beforeApplicationBump);
   run('application');
   assert.deepEqual(
     loadBumps('rule')
