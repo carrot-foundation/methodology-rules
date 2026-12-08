@@ -95,7 +95,12 @@ describe('wrapRuleIntoLambdaHandler', () => {
 
   it('should convert REVIEW_REQUIRED to FAILED before reporting and returning', async () => {
     const resultContent = {
-      findings: [{ code: 'FAILED.MASS_MISMATCH', defaultOwner: 'INTEGRATOR' }],
+      findings: [
+        {
+          code: 'example-rule.FAILED.MASS_MISMATCH',
+          defaultOwner: 'INTEGRATOR',
+        },
+      ],
     };
     const response = {
       ...stubRuleOutput(),
