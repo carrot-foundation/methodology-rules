@@ -22,7 +22,7 @@ function resolveCommit(ref) {
   }
   // Pass the revision as data. The command line is the same for every ref.
   const resolved = execFileSync(
-    'git', // NOSONAR Fixed Git command and flags; validated revision input goes to stdin.
+    'git', // NOSONAR These spawns use the CI or developer PATH. Fixed Git argv; checked refs go to stdin.
     ['cat-file', '--batch-check=%(objectname) %(objecttype)'],
     { ...gitOptions, input: `${ref}^{commit}\n` },
   ).trimEnd();
@@ -151,7 +151,7 @@ function runLocal(local) {
     const projects = local[target];
     if (!projects.length) continue;
     const result = spawnSync(
-      'pnpm', // NOSONAR Fixed pnpm command; targets and project names come from the Nx graph selection.
+      'pnpm', // NOSONAR Fixed pnpm command and targets; projects come from the Nx graph.
       [
         'nx',
         'run-many',
