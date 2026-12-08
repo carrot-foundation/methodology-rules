@@ -22,7 +22,7 @@ function resolveCommit(ref) {
   }
   // Pass the revision as data. The command line is the same for every ref.
   const resolved = execFileSync(
-    'git',
+    'git', // NOSONAR These spawns use the CI or developer PATH. Fixed Git argv; checked refs go to stdin.
     ['cat-file', '--batch-check=%(objectname) %(objecttype)'],
     { ...gitOptions, input: `${ref}^{commit}\n` },
   ).trimEnd();
@@ -35,7 +35,7 @@ function resolveCommit(ref) {
 function queryAffected(base, head) {
   const queryStarted = Date.now();
   const result = spawnSync(
-    'pnpm',
+    'pnpm', // NOSONAR Fixed pnpm command and flags; revisions are resolved commit IDs.
     [
       'nx',
       'show',
@@ -101,7 +101,7 @@ function queryAffected(base, head) {
 
 function localSelection(base, head, checkout, nodes, ci) {
   const changed = execFileSync(
-    'git',
+    'git', // NOSONAR Fixed Git command and flags; revisions are resolved commit IDs.
     [
       'diff',
       '--name-only',
@@ -116,7 +116,7 @@ function localSelection(base, head, checkout, nodes, ci) {
   const untracked = head
     ? ''
     : execFileSync(
-        'git',
+        'git', // NOSONAR Fixed Git command and arguments for listing untracked files.
         ['ls-files', '--others', '--exclude-standard', '-z'],
         gitOptions,
       );
@@ -151,7 +151,7 @@ function runLocal(local) {
     const projects = local[target];
     if (!projects.length) continue;
     const result = spawnSync(
-      'pnpm',
+      'pnpm', // NOSONAR Fixed pnpm command and targets; projects come from the Nx graph.
       [
         'nx',
         'run-many',
@@ -186,7 +186,7 @@ try {
   if (
     head &&
     execFileSync(
-      'git',
+      'git', // NOSONAR Fixed Git command and arguments for checking worktree status.
       ['status', '--porcelain', '--untracked-files=normal'],
       gitOptions,
     )
@@ -205,7 +205,7 @@ try {
     );
   }
   const base = execFileSync(
-    'git',
+    'git', // NOSONAR Fixed Git command and subcommand; both arguments are commit IDs.
     ['merge-base', resolveCommit(values.base), checkout],
     gitOptions,
   ).trimEnd();
