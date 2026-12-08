@@ -33,32 +33,46 @@ jobs:
     permissions:
       actions: read
       contents: read
-      id-token: write
 
     outputs:
-      backend: ${{ steps.affected.outputs.backend }}
+      base: ${{ steps.affected.outputs.base }}
+      head: ${{ steps.affected.outputs.head }}
+      lint: ${{ steps.affected.outputs.lint }}
+      ts: ${{ steps.affected.outputs.ts }}
+      test: ${{ steps.affected.outputs.test }}
+      test-e2e: ${{ steps.affected.outputs.test-e2e }}
+      build-lambda: ${{ steps.affected.outputs.build-lambda }}
       upload-lambda: ${{ steps.affected.outputs.upload-lambda }}
 
     steps:
-      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+      - id: checkout
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
         with:
           fetch-depth: 0 # required for Nx affected
           persist-credentials: false
 
-      - uses: ./.github/actions/prepare-to-run-nx
-        with:
-          aws_account_id: ${{ secrets.AWS_ACCOUNT_ID_DEVELOPMENT }}
-          nx_key: ${{ secrets.NX_KEY }}
+      - uses: ./.github/actions/install-node-dependencies
+
+      - name: Derive appropriate SHAs for Nx affected
+        uses: nrwl/nx-set-shas@76907e7e5d3cd17ddb5e2b123389f054bffcdd03 # v4.0.4
 
       - name: Test affected project output handling
-        run: node --test scripts/tests/resolve-affected-projects.test.cjs
+        run: node --test scripts/tests/resolve-affected-projects.test.cjs scripts/tests/upload-processor-coverage.test.cjs
 
       - id: affected
-        run: sh scripts/resolve-affected-projects.sh >> "$GITHUB_OUTPUT"
+        run: node scripts/resolve-affected-projects.cjs --base "$NX_BASE" --head "$NX_HEAD" --github-output
+
+      - uses: ./.github/actions/send-slack-message
+        if: ${{ failure() && github.ref_name == 'main' && steps.checkout.outcome == 'success' }}
+        with:
+          slack_webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          message: 'Backend validation planning failed :suffering_cat:'
 
   backend-check:
     name: Backend Check
     needs: affected
+    # The required checks must fail if planning failed, rather than all being skipped.
+    if: ${{ !cancelled() }}
     # A reusable workflow gets at most the permissions its calling job grants.
     permissions:
       actions: read
@@ -72,7 +86,15 @@ jobs:
       NX_KEY: ${{ secrets.NX_KEY }}
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
     with:
-      skip: ${{ needs.affected.outputs.backend != 'true' }}
+      plan-valid: ${{ needs.affected.result == 'success' }}
+      base: ${{ needs.affected.outputs.base }}
+      head: ${{ needs.affected.outputs.head }}
+      lint: ${{ needs.affected.outputs.lint == 'true' }}
+      ts: ${{ needs.affected.outputs.ts == 'true' }}
+      test: ${{ needs.affected.outputs.test == 'true' }}
+      test-e2e: ${{ needs.affected.outputs.test-e2e == 'true' }}
+      build-lambda: ${{ needs.affected.outputs.build-lambda == 'true' }}
+      skip: ${{ needs.affected.outputs.lint != 'true' && needs.affected.outputs.ts != 'true' && needs.affected.outputs.test != 'true' && needs.affected.outputs.test-e2e != 'true' && needs.affected.outputs.build-lambda != 'true' }}
 
   deploy:
     name: Deploy
@@ -83,6 +105,9 @@ jobs:
       contents: read
       id-token: write
     uses: ./.github/workflows/deploy.yaml
+    with:
+      base: ${{ needs.affected.outputs.base }}
+      head: ${{ needs.affected.outputs.head }}
     secrets:
       AWS_ACCOUNT_ID_PRODUCTION: ${{ secrets.AWS_ACCOUNT_ID_PRODUCTION }}
       AWS_ACCOUNT_ID_DEVELOPMENT: ${{ secrets.AWS_ACCOUNT_ID_DEVELOPMENT }}

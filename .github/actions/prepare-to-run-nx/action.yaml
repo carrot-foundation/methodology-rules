@@ -1,8 +1,7 @@
 name: Prepare environment to run Nx targets
 description: Runs all required steps to prepare runner to run a Nx target
 
-# The calling job needs `id-token: write` to assume the AWS role and
-# `actions: read` for nx-set-shas.
+# The calling job needs `id-token: write` to assume the AWS role.
 inputs:
   aws_account_id:
     description: AWS account ID whose GitHubActions-methodology-rules role the job assumes
@@ -38,8 +37,5 @@ runs:
       with:
         role-to-assume: arn:aws:iam::${{ inputs.aws_account_id }}:role/GitHubActions-methodology-rules
         aws-region: ${{ env.AWS_REGION }}
-
-    - name: Derive appropriate SHAs for base and head for `nx affected` commands
-      uses: nrwl/nx-set-shas@76907e7e5d3cd17ddb5e2b123389f054bffcdd03 # v4.0.4
 
     - uses: ./.github/actions/install-node-dependencies
