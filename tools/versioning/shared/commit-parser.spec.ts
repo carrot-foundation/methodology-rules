@@ -16,6 +16,8 @@ describe('getReleaseBump', () => {
     ['docs(rule): update the examples', undefined],
     ['test(rule): exercise a boundary', undefined],
     ['Compare waste codes when checking duplicate MassIDs (#535)', 'patch'],
+    [': adjust behavior', 'patch'],
+    ['!: adjust behavior', 'patch'],
     ['', undefined],
   ])('classifies %s as %s', (message, bump) => {
     expect(getReleaseBump(message)).toBe(bump);

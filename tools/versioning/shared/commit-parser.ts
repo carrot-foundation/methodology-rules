@@ -1,7 +1,7 @@
 import type { BumpLevel } from './types';
 import { RELEASE_RULES } from './types';
 
-const HEADER_PATTERN = /^(\w*)(?:\(([^()\r\n]+)\))?(!?): (.*)$/;
+const HEADER_PATTERN = /^(\w+)(?:\(([^()\r\n]+)\))?(!?): (.*)$/;
 
 export function getReleaseBump(message: string): BumpLevel | undefined {
   const header = message.split('\n', 1)[0] ?? '';
