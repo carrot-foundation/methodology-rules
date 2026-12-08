@@ -74,12 +74,11 @@ describe('handleRunBatch', () => {
     vi.mocked(readFile).mockResolvedValue(JSON.stringify(entries));
     const log = vi.spyOn(logger, 'info').mockImplementation(() => {});
     vi.spyOn(logger, 'error').mockImplementation(() => {});
+    const output = stubRuleOutput({ resultContent: {} });
     processRule
-      .mockResolvedValueOnce(stubRuleOutput({ resultStatus: 'PASSED' }))
-      .mockResolvedValueOnce(
-        stubRuleOutput({ resultStatus: 'REVIEW_REQUIRED' }),
-      )
-      .mockResolvedValueOnce(stubRuleOutput({ resultStatus: 'FAILED' }))
+      .mockResolvedValueOnce({ ...output, resultStatus: 'PASSED' })
+      .mockResolvedValueOnce({ ...output, resultStatus: 'REVIEW_REQUIRED' })
+      .mockResolvedValueOnce({ ...output, resultStatus: 'FAILED' })
       .mockRejectedValueOnce(new Error('synthetic error'));
 
     await handleRunBatch('test-rule', options);
