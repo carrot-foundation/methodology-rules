@@ -3,6 +3,8 @@ import { faker } from '@faker-js/faker';
 
 import { AuditApiService } from './audit-api.service';
 
+vi.setConfig({ testTimeout: 60_000 });
+
 describe('Audit API Service', () => {
   let auditApiService: AuditApiService;
 

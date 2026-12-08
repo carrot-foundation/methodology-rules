@@ -62,6 +62,82 @@ const mapDocumentParts = (
     path: 'externalEvents',
   })) ?? [];
 
+const validationFields = new Set([
+  'deduplicationId',
+  'document',
+  'documentId',
+  'part',
+  'partId',
+  'parts',
+  'path',
+  'removed',
+  'syncOrigin',
+  'versionDate',
+]);
+const validationCodes = new Set([
+  'custom',
+  'invalid_format',
+  'invalid_type',
+  'invalid_value',
+  'too_big',
+  'too_small',
+  'unrecognized_keys',
+]);
+const typeMismatchMessage =
+  /^Invalid input: expected (?:array|boolean|date|number|object|string), received (?:array|boolean|date|null|number|object|string|undefined)$/u;
+
+// Keep validation details from the audit API without echoing input or arbitrary text.
+const sanitizeValidationIssues = (
+  issues: unknown[],
+): Record<string, unknown>[] =>
+  issues.flatMap<Record<string, unknown>>((issue) => {
+    if (!isNonEmptyObject(issue)) {
+      return [];
+    }
+
+    const { code, errors, message, path } = issue;
+
+    if (code === 'invalid_union' && Array.isArray(errors)) {
+      return [
+        {
+          code,
+          errors: errors.map((group: unknown) =>
+            Array.isArray(group) ? sanitizeValidationIssues(group) : [],
+          ),
+        },
+      ];
+    }
+
+    if (
+      typeof code !== 'string' ||
+      !validationCodes.has(code) ||
+      !Array.isArray(path)
+    ) {
+      return [];
+    }
+
+    if (
+      !path.every(
+        (part: unknown): part is number | string =>
+          typeof part === 'number' ||
+          (typeof part === 'string' && validationFields.has(part)),
+      )
+    ) {
+      return [];
+    }
+
+    return [
+      {
+        code,
+        message:
+          typeof message === 'string' && typeMismatchMessage.test(message)
+            ? message
+            : undefined,
+        path,
+      },
+    ];
+  });
+
 export const seedDocument = async ({
   logger = pinoLogger,
   partialDocument = {},
@@ -86,10 +162,10 @@ export const seedDocument = async ({
   };
 
   const data: ApiDocumentCreateDto = {
+    deduplicationId: faker.string.uuid(),
     document,
     documentId,
     parts: mapDocumentParts(partialDocument),
-    snapshotId: faker.string.uuid(),
     versionDate: new Date().toISOString(),
   };
 
@@ -109,6 +185,21 @@ export const seedDocument = async ({
   }
 
   const responseData: unknown = response.data;
+
+  if (response.status >= 400 && response.status < 500) {
+    const message = isNonEmptyObject(responseData)
+      ? responseData['message']
+      : undefined;
+    const issues = Array.isArray(message)
+      ? sanitizeValidationIssues(message)
+      : [];
+    const details =
+      issues.length > 0 ? ` ${JSON.stringify({ message: issues })}` : '';
+
+    throw new Error(
+      `Seed refused by ${endpoint}: HTTP ${formatHttpStatus(response.status)}${details}`,
+    );
+  }
 
   if (
     !isNonEmptyObject(responseData) ||
