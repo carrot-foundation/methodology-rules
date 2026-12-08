@@ -94,9 +94,12 @@ describe('wrapRuleIntoLambdaHandler', () => {
   });
 
   it('should convert REVIEW_REQUIRED to FAILED before reporting and returning', async () => {
+    const resultContent = {
+      findings: [{ code: 'FAILED.MASS_MISMATCH', defaultOwner: 'INTEGRATOR' }],
+    };
     const response = {
       ...stubRuleOutput(),
-      resultContent: { [faker.string.sample()]: faker.string.sample() },
+      resultContent,
       resultStatus: 'REVIEW_REQUIRED' as const,
     };
 
@@ -106,7 +109,7 @@ describe('wrapRuleIntoLambdaHandler', () => {
       }
     }
 
-    mockFetch();
+    const fetchSpy = mockFetch();
 
     const wrapper = wrapRuleIntoLambdaHandler(new Wrapped());
     const result = await wrapper(stubRuleInput(), stubContext(), () => {});
@@ -114,6 +117,27 @@ describe('wrapRuleIntoLambdaHandler', () => {
     expect(result).toMatchObject({
       ...response,
       resultStatus: 'FAILED' as const,
+    });
+
+    const request = fetchSpy.mock.calls[0]?.[1];
+
+    if (typeof request?.body !== 'string') {
+      throw new TypeError('Callback fixture expects a serialized body');
+    }
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      response.responseUrl,
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          authorization: expect.stringMatching(/^AWS4-HMAC-SHA256 /),
+          'x-amz-security-token': 'smaug-session-token',
+        }),
+        method: 'POST',
+      }),
+    );
+    expect(JSON.parse(request.body)).toMatchObject({
+      output: { content: resultContent, status: 'FAILED' },
+      taskToken: response.responseToken,
     });
   });
 
