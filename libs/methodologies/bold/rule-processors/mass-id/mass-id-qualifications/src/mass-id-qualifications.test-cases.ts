@@ -61,6 +61,15 @@ export const massIDQualificationsTestCases: MassIDQualificationsTestCase[] = [
     scenario: 'The MassID subtype is Pulp, Paper and Cardboard',
   },
   {
+    massIDDocument: {
+      ...massIDStubs.massIDDocument,
+      subtype: 'Textiles',
+    },
+    resultComment: RESULT_COMMENTS.passed.VALID_QUALIFICATIONS,
+    resultStatus: 'PASSED',
+    scenario: 'The MassID subtype is Textiles',
+  },
+  {
     manifestExample: true,
     manifestFields: { includeCurrentValue: true },
     massIDDocument: {

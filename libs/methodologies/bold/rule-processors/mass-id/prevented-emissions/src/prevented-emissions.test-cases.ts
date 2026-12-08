@@ -56,6 +56,7 @@ const {
 
 const subtype = MassIDOrganicSubtype.FOOD_FOOD_WASTE_AND_BEVERAGES;
 const paperSubtype = 'Pulp, Paper and Cardboard';
+const textilesSubtype = 'Textiles';
 const baseline = BoldBaseline.LANDFILLS_WITH_FLARING_OF_METHANE_GAS;
 const exceedingEmissionCoefficient = 0.02;
 const massIDDocumentValue = 100;
@@ -171,6 +172,41 @@ const {
   .build();
 
 export const preventedEmissionsTestCases: PreventedEmissionsTestCase[] = [
+  ...(
+    [
+      [BoldBaseline.LANDFILLS_WITH_FLARING_OF_METHANE_GAS, 0.579_982],
+      [BoldBaseline.LANDFILLS_WITHOUT_FLARING_OF_METHANE_GAS, 1.160_946],
+      [BoldBaseline.OPEN_AIR_DUMP, 0.902_74],
+    ] as const
+  ).map<PreventedEmissionsTestCase>(([textilesBaseline, textilesFactor]) => ({
+    accreditationDocuments: makeAccreditationDocuments([
+      [EXCEEDING_EMISSION_COEFFICIENT, 0],
+      [GREENHOUSE_GAS_TYPE, 'Methane (CH4)'],
+      [BASELINES, { [subtype]: baseline, [textilesSubtype]: textilesBaseline }],
+    ]),
+    externalCreatedAt: massIDDocument.externalCreatedAt,
+    massIDDocumentValue: 1,
+    resultComment: RESULT_COMMENTS.passed.EMISSIONS_CALCULATED(
+      textilesFactor,
+      textilesFactor,
+      0,
+      1,
+    ),
+    resultContent: {
+      gasType: 'Methane (CH4)',
+      preventedCo2e: textilesFactor,
+      ruleSubject: {
+        baseline: textilesBaseline,
+        exceedingEmissionCoefficient: 0,
+        gasType: 'Methane (CH4)',
+        massIDDocumentValue: 1,
+        wasteSubtype: textilesSubtype,
+      },
+    },
+    resultStatus: 'PASSED',
+    scenario: `the baseline for ${textilesSubtype} is "${textilesBaseline}"`,
+    subtype: textilesSubtype,
+  })),
   ...(
     [
       [BoldBaseline.LANDFILLS_WITH_FLARING_OF_METHANE_GAS, 1.053_36],

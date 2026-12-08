@@ -90,8 +90,14 @@ describe('getSubtypesByCdmCode', () => {
     ]);
   });
 
+  it('should return the Textiles subtype for CDM 8.4', () => {
+    expect(getSubtypesByCdmCode('8.4')).toEqual([
+      MassIDOrganicSubtype.TEXTILES,
+    ]);
+  });
+
   it('should return no subtype when none maps to the CDM code', () => {
-    expect(getSubtypesByCdmCode('8.4')).toEqual([]);
+    expect(getSubtypesByCdmCode('8.6')).toEqual([]);
   });
 });
 
@@ -125,14 +131,14 @@ describe('getWasteSubtypeClassificationEvidence', () => {
   it('should name the CDM category the methodology does not accept when it has no eligible subtype', () => {
     expect(
       getWasteSubtypeClassificationEvidence({
-        localWasteClassificationId: '20 01 11',
+        localWasteClassificationId: '20 01 02',
         subtype: 'Paper',
       }),
     ).toEqual({
-      cdmCode: '8.4',
+      cdmCode: '8.6',
       expectedSubtype:
-        'nenhum: a categoria CDM 8.4 não é aceita pela metodologia',
-      localWasteClassificationId: '20 01 11',
+        'nenhum: a categoria CDM 8.6 não é aceita pela metodologia',
+      localWasteClassificationId: '20 01 02',
       subtype: 'Paper',
     });
   });
