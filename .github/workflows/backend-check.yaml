@@ -10,6 +10,28 @@ on:
         description: Skip backend check
         required: false
         type: boolean
+      plan-valid:
+        description: Whether Nx successfully calculated the validation plan
+        required: true
+        type: boolean
+      base:
+        description: Merge-base SHA for the validation plan
+        required: true
+        type: string
+      head:
+        description: Head SHA for the validation plan
+        required: true
+        type: string
+      lint:
+        type: boolean
+      ts:
+        type: boolean
+      test:
+        type: boolean
+      test-e2e:
+        type: boolean
+      build-lambda:
+        type: boolean
     secrets:
       AWS_ACCOUNT_ID_DEVELOPMENT:
         required: true
@@ -22,16 +44,24 @@ on:
       CODECOV_TOKEN:
         required: false
 
+env:
+  NX_BASE: ${{ inputs.base }}
+  NX_HEAD: ${{ inputs.head }}
+
 jobs:
   backend-lint:
     name: ESLint
     runs-on: ubuntu-latest
-    if: ${{ !github.event.inputs.skip }}
+    if: ${{ !inputs.plan-valid || (!inputs.skip && inputs.lint) }}
     permissions:
       actions: read
       contents: read
       id-token: write
     steps:
+      - name: Fail if validation planning failed
+        if: ${{ !inputs.plan-valid }}
+        run: exit 1
+
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
         with:
           fetch-depth: 0 # required for Nx affected
@@ -52,12 +82,16 @@ jobs:
   backend-typescript:
     name: TypeScript
     runs-on: ubuntu-latest
-    if: ${{ !github.event.inputs.skip }}
+    if: ${{ !inputs.plan-valid || (!inputs.skip && inputs.ts) }}
     permissions:
       actions: read
       contents: read
       id-token: write
     steps:
+      - name: Fail if validation planning failed
+        if: ${{ !inputs.plan-valid }}
+        run: exit 1
+
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
         with:
           fetch-depth: 0 # required for Nx affected
@@ -78,12 +112,16 @@ jobs:
   backend-tests:
     name: Tests
     runs-on: ubuntu-latest
-    if: ${{ !github.event.inputs.skip }}
+    if: ${{ !inputs.plan-valid || (!inputs.skip && (inputs.test || inputs.build-lambda)) }}
     permissions:
       actions: read
       contents: read
       id-token: write
     steps:
+      - name: Fail if validation planning failed
+        if: ${{ !inputs.plan-valid }}
+        run: exit 1
+
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
         with:
           fetch-depth: 0 # required for Nx affected
@@ -95,6 +133,7 @@ jobs:
           nx_key: ${{ secrets.NX_KEY }}
 
       - id: run-tests
+        if: ${{ inputs.test }}
         run: pnpm nx affected --target=test --parallel=1
         env:
           DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
@@ -107,7 +146,7 @@ jobs:
 
       - name: Check Codecov token availability
         id: codecov-check
-        if: ${{ !cancelled() && steps.run-tests.outcome != 'skipped' }}
+        if: ${{ !cancelled() && (steps.run-tests.outcome == 'success' || steps.run-tests.outcome == 'failure') }}
         run: |
           if [ -z "$CODECOV_TOKEN" ]; then
             echo "::warning::CODECOV_TOKEN is not set; skipping all coverage uploads"
@@ -126,7 +165,11 @@ jobs:
         id: coverage-exists
         if: ${{ !cancelled() && steps.run-tests.outcome == 'success' && steps.codecov-check.outputs.available == 'true' }}
         run: |
-          if [ -d "./coverage" ] && find ./coverage -type f -name '*.info' -print -quit | grep -q .; then
+          coverage_file=''
+          if [ -d ./coverage ]; then
+            coverage_file=$(find ./coverage -type f -name '*.info' -print -quit)
+          fi
+          if [ -n "$coverage_file" ]; then
             echo "has_coverage=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::No coverage files found (nx affected may have matched zero test targets) -- skipping coverage uploads"
@@ -258,7 +301,7 @@ jobs:
         # Intentionally runs even when tests fail so Codecov shows which tests broke.
         # continue-on-error keeps the job green; fail_ci_if_error surfaces the real
         # step outcome so the follow-up warning step can detect upload failures.
-        if: ${{ !cancelled() && steps.run-tests.outcome != 'skipped' && steps.codecov-check.outputs.available == 'true' }}
+        if: ${{ !cancelled() && (steps.run-tests.outcome == 'success' || steps.run-tests.outcome == 'failure') && steps.codecov-check.outputs.available == 'true' }}
         continue-on-error: true
         uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5.5.5
         with:
@@ -272,8 +315,8 @@ jobs:
         if: ${{ !cancelled() && steps.upload-test-results.outcome == 'failure' }}
         run: echo "::warning::Codecov test results upload failed -- check step logs above"
 
-      - name: Build affected lambdas for bundle analysis
-        if: ${{ !cancelled() && steps.run-tests.outcome == 'success' && steps.codecov-check.outputs.available == 'true' }}
+      - name: Build affected lambdas
+        if: ${{ !cancelled() && inputs.build-lambda && (steps.run-tests.outcome == 'success' || (!inputs.test && success())) }}
         run: pnpm nx affected --target=build-lambda --configuration=production
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
@@ -281,12 +324,16 @@ jobs:
   backend-tests-e2e:
     name: Tests (E2E)
     runs-on: ubuntu-latest
-    if: ${{ !github.event.inputs.skip }}
+    if: ${{ !inputs.plan-valid || (!inputs.skip && inputs.test-e2e) }}
     permissions:
       actions: read
       contents: read
       id-token: write
     steps:
+      - name: Fail if validation planning failed
+        if: ${{ !inputs.plan-valid }}
+        run: exit 1
+
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
         with:
           fetch-depth: 0 # required for Nx affected

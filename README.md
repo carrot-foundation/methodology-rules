@@ -89,6 +89,19 @@ pnpm build-lambda:affected           # Build only changed Lambdas
 pnpm nx test <project-name> --testFile=<relative-path>
 ```
 
+Use the validation plan to preview the Nx projects selected for each check.
+
+```bash
+node scripts/resolve-affected-projects.cjs --base origin/main --head HEAD
+node scripts/resolve-affected-projects.cjs --base origin/main --run
+```
+
+Omit `--head` to include uncommitted changes. The fast local run lints and type-checks
+the owning projects for project-only changes and runs tests for all affected projects.
+Workspace-level changes keep the full Nx affected selection. The plan's `ci` lists also
+show affected dependent lint and type checks, E2E, Lambda builds and deployment targets.
+The repository's affected lint, type-check and test gate still applies before delivery.
+
 ### Tooling
 
 ```bash

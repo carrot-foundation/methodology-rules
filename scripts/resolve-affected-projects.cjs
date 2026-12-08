@@ -1,24 +1,181 @@
-const { readFileSync } = require('node:fs');
+const { execFileSync, spawnSync } = require('node:child_process');
+const { appendFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { parseArgs, TextDecoder } = require('node:util');
+const { readCachedProjectGraph } = require('nx/src/devkit-exports');
 
-try {
-  const json = new TextDecoder('utf-8', { fatal: true }).decode(
-    readFileSync(0),
+const root = join(__dirname, '..');
+const targets = [
+  'lint',
+  'ts',
+  'test',
+  'test-e2e',
+  'build-lambda',
+  'upload-lambda',
+];
+
+function git(...args) {
+  return execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trimEnd();
+}
+
+function resolveCommit(ref) {
+  return git('rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`);
+}
+
+function queryAffected(base, head) {
+  const result = spawnSync(
+    'pnpm',
+    [
+      'nx',
+      'show',
+      'projects',
+      '--affected',
+      '--json',
+      `--base=${base}`,
+      ...(head ? [`--head=${head}`] : []),
+    ],
+    {
+      cwd: root,
+      // Without an explicit head, include working-tree changes even in a shell with NX_HEAD set.
+      env: { ...process.env, NX_HEAD: '' },
+      stdio: ['ignore', 'pipe', 'inherit'],
+    },
   );
-  const projects = JSON.parse(json);
-
-  if (
-    !Array.isArray(projects) ||
-    !projects.every(
-      (name) => typeof name === 'string' && name.trim().length > 0,
-    )
-  ) {
-    throw new Error('Expected an array of project names.');
+  if (result.status !== 0) {
+    throw new Error(
+      `Nx affected query failed (${result.error?.message ?? result.signal ?? result.status}).`,
+    );
   }
 
-  process.stdout.write(String(projects.length > 0));
-} catch {
-  process.stderr.write(
-    `Nx affected query returned an invalid project list for ${process.argv[2]}.\n`,
+  let affected;
+  try {
+    affected = JSON.parse(
+      new TextDecoder('utf-8', { fatal: true }).decode(result.stdout),
+    );
+  } catch {
+    throw new Error('Nx affected query returned an invalid project list.');
+  }
+
+  // The successful Nx query builds the graph and caches the resolved targets, including inferred tests.
+  const { nodes } = readCachedProjectGraph();
+  if (
+    !Array.isArray(affected) ||
+    !affected.every(
+      (name) => typeof name === 'string' && Object.hasOwn(nodes, name),
+    )
+  ) {
+    throw new Error('Nx affected query returned an invalid project list.');
+  }
+  return { affected: affected.sort(), nodes };
+}
+
+function localSelection(base, head, checkout, nodes, ci) {
+  const changed = git(
+    'diff',
+    '--name-only',
+    '-z',
+    '--no-renames',
+    base,
+    ...(head ? [head] : []),
   );
+  const untracked = head
+    ? ''
+    : git('ls-files', '--others', '--exclude-standard', '-z');
+  const files = [...new Set((changed + untracked).split('\0').filter(Boolean))];
+
+  const roots = Object.entries(nodes)
+    .filter(([, node]) => node.data.root !== '.')
+    .sort(
+      ([, left], [, right]) => right.data.root.length - left.data.root.length,
+    );
+  const owners = new Set(
+    files.map(
+      (file) =>
+        roots.find(([, node]) => file.startsWith(`${node.data.root}/`))?.[0],
+    ),
+  );
+  const narrow = files.length > 0 && !owners.has(undefined);
+  return {
+    checkout,
+    changedFiles: files,
+    reason: narrow
+      ? 'Lint and type-check changed projects. Test all affected projects.'
+      : 'Use all Nx affected lint, type-check and test targets for workspace-level or empty changes.',
+    lint: narrow ? ci.lint.filter((name) => owners.has(name)) : ci.lint,
+    ts: narrow ? ci.ts.filter((name) => owners.has(name)) : ci.ts,
+    test: ci.test,
+  };
+}
+
+function runLocal(local) {
+  for (const target of ['lint', 'ts', 'test']) {
+    const projects = local[target];
+    if (!projects.length) continue;
+    const result = spawnSync(
+      'pnpm',
+      [
+        'nx',
+        'run-many',
+        `--target=${target}`,
+        `--projects=${projects.join(',')}`,
+        ...(target === 'test' ? ['--parallel=1'] : []),
+      ],
+      { cwd: root, stdio: 'inherit' },
+    );
+    if (result.error || result.signal)
+      throw new Error(
+        `Nx ${target} failed to run (${result.error?.message ?? result.signal}).`,
+      );
+    if (result.status !== 0) return result.status;
+  }
+  return 0;
+}
+
+try {
+  const { values } = parseArgs({
+    options: {
+      base: { type: 'string' },
+      head: { type: 'string' },
+      run: { type: 'boolean' },
+      'github-output': { type: 'boolean' },
+    },
+  });
+  const checkout = resolveCommit('HEAD');
+  const head = values.head ? resolveCommit(values.head) : undefined;
+  if (head && head !== checkout)
+    throw new Error('Check out --head before planning its Nx targets.');
+  if (!values.base) throw new Error('Supply --base <ref>.');
+  if (
+    values['github-output'] &&
+    (!head || values.run || !process.env.GITHUB_OUTPUT)
+  ) {
+    throw new Error(
+      '--github-output requires an explicit --head and GITHUB_OUTPUT.',
+    );
+  }
+  const base = git('merge-base', resolveCommit(values.base), checkout);
+  const { affected, nodes } = queryAffected(base, head);
+  const ci = Object.fromEntries(
+    targets.map((target) => [
+      target,
+      affected.filter((name) =>
+        Object.hasOwn(nodes[name].data.targets ?? {}, target),
+      ),
+    ]),
+  );
+  const local = localSelection(base, head, checkout, nodes, ci);
+  console.log(JSON.stringify({ base, head: head ?? null, ci, local }, null, 2));
+  if (values['github-output']) {
+    const outputs = targets.map(
+      (target) => `${target}=${ci[target].length > 0}`,
+    );
+    appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      [`base=${base}`, `head=${head}`, ...outputs, ''].join('\n'),
+    );
+  }
+  if (values.run) process.exitCode = runLocal(local);
+} catch (error) {
+  console.error(error.message);
   process.exitCode = 1;
 }

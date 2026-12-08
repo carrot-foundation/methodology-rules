@@ -1,116 +1,127 @@
 const assert = require('node:assert/strict');
-const { spawnSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const { mkdtempSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { delimiter, join } = require('node:path');
 const { test } = require('node:test');
 
-const script = join(__dirname, '../resolve-affected-projects.sh');
+const root = join(__dirname, '../..');
+const base = execFileSync('git', ['rev-parse', 'HEAD'], {
+  cwd: root,
+  encoding: 'utf8',
+}).trim();
 
-function runQueries(t, backend, upload) {
+function runPlan(t, response, args = []) {
   const dir = mkdtempSync(join(tmpdir(), 'affected-projects-'));
   t.after(() => rmSync(dir, { force: true, recursive: true }));
 
+  const project = (root, targets) => ({
+    data: {
+      root,
+      targets: Object.fromEntries(targets.map((target) => [target, {}])),
+    },
+  });
+  writeFileSync(
+    join(dir, 'project-graph.json'),
+    JSON.stringify({
+      nodes: {
+        processor: project('libs/processor', ['lint', 'ts', 'test']),
+        lambda: project('apps/lambda', [
+          'test-e2e',
+          'build-lambda',
+          'upload-lambda',
+        ]),
+      },
+    }),
+  );
   writeFileSync(
     join(dir, 'pnpm'),
     `#!/usr/bin/env node
-const [nx, show, projects, target, ...options] = process.argv.slice(2);
-const args = JSON.stringify(options);
-const responses = JSON.parse(process.env.QUERY_RESPONSES);
-if (nx !== 'nx' || show !== 'show' || projects !== 'projects' || target !== '-t' || !(args in responses)) {
+const [nx, show, projects, ...options] = process.argv.slice(2);
+const { output, status = 0 } = JSON.parse(process.env.QUERY_RESPONSE);
+if (nx !== 'nx' || show !== 'show' || projects !== 'projects' ||
+    options.join(' ') !== '--affected --json --base=' + process.env.TEST_BASE + ' --head=' + process.env.TEST_BASE) {
   process.exit(99);
 }
-const { output, status = 0, stderrBytes = 0 } = responses[args];
-if (stderrBytes > 0) {
-  process.stderr.write(Buffer.alloc(stderrBytes, 'x'));
-}
+if (status) console.error('synthetic Nx diagnostic');
 process.stdout.write(Array.isArray(output) ? Buffer.from(output) : output);
 process.exitCode = status;
 `,
     { mode: 0o700 },
   );
 
-  return spawnSync('/bin/sh', [script], {
-    cwd: join(__dirname, '../..'),
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      PATH: `${dir}${delimiter}${process.env.PATH}`,
-      QUERY_RESPONSES: JSON.stringify({
-        '["lint","ts","--affected","--json"]': backend,
-        '["upload-lambda","--affected","--json"]': upload,
-      }),
+  return spawnSync(
+    process.execPath,
+    [
+      'scripts/resolve-affected-projects.cjs',
+      '--base',
+      base,
+      '--head',
+      base,
+      ...args,
+    ],
+    {
+      cwd: root,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${dir}${delimiter}${process.env.PATH}`,
+        NX_WORKSPACE_DATA_DIRECTORY: dir,
+        QUERY_RESPONSE: JSON.stringify(response),
+        TEST_BASE: base,
+      },
     },
-  });
+  );
 }
 
-test('reports false for valid empty project lists', (t) => {
-  const result = runQueries(t, { output: '[]\n' }, { output: '[ \n ]\n' });
+test('reports independent project lists for all validation and deployment targets', (t) => {
+  const result = runPlan(t, { output: '["processor", "lambda"]' });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, 'backend=false\nupload-lambda=false\n');
+  const plan = JSON.parse(result.stdout);
+  assert.equal(plan.base, base);
+  assert.equal(plan.head, base);
+  assert.deepEqual(plan.ci, {
+    lint: ['processor'],
+    ts: ['processor'],
+    test: ['processor'],
+    'test-e2e': ['lambda'],
+    'build-lambda': ['lambda'],
+    'upload-lambda': ['lambda'],
+  });
 });
 
-test('reports the two valid project lists independently', (t) => {
-  const backend = { output: '["@example/first","second"]\n' };
-  const upload = { output: '["@example/upload"]\n' };
-  const empty = { output: '[]' };
-  const backendOnly = runQueries(t, backend, empty);
-  const uploadOnly = runQueries(t, empty, upload);
-
-  assert.equal(backendOnly.status, 0, backendOnly.stderr);
-  assert.equal(backendOnly.stdout, 'backend=true\nupload-lambda=false\n');
-  assert.equal(uploadOnly.status, 0, uploadOnly.stderr);
-  assert.equal(uploadOnly.stdout, 'backend=false\nupload-lambda=true\n');
-});
-
-test('reports no outputs when either Nx query exits unsuccessfully', (t) => {
-  const failedQuery = { output: '["synthetic-project"]', status: 7 };
-  const successfulQuery = { output: '["synthetic-control"]' };
-
-  const backendFailed = runQueries(t, failedQuery, successfulQuery);
-  assert.equal(backendFailed.status, 1);
-  assert.equal(backendFailed.stdout, '');
-  assert.equal(backendFailed.stderr, 'Nx affected query failed for backend.\n');
-
-  const uploadFailed = runQueries(t, successfulQuery, failedQuery);
-  assert.equal(uploadFailed.status, 1);
-  assert.equal(uploadFailed.stdout, '');
-  assert.equal(
-    uploadFailed.stderr,
-    'Nx affected query failed for upload-lambda.\n',
+test('writes a valid empty plan for a successful empty query', (t) => {
+  const result = runPlan(t, { output: '[]' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(
+    Object.values(JSON.parse(result.stdout).ci).every(
+      (projects) => !projects.length,
+    ),
   );
 });
 
-test('reads valid Nx output without buffering stderr', (t) => {
-  const result = runQueries(
-    t,
-    { output: '[]' },
-    { output: '["synthetic-project"]', stderrBytes: 2 ** 21 },
-  );
-
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, 'backend=false\nupload-lambda=true\n');
-  assert.equal(result.stderr, '');
+test('preserves Nx diagnostics and emits no plan when Nx fails', (t) => {
+  const result = runPlan(t, { output: '["processor"]', status: 7 });
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /synthetic Nx diagnostic/);
+  assert.match(result.stderr, /Nx affected query failed/);
 });
 
-test('reports no outputs when a query returns invalid project lists', (t) => {
+test('emits no plan when Nx returns malformed or unknown projects', (t) => {
   for (const output of [
     '',
-    'synthetic diagnostic',
     '{}',
     '[""]',
-    '["  "]',
     '[17]',
     '[]\n[]',
     '[]\0',
+    '[ "unknown" ]',
     [0x5b, 0x22, 0xff, 0x22, 0x5d],
   ]) {
-    const result = runQueries(t, { output: '[]' }, { output });
+    const result = runPlan(t, { output });
     assert.equal(result.status, 1);
     assert.equal(result.stdout, '');
-    assert.equal(
-      result.stderr,
-      'Nx affected query returned an invalid project list for upload-lambda.\n',
-    );
+    assert.match(result.stderr, /invalid .*project list/i);
   }
 });
