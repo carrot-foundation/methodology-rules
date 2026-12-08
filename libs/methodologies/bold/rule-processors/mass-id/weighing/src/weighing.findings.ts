@@ -120,14 +120,14 @@ export const WEIGHING_FINDINGS = defineRuleFindings(
     },
     'INVALID.SCALE_TICKET_NET_WEIGHT_MISMATCH': {
       category: 'DOCUMENT_DIVERGENCE',
-      defaultOwner: 'INTEGRATOR',
+      defaultOwner: 'RECYCLER',
       description:
         'O peso líquido lido no ticket de balança não é igual ao valor do evento "Weighing".',
       evidence: [
         crossValidationEvidence<ScaleTicketCrossValidation>('netWeight'),
       ],
       guidance:
-        'Confira o ticket anexado e o valor do evento "Weighing"; envie o peso que consta no ticket.',
+        'Oriente o reciclador a conferir o ticket anexado e o valor do evento "Weighing" e corrigir o peso registrado para o que consta no ticket.',
       title: 'Peso do ticket diverge do evento',
     },
     'INVALID.SCALE_TICKET_UNSUPPORTED_LAYOUT': {

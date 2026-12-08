@@ -178,7 +178,7 @@ describe('WeighingProcessor', () => {
       findings: [
         {
           code: 'weighing.INVALID.SCALE_TICKET_NET_WEIGHT_MISMATCH',
-          defaultOwner: 'INTEGRATOR',
+          defaultOwner: 'RECYCLER',
         },
       ],
     });
