@@ -121,7 +121,7 @@ describe('WeighingProcessor', () => {
         expectedFindings: [
           {
             code: 'weighing.INVALID.VEHICLE_LICENSE_PLATE_FORMAT',
-            defaultOwner: 'TO_CONFIRM',
+            defaultOwner: 'RECYCLER',
           },
         ],
         scenario: `The "${VEHICLE_LICENSE_PLATE}" attribute is missing`,

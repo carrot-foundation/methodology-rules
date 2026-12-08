@@ -82,4 +82,15 @@ describe('VehicleIdentificationProcessor', () => {
       ],
     });
   });
+
+  it('should attribute an invalid license plate format to the recycler', () => {
+    expect(
+      VEHICLE_IDENTIFICATION_FINDINGS.finding(
+        'FAILED.INVALID_LICENSE_PLATE_FORMAT',
+      ),
+    ).toEqual({
+      code: 'vehicle-identification.FAILED.INVALID_LICENSE_PLATE_FORMAT',
+      defaultOwner: 'RECYCLER',
+    });
+  });
 });

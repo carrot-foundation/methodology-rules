@@ -200,11 +200,11 @@ export const WEIGHING_FINDINGS = defineRuleFindings(
     },
     'INVALID.VEHICLE_LICENSE_PLATE_FORMAT': {
       category: 'INVALID_DATA',
-      defaultOwner: 'TO_CONFIRM',
+      defaultOwner: 'RECYCLER',
       description:
         'O "Vehicle License Plate" da pesagem não está em um formato válido.',
       guidance:
-        'Confira a placa registrada na pesagem, confirme se está correta e corrija na origem.',
+        'Oriente o reciclador a conferir a placa registrada na pesagem e corrigir na origem.',
       title: 'Placa do veículo em formato inválido',
     },
     'INVALID.WEIGHING_CAPTURE_METHOD': {
