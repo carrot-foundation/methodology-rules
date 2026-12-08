@@ -214,6 +214,7 @@ test('bumps only changed registered rules across a merge and rolls up both appli
     );
     write(cwd, sourcePath(slug), 'export const value = 1;\n');
   }
+  write(cwd, '.gitignore', '/node_modules\n/dist\n/tools\n/scripts\n');
   commit(cwd, 'chore: bootstrap application versions');
 
   git(cwd, 'switch', '-c', 'synthetic-change');
@@ -237,7 +238,7 @@ test('bumps only changed registered rules across a merge and rolls up both appli
     `${configRoot('bold-carbon')}/methodology-application.config.ts`,
     "export const config = {\n  version : '1.0.0',\n};\n",
   );
-  commit(cwd, 'style(rule): format application config');
+  const releaseEvent = commit(cwd, 'style(rule): format application config');
 
   fs.cpSync(
     path.join(sourceRoot, 'tools/versioning'),
@@ -255,13 +256,16 @@ test('bumps only changed registered rules across a merge and rolls up both appli
     path.join(cwd, 'node_modules'),
     'dir',
   );
-  write(cwd, '.gitignore', '/node_modules\n/dist\n/tools\n/scripts\n');
-
+  const releaseTimestamp = '1700000000';
   const run = (script) =>
     execFileSync(
       process.execPath,
       ['--import', 'tsx', `tools/versioning/bump-${script}-versions.ts`],
-      { cwd, encoding: 'utf8' },
+      {
+        cwd,
+        encoding: 'utf8',
+        env: { ...process.env, SOURCE_DATE_EPOCH: releaseTimestamp },
+      },
     );
   const loadBumps = (kind) =>
     JSON.parse(
@@ -312,7 +316,28 @@ test('bumps only changed registered rules across a merge and rolls up both appli
     );
   }
 
-  commit(cwd, 'chore: bump versions [skip ci]');
+  assert.match(
+    loadVersion(`${rules}/${shared}/CHANGELOG.md`),
+    /## 2\.0\.0 \(2023-11-14\)/,
+  );
+  assert.match(
+    loadVersion('libs/methodologies/bold-carbon/rules/CHANGELOG.md'),
+    /## 2\.0\.0 \(2023-11-14\)/,
+  );
+
+  const commitRelease = () => {
+    git(cwd, 'add', '.');
+    execFileSync('git', ['commit', '-m', 'chore: bump versions [skip ci]'], {
+      cwd,
+      env: {
+        ...process.env,
+        GIT_AUTHOR_DATE: `@${releaseTimestamp} +0000`,
+        GIT_COMMITTER_DATE: `@${releaseTimestamp} +0000`,
+      },
+    });
+    return git(cwd, 'rev-parse', 'HEAD');
+  };
+  const release = commitRelease();
   for (const methodology of methodologyConfigs.keys())
     git(cwd, 'tag', `methodology-application/${methodology}@2.0.0`);
   run('rule');
@@ -323,6 +348,11 @@ test('bumps only changed registered rules across a merge and rolls up both appli
     false,
   );
   assert.equal(git(cwd, 'status', '--porcelain'), '');
+
+  git(cwd, 'switch', '--detach', releaseEvent);
+  run('rule');
+  run('application');
+  assert.equal(commitRelease(), release);
 });
 
 test('uses a newer untagged version commit over an older reachable tag', (t) => {

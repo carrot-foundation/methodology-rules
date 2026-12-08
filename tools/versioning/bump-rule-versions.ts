@@ -8,7 +8,11 @@ import ts from 'typescript';
 import { readRuleDefinition } from '../../scripts/shared/rule-definition';
 import { getReleaseBump } from './shared/commit-parser';
 import { readRegisteredRules } from './shared/registered-rules';
-import { getApplicationReleaseBase, releaseGit } from './shared/release-base';
+import {
+  getApplicationReleaseBase,
+  getReleaseDate,
+  releaseGit,
+} from './shared/release-base';
 import type { RuleBump } from './shared/types';
 import { bumpVersion, highestBump } from './shared/version-utils';
 
@@ -214,7 +218,7 @@ function appendToChangelog(
   commits: string[],
 ): void {
   const changelogPath = path.join(ruleDir, 'CHANGELOG.md');
-  const date = new Date().toISOString().split('T')[0];
+  const date = getReleaseDate();
   const commitLines = commits.map((c) => `- ${c}`).join('\n');
   const newEntry = `## ${version} (${date})\n\n${commitLines}`;
 

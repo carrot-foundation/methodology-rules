@@ -42,6 +42,11 @@ jobs:
 
       - uses: ./.github/actions/install-node-dependencies
 
+      - name: Set release timestamp from the triggering commit
+        run: |
+          timestamp=$(git show -s --format=%ct HEAD)
+          echo "SOURCE_DATE_EPOCH=$timestamp" >> "$GITHUB_ENV"
+
       - name: Bump rule versions
         run: pnpm bump:rules
 
@@ -66,7 +71,9 @@ jobs:
           if git diff --cached --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
-            git commit -m "chore: bump versions [skip ci]"
+            GIT_AUTHOR_DATE="@$SOURCE_DATE_EPOCH +0000" \
+            GIT_COMMITTER_DATE="@$SOURCE_DATE_EPOCH +0000" \
+              git commit -m "chore: bump versions [skip ci]"
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
           echo "new_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"

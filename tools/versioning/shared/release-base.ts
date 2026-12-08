@@ -9,6 +9,13 @@ export function readApplicationVersion(source: string): string | undefined {
   return /(?<!\w)version\s*:\s*['"`]([^'"`]+)['"`]/.exec(source)?.[1];
 }
 
+export function getReleaseDate(): string {
+  const epoch = process.env['SOURCE_DATE_EPOCH'];
+  const timestamp = epoch === undefined ? Date.now() : Number(epoch) * 1000;
+
+  return new Date(timestamp).toISOString().slice(0, 10);
+}
+
 export function getApplicationReleaseBase(
   root: string,
   methodology: string,

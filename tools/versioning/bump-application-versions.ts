@@ -10,6 +10,7 @@ import { diffMethodologyFrameworkRules } from './shared/methodology-framework-ru
 import { readRegisteredRules } from './shared/registered-rules';
 import {
   getApplicationReleaseBase,
+  getReleaseDate,
   readApplicationVersion,
 } from './shared/release-base';
 import { escapeRegex } from './shared/string-utils';
@@ -168,7 +169,7 @@ function appendToChangelog(
 ): void {
   const changelogPath = getChangelogPath(methodologyKey);
 
-  const date = new Date().toISOString().split('T')[0];
+  const date = getReleaseDate();
   const sections: string[] = [];
 
   if (applicationBump.addedRules.length > 0) {
