@@ -5,6 +5,15 @@ permissions:
 
 on:
   workflow_call:
+    inputs:
+      base:
+        description: Merge-base SHA for the validation plan
+        required: true
+        type: string
+      head:
+        description: Head SHA for the validation plan
+        required: true
+        type: string
     secrets:
       # Not required so it can move into the production environment: an
       # environment secret replaces the value passed by the caller.
@@ -34,6 +43,8 @@ jobs:
 
     env:
       AWS_REGION: us-east-1
+      NX_BASE: ${{ inputs.base }}
+      NX_HEAD: ${{ inputs.head }}
 
     strategy:
       matrix:

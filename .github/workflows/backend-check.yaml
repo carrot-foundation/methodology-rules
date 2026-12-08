@@ -10,6 +10,28 @@ on:
         description: Skip backend check
         required: false
         type: boolean
+      plan-valid:
+        description: Whether Nx successfully calculated the validation plan
+        required: true
+        type: boolean
+      base:
+        description: Merge-base SHA for the validation plan
+        required: true
+        type: string
+      head:
+        description: Head SHA for the validation plan
+        required: true
+        type: string
+      lint:
+        type: boolean
+      ts:
+        type: boolean
+      test:
+        type: boolean
+      test-e2e:
+        type: boolean
+      build-lambda:
+        type: boolean
     secrets:
       AWS_ACCOUNT_ID_DEVELOPMENT:
         required: true
@@ -22,16 +44,24 @@ on:
       CODECOV_TOKEN:
         required: false
 
+env:
+  NX_BASE: ${{ inputs.base }}
+  NX_HEAD: ${{ inputs.head }}
+
 jobs:
   backend-lint:
     name: ESLint
     runs-on: ubuntu-latest
-    if: ${{ !github.event.inputs.skip }}
+    if: ${{ !inputs.plan-valid || (!inputs.skip && inputs.lint) }}
     permissions:
       actions: read
       contents: read
       id-token: write
     steps:
+      - name: Fail if validation planning failed
+        if: ${{ !inputs.plan-valid }}
+        run: exit 1
+
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
         with:
           fetch-depth: 0 # required for Nx affected
@@ -44,7 +74,7 @@ jobs:
       - run: pnpm nx affected --target=lint
 
       - uses: ./.github/actions/send-slack-message
-        if: ${{ failure() && github.ref_name == 'main' }}
+        if: ${{ failure() && inputs.plan-valid && github.ref_name == 'main' }}
         with:
           slack_webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
           message: 'Backend ESLint job failed :suffering_cat:'
@@ -52,12 +82,16 @@ jobs:
   backend-typescript:
     name: TypeScript
     runs-on: ubuntu-latest
-    if: ${{ !github.event.inputs.skip }}
+    if: ${{ !inputs.plan-valid || (!inputs.skip && inputs.ts) }}
     permissions:
       actions: read
       contents: read
       id-token: write
     steps:
+      - name: Fail if validation planning failed
+        if: ${{ !inputs.plan-valid }}
+        run: exit 1
+
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
         with:
           fetch-depth: 0 # required for Nx affected
@@ -70,7 +104,7 @@ jobs:
       - run: pnpm nx affected --target=ts
 
       - uses: ./.github/actions/send-slack-message
-        if: ${{ failure() && github.ref_name == 'main' }}
+        if: ${{ failure() && inputs.plan-valid && github.ref_name == 'main' }}
         with:
           slack_webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
           message: 'Backend TypeScript job failed :suffering_cat:'
@@ -78,12 +112,16 @@ jobs:
   backend-tests:
     name: Tests
     runs-on: ubuntu-latest
-    if: ${{ !github.event.inputs.skip }}
+    if: ${{ !inputs.plan-valid || (!inputs.skip && (inputs.test || inputs.build-lambda)) }}
     permissions:
       actions: read
       contents: read
       id-token: write
     steps:
+      - name: Fail if validation planning failed
+        if: ${{ !inputs.plan-valid }}
+        run: exit 1
+
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
         with:
           fetch-depth: 0 # required for Nx affected
@@ -95,19 +133,20 @@ jobs:
           nx_key: ${{ secrets.NX_KEY }}
 
       - id: run-tests
+        if: ${{ inputs.test }}
         run: pnpm nx affected --target=test --parallel=1
         env:
           DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
 
       - uses: ./.github/actions/send-slack-message
-        if: ${{ failure() && github.ref_name == 'main' }}
+        if: ${{ failure() && inputs.plan-valid && github.ref_name == 'main' }}
         with:
           slack_webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
           message: 'Backend Tests job failed :suffering_cat:'
 
       - name: Check Codecov token availability
         id: codecov-check
-        if: ${{ !cancelled() && steps.run-tests.outcome != 'skipped' }}
+        if: ${{ !cancelled() && (steps.run-tests.outcome == 'success' || steps.run-tests.outcome == 'failure') }}
         run: |
           if [ -z "$CODECOV_TOKEN" ]; then
             echo "::warning::CODECOV_TOKEN is not set; skipping all coverage uploads"
@@ -126,7 +165,11 @@ jobs:
         id: coverage-exists
         if: ${{ !cancelled() && steps.run-tests.outcome == 'success' && steps.codecov-check.outputs.available == 'true' }}
         run: |
-          if [ -d "./coverage" ] && find ./coverage -type f -name '*.info' -print -quit | grep -q .; then
+          coverage_file=''
+          if [ -d ./coverage ]; then
+            coverage_file=$(find ./coverage -type f -name '*.info' -print -quit)
+          fi
+          if [ -n "$coverage_file" ]; then
             echo "has_coverage=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::No coverage files found (nx affected may have matched zero test targets) -- skipping coverage uploads"
@@ -141,9 +184,14 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: true
 
+      - name: Plan flagged coverage uploads
+        id: flagged-coverage
+        if: ${{ !cancelled() && steps.coverage-exists.outputs.has_coverage == 'true' }}
+        run: node scripts/upload-processor-coverage.cjs plan > "$RUNNER_TEMP/processor-coverage.json"
+
       - name: Download Codecov CLI
         id: download-cli
-        if: ${{ !cancelled() && steps.coverage-exists.outputs.has_coverage == 'true' }}
+        if: ${{ !cancelled() && steps.flagged-coverage.outputs.has_uploads == 'true' }}
         run: |
           # Pinned for reproducibility; bump CODECOV_CLI_VERSION and CODECOV_CLI_SHA256
           # together after verifying CLI compatibility.
@@ -181,84 +229,17 @@ jobs:
           chmod +x ./codecov
 
       - name: Upload flagged coverage per rule processor
-        if: ${{ !cancelled() && steps.download-cli.outcome == 'success' }}
-        shell: bash
+        if: ${{ !cancelled() && steps.flagged-coverage.outcome == 'success' && (steps.flagged-coverage.outputs.has_uploads == 'false' || steps.download-cli.outcome == 'success') }}
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-        run: |
-          set -uo pipefail
-          upload_failures=0
-          uploaded_count=0
-          skipped_count=0
-          trap 'echo "::error::Script exited unexpectedly. Partial results: ${uploaded_count} uploaded, ${skipped_count} skipped, ${upload_failures} failed"; exit 1' ERR
-          shopt -s nullglob
-          dirs=(libs/methodologies/bold/rule-processors/*/*)
-          if [ ${#dirs[@]} -eq 0 ]; then
-            echo "::error::No rule processor directories found; expected libs/methodologies/bold/rule-processors/*/* to exist"
-            exit 1
-          fi
-          for dir in "${dirs[@]}"; do
-            [ -d "$dir" ] || continue
-            scope=$(basename "$(dirname "$dir")")
-            slug=$(basename "$dir")
-            flag="${scope}--${slug}"
-            project_json="${dir}/project.json"
-            if [ ! -f "$project_json" ]; then
-              echo "::warning::No project.json found in ${dir}, skipping coverage upload"
-              skipped_count=$((skipped_count + 1))
-              continue
-            fi
-            if ! project_name=$(PROJECT_JSON="./${project_json}" node -e "
-              const p = require(process.env.PROJECT_JSON);
-              if (!p.name || !p.name.trim()) {
-                console.error('\"name\" field is missing or empty in ' + process.env.PROJECT_JSON);
-                process.exit(1);
-              }
-              process.stdout.write(p.name.trim());
-            "); then
-              echo "::error::Failed to read project name from ${project_json} (see stderr above for details)"
-              upload_failures=$((upload_failures + 1))
-              continue
-            fi
-            coverage_dir="./coverage/${project_name}"
-            if [ ! -d "$coverage_dir" ]; then
-              echo "::notice::No coverage directory for ${flag} (expected ${coverage_dir}), skipping"
-              skipped_count=$((skipped_count + 1))
-              continue
-            fi
-            lcov_file="${coverage_dir}/lcov.info"
-            if [ ! -f "$lcov_file" ]; then
-              echo "::error::Coverage directory exists at ${coverage_dir} but lcov.info is missing -- lcov reporter may be misconfigured"
-              upload_failures=$((upload_failures + 1))
-              continue
-            fi
-            echo "::group::Uploading flag: ${flag}"
-            if ! ./codecov upload-process \
-              -t "$CODECOV_TOKEN" \
-              -f "$lcov_file" \
-              -F "$flag" \
-              -n "$flag" \
-              --disable-search; then
-              echo "::error::Failed to upload coverage for flag: ${flag}"
-              upload_failures=$((upload_failures + 1))
-            else
-              uploaded_count=$((uploaded_count + 1))
-            fi
-            echo "::endgroup::"
-          done
-          echo "::notice::Coverage upload summary: ${uploaded_count} uploaded, ${skipped_count} skipped, ${upload_failures} failed"
-          if [ "$upload_failures" -gt 0 ]; then
-            trap - ERR
-            echo "::error::${upload_failures} coverage upload(s) failed"
-            exit 1
-          fi
+        run: node scripts/upload-processor-coverage.cjs upload < "$RUNNER_TEMP/processor-coverage.json"
 
       - name: Upload test results to Codecov
         id: upload-test-results
         # Intentionally runs even when tests fail so Codecov shows which tests broke.
         # continue-on-error keeps the job green; fail_ci_if_error surfaces the real
         # step outcome so the follow-up warning step can detect upload failures.
-        if: ${{ !cancelled() && steps.run-tests.outcome != 'skipped' && steps.codecov-check.outputs.available == 'true' }}
+        if: ${{ !cancelled() && (steps.run-tests.outcome == 'success' || steps.run-tests.outcome == 'failure') && steps.codecov-check.outputs.available == 'true' }}
         continue-on-error: true
         uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5.5.5
         with:
@@ -272,21 +253,31 @@ jobs:
         if: ${{ !cancelled() && steps.upload-test-results.outcome == 'failure' }}
         run: echo "::warning::Codecov test results upload failed -- check step logs above"
 
-      - name: Build affected lambdas for bundle analysis
-        if: ${{ !cancelled() && steps.run-tests.outcome == 'success' && steps.codecov-check.outputs.available == 'true' }}
-        run: pnpm nx affected --target=build-lambda --configuration=production
+      - name: Build affected lambdas
+        if: ${{ !cancelled() && inputs.build-lambda && (steps.run-tests.outcome == 'success' || (!inputs.test && success())) }}
+        run: |
+          cache_args=()
+          # A tokenless build cannot satisfy a later build with bundle analysis enabled.
+          if [ -z "$CODECOV_TOKEN" ]; then
+            cache_args+=(--skip-nx-cache)
+          fi
+          pnpm nx affected --target=build-lambda --configuration=production "${cache_args[@]}"
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   backend-tests-e2e:
     name: Tests (E2E)
     runs-on: ubuntu-latest
-    if: ${{ !github.event.inputs.skip }}
+    if: ${{ !inputs.plan-valid || (!inputs.skip && inputs.test-e2e) }}
     permissions:
       actions: read
       contents: read
       id-token: write
     steps:
+      - name: Fail if validation planning failed
+        if: ${{ !inputs.plan-valid }}
+        run: exit 1
+
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
         with:
           fetch-depth: 0 # required for Nx affected
@@ -301,7 +292,7 @@ jobs:
           DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
 
       - uses: ./.github/actions/send-slack-message
-        if: ${{ failure() && github.ref_name == 'main' }}
+        if: ${{ failure() && inputs.plan-valid && github.ref_name == 'main' }}
         with:
           slack_webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
           message: 'Backend E2E Tests job failed :suffering_cat:'
