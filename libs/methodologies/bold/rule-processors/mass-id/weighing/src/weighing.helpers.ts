@@ -1,6 +1,7 @@
 import type { RenderedRuleFinding } from '@carrot-fndn/shared/rule/result';
 
 import {
+  decimalMassDifference,
   findCanonicalValue,
   getOrDefault,
   isNil,
@@ -34,6 +35,7 @@ import {
   type BoldAttributeValue,
   DocumentEventAttributeFormat,
 } from '@carrot-fndn/shared/types';
+import BigNumber from 'bignumber.js';
 
 import { NET_WEIGHT_CALCULATION_TOLERANCE } from './weighing.constants';
 import { WEIGHING_FINDINGS } from './weighing.findings';
@@ -432,14 +434,20 @@ const validators: Record<string, Validator> = {
     const tare = Number(values.tare.value);
     const containerQuantity = Number(values.containerQuantity);
 
-    const calculatedNetWeight = grossWeight - tare * containerQuantity;
-    const diff = Math.abs(calculatedNetWeight - massNetWeight);
+    const calculatedNetWeight = decimalMassDifference(
+      grossWeight,
+      new BigNumber(tare).times(containerQuantity),
+    );
+    const diff = decimalMassDifference(
+      calculatedNetWeight,
+      massNetWeight,
+    ).abs();
 
-    if (diff > NET_WEIGHT_CALCULATION_TOLERANCE) {
+    if (diff.gt(NET_WEIGHT_CALCULATION_TOLERANCE)) {
       return {
         errors: [
           WEIGHING_FINDINGS.render('INVALID.NET_WEIGHT_CALCULATION', {
-            calculatedNetWeight,
+            calculatedNetWeight: calculatedNetWeight.toNumber(),
             containerQuantity,
             eventValue: values.eventValue,
             grossWeight,

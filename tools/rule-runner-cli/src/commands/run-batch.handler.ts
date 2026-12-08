@@ -11,6 +11,7 @@ import {
 import { logger } from '@carrot-fndn/shared/helpers';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { z } from 'zod';
 
 import type { RuleResultEntry } from '../utils/batch-summary';
 import type { RunOptions } from './run.command';
@@ -29,11 +30,19 @@ interface EntryRuleResult extends RuleResultEntry {
   entry: InputEntry;
 }
 
-interface InputEntry {
-  auditDocumentId: string;
-  auditedDocumentId: string;
-  methodologyExecutionId: string;
-}
+const batchIdentifier = z.string().refine((value) => value.trim().length > 0, {
+  message: 'Expected a non-blank identifier',
+});
+
+const batchInput = z.array(
+  z.object({
+    auditDocumentId: batchIdentifier,
+    auditedDocumentId: batchIdentifier,
+    methodologyExecutionId: batchIdentifier,
+  }),
+);
+
+type InputEntry = z.infer<typeof batchInput>[number];
 
 interface ProcessResult {
   elapsedMs: number;
@@ -42,29 +51,27 @@ interface ProcessResult {
 
 const readInputFile = async (filePath: string): Promise<InputEntry[]> => {
   const content = await readFile(filePath, 'utf8');
-  const parsed: unknown = JSON.parse(content);
+  const parsed = batchInput.safeParse(JSON.parse(content));
 
-  if (!Array.isArray(parsed)) {
-    throw new TypeError(
-      `Input file must contain a JSON array, got ${typeof parsed}`,
-    );
+  if (!parsed.success) {
+    const details = parsed.error.issues.map(({ message, path: issuePath }) => {
+      const [index, field] = issuePath;
+      if (index === undefined) {
+        return `Input file: ${message}`;
+      }
+
+      const location = `Entry at index ${String(index)}`;
+      if (field === undefined) {
+        return `${location}: ${message}`;
+      }
+
+      return `${location}, field ${String(field)}: ${message}`;
+    });
+
+    throw new TypeError(details.join('\n'));
   }
 
-  for (const [index, entry] of (parsed as unknown[]).entries()) {
-    if (
-      typeof entry !== 'object' ||
-      entry === null ||
-      !('methodologyExecutionId' in entry) ||
-      !('auditDocumentId' in entry) ||
-      !('auditedDocumentId' in entry)
-    ) {
-      throw new Error(
-        `Entry at index ${String(index)} must have methodologyExecutionId, auditDocumentId, and auditedDocumentId`,
-      );
-    }
-  }
-
-  return parsed as InputEntry[];
+  return parsed.data;
 };
 
 const logBatchSummary = (
@@ -120,6 +127,8 @@ export const handleRunBatch = async (
     throw new Error('--input-file is required for batch mode');
   }
 
+  const entries = await readInputFile(options.inputFile);
+
   logger.info(
     `DOCUMENT_BUCKET_NAME=${process.env['DOCUMENT_BUCKET_NAME'] ?? '(not set)'}`,
   );
@@ -143,7 +152,6 @@ export const handleRunBatch = async (
 
   const config = parseConfig(options.config);
   const processor = await loadProcessor(processorPath, config);
-  const entries = await readInputFile(options.inputFile);
 
   logger.info(`Running processor from: ${processorPath}`);
   logger.info(
@@ -226,6 +234,7 @@ export const handleRunBatch = async (
 
       return { elapsedMs, output };
     },
+    retainSuccesses: false,
   });
 
   logBatchSummary(

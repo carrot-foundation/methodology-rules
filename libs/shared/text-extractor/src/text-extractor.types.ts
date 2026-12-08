@@ -33,5 +33,8 @@ export interface TextExtractionResult {
 }
 
 export interface TextExtractor {
-  extractText(input: TextExtractionInput): Promise<TextExtractionResult>;
+  extractText(
+    input: TextExtractionInput,
+    localFileBytes?: Uint8Array,
+  ): Promise<TextExtractionResult>;
 }

@@ -3,6 +3,7 @@ import type { EvaluateResultOutput } from '@carrot-fndn/shared/rule/standard-dat
 import { RuleDataProcessor } from '@carrot-fndn/shared/app/types';
 import { provideDocumentLoaderService } from '@carrot-fndn/shared/document/loader';
 import {
+  decimalMassDifference,
   getOrUndefined,
   isNil,
   isNonEmptyString,
@@ -33,6 +34,7 @@ import {
   type RuleOutput,
 } from '@carrot-fndn/shared/rule/types';
 import { type BoldAttributeValue } from '@carrot-fndn/shared/types';
+import BigNumber from 'bignumber.js';
 
 import type {
   DeductedWeightEvidence,
@@ -60,7 +62,8 @@ import {
 
 const { DEDUCTED_WEIGHT, GROSS_WEIGHT } = BoldAttributeName;
 
-const toReportedWeight = (weight: number): number => Number(weight.toFixed(3));
+const toReportedWeight = (weight: BigNumber): number =>
+  weight.decimalPlaces(3).toNumber();
 
 interface DocumentPair {
   massIDDocument: BoldDocument;
@@ -68,13 +71,13 @@ interface DocumentPair {
 }
 
 interface SortingData {
-  calculatedSortingValue: number;
+  calculatedSortingValue: BigNumber;
   deductedWeight: number;
   documentCurrentValue: number;
   grossWeight: number;
   sortingDescription: BoldAttributeValue | string | undefined;
   sortingFactor: number;
-  sortingValueCalculationDifference: number;
+  sortingValueCalculationDifference: BigNumber;
   valueAfterSorting: number;
   valueBeforeSorting: number;
 }
@@ -126,13 +129,15 @@ export class MassIDSortingProcessor extends RuleDataProcessor {
       };
     }
 
-    const expectedDeducted =
-      sortingData.grossWeight * Number(sortingData.sortingFactor);
-    const deductedDiff = Math.abs(
-      sortingData.deductedWeight - expectedDeducted,
+    const expectedDeducted = new BigNumber(sortingData.grossWeight).times(
+      sortingData.sortingFactor,
     );
+    const deductedDiff = decimalMassDifference(
+      sortingData.deductedWeight,
+      expectedDeducted,
+    ).abs();
 
-    if (deductedDiff > SORTING_TOLERANCE) {
+    if (deductedDiff.gt(SORTING_TOLERANCE)) {
       const crossValidation: DeductedWeightEvidence = {
         deductedWeight: sortingData.deductedWeight,
         expectedDeductedWeight: toReportedWeight(expectedDeducted),
@@ -177,7 +182,7 @@ export class MassIDSortingProcessor extends RuleDataProcessor {
       };
     }
 
-    if (sortingData.sortingValueCalculationDifference > SORTING_TOLERANCE) {
+    if (sortingData.sortingValueCalculationDifference.gt(SORTING_TOLERANCE)) {
       const crossValidation: SortingValueEvidence = {
         expectedSortingValue: toReportedWeight(
           sortingData.calculatedSortingValue,
@@ -188,7 +193,7 @@ export class MassIDSortingProcessor extends RuleDataProcessor {
       return {
         ...MASS_ID_SORTING_FINDINGS.result(
           'FAILED.SORTING_VALUE_EXCEEDS_TOLERANCE',
-          sortingData.sortingValueCalculationDifference,
+          sortingData.sortingValueCalculationDifference.toNumber(),
         ),
         resultContent: { crossValidation },
         resultStatus: 'FAILED',
@@ -197,7 +202,7 @@ export class MassIDSortingProcessor extends RuleDataProcessor {
 
     return {
       resultComment: RESULT_COMMENTS.passed.SORTING_VALUE_WITHIN_TOLERANCE(
-        sortingData.sortingValueCalculationDifference,
+        sortingData.sortingValueCalculationDifference.toNumber(),
       ),
       resultStatus: 'PASSED',
     };

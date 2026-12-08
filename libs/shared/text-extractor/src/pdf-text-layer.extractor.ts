@@ -30,9 +30,10 @@ const TEXT_LAYER_CONFIDENCE = 100;
 const readDocumentBytes = async (
   input: TextExtractionInput,
   s3Client: S3Client,
+  localFileBytes: Uint8Array | undefined,
 ): Promise<Uint8Array> => {
   if (input.filePath) {
-    return new Uint8Array(await readFile(input.filePath));
+    return new Uint8Array(localFileBytes ?? (await readFile(input.filePath)));
   }
 
   if (input.s3Bucket && input.s3Key) {
@@ -114,12 +115,15 @@ const toPageBlocks = (
 export class PdfTextLayerExtractor implements TextExtractor {
   constructor(private readonly s3Client: S3Client) {}
 
-  async extractText(input: TextExtractionInput): Promise<TextExtractionResult> {
+  async extractText(
+    input: TextExtractionInput,
+    localFileBytes?: Uint8Array,
+  ): Promise<TextExtractionResult> {
     assertTextExtractionInput(input);
 
     const { getDocument, VerbosityLevel } = await getResolvedPDFJS();
     const loadingTask = getDocument({
-      data: await readDocumentBytes(input, this.s3Client),
+      data: await readDocumentBytes(input, this.s3Client, localFileBytes),
       verbosity: VerbosityLevel.ERRORS,
     });
 

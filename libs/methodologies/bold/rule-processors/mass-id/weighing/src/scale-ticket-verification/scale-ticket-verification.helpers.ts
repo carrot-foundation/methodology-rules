@@ -8,7 +8,11 @@ import {
   NoMatchingLayoutError,
 } from '@carrot-fndn/shared/document-extractor';
 import '@carrot-fndn/shared/document-extractor-scale-ticket';
-import { isNonEmptyArray, logger } from '@carrot-fndn/shared/helpers';
+import {
+  decimalMassDifference,
+  isNonEmptyArray,
+  logger,
+} from '@carrot-fndn/shared/helpers';
 import { textExtractor } from '@carrot-fndn/shared/text-extractor';
 
 import type {
@@ -77,9 +81,12 @@ export const verifyScaleTicketNetWeight = async ({
       return layoutNotRecognizedResult();
     }
 
-    const diff = Math.abs(ticketNetWeight - expectedNetWeight);
+    const diff = decimalMassDifference(
+      ticketNetWeight,
+      expectedNetWeight,
+    ).abs();
 
-    if (diff > NET_WEIGHT_CALCULATION_TOLERANCE) {
+    if (diff.gt(NET_WEIGHT_CALCULATION_TOLERANCE)) {
       return {
         crossValidation: {
           netWeight: { event: expectedNetWeight, extracted: ticketNetWeight },

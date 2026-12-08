@@ -32,6 +32,15 @@ describe('PdfTextLayerExtractor', () => {
     await rm(directory, { force: true, recursive: true });
   });
 
+  it('reads the supplied bytes even if the original path was replaced', async () => {
+    const snapshot = await stubPdfWithLines([{ text: 'Snapshot' }]);
+    const filePath = await writePdf(new Uint8Array([1, 2, 3]));
+
+    const result = await extractor.extractText({ filePath }, snapshot);
+
+    expect(result.rawText).toBe('Snapshot');
+  });
+
   it('should return PAGE, LINE and WORD blocks in 0-1 page space at full confidence', async () => {
     const filePath = await writePdf(
       await stubPdfWithLines([{ text: 'First line' }, { text: 'Second' }]),

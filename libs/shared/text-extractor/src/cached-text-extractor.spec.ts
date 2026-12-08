@@ -1,4 +1,7 @@
 import { logger } from '@carrot-fndn/shared/helpers';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 
 import type {
   TextExtractionInput,
@@ -110,24 +113,91 @@ describe('CachedTextExtractor', () => {
     });
   });
 
-  describe('local file input', () => {
-    beforeEach(() => {
-      mockLoadCachedResult.mockResolvedValue(undefined);
+  it('reuses unchanged bytes and refreshes changed bytes at the same path', async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), 'textract-local-'));
+    const filePath = path.join(directory, 'source.pdf');
+    const cachePath = path.join(directory, 'cache');
+    const actual =
+      await vi.importActual<typeof import('./textract-cache')>(
+        './textract-cache',
+      );
+    mockLoadCachedResult.mockImplementation(actual.loadCachedResult);
+    mockSaveCachedResult.mockImplementation(actual.saveCachedResult);
+    delegate.extractText.mockImplementation((_input, bytes) =>
+      Promise.resolve({ blocks: [], rawText: Buffer.from(bytes!).toString() }),
+    );
+    extractor = new CachedTextExtractor(delegate, cachePath);
+
+    try {
+      await writeFile(filePath, 'first');
+      await expect(extractor.extractText({ filePath })).resolves.toMatchObject({
+        rawText: 'first',
+      });
+      await writeFile(filePath, 'first');
+      await expect(extractor.extractText({ filePath })).resolves.toMatchObject({
+        rawText: 'first',
+      });
+      expect(delegate.extractText).toHaveBeenCalledTimes(1);
+
+      await writeFile(filePath, 'second');
+      await expect(extractor.extractText({ filePath })).resolves.toMatchObject({
+        rawText: 'second',
+      });
+      expect(delegate.extractText).toHaveBeenCalledTimes(2);
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
+
+  it('extracts the hashed snapshot when the source path is replaced during extraction', async () => {
+    const directory = await mkdtemp(
+      path.join(os.tmpdir(), 'textract-snapshot-'),
+    );
+    const filePath = path.join(directory, 'source.pdf');
+    const cachePath = path.join(directory, 'cache');
+    const actual =
+      await vi.importActual<typeof import('./textract-cache')>(
+        './textract-cache',
+      );
+    mockLoadCachedResult.mockImplementation(actual.loadCachedResult);
+    mockSaveCachedResult.mockImplementation(actual.saveCachedResult);
+    delegate.extractText.mockImplementationOnce(async (_input, bytes) => {
+      await writeFile(filePath, 'replacement');
+
+      return { blocks: [], rawText: Buffer.from(bytes!).toString() };
     });
+    extractor = new CachedTextExtractor(delegate, cachePath);
 
-    it('should use filePath for cache key', async () => {
-      const input: TextExtractionInput = {
-        filePath: '/path/to/local/file.pdf',
-      };
+    try {
+      await writeFile(filePath, 'original');
+      await expect(
+        extractor.extractText({
+          filePath,
+          s3Bucket: 'elsewhere',
+          s3Key: 'example.pdf',
+        }),
+      ).resolves.toMatchObject({ rawText: 'original' });
+      await writeFile(filePath, 'original');
+      await expect(extractor.extractText({ filePath })).resolves.toMatchObject({
+        rawText: 'original',
+      });
+      expect(delegate.extractText).toHaveBeenCalledTimes(1);
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
 
-      await extractor.extractText(input);
+  it('lets the delegate handle an unreadable local path', async () => {
+    const input = {
+      filePath: path.join(os.tmpdir(), 'nonexistent', 'source.pdf'),
+    };
 
-      const callArguments = mockLoadCachedResult.mock.calls[0];
-
-      expect(callArguments).toBeDefined();
-      expect(callArguments![0]).toBe(cacheDirectory);
-      expect(callArguments![1]).toMatch(/^[a-f0-9]{64}$/); // SHA-256 hex string
-    });
+    await expect(extractor.extractText(input)).resolves.toStrictEqual(
+      stubResult,
+    );
+    expect(delegate.extractText).toHaveBeenCalledWith(input);
+    expect(mockLoadCachedResult).not.toHaveBeenCalled();
+    expect(mockSaveCachedResult).not.toHaveBeenCalled();
   });
 
   describe('no cacheable input', () => {

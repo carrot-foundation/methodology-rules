@@ -1,4 +1,7 @@
+import type BigNumber from 'bignumber.js';
+
 import {
+  decimalMassDifference,
   isNonEmptyArray,
   isNonZeroPositive,
 } from '@carrot-fndn/shared/helpers';
@@ -42,10 +45,10 @@ export interface EventValues {
 }
 
 export interface SortingCalculations {
-  calculatedSortingValue: number;
+  calculatedSortingValue: BigNumber;
   deductedWeight: number;
   grossWeight: number;
-  sortingValueCalculationDifference: number;
+  sortingValueCalculationDifference: BigNumber;
 }
 
 export interface SortingEvents {
@@ -71,10 +74,14 @@ export const calculateSortingValues = (
   valueAfterSorting: number,
 ): SortingCalculations => {
   const { deductedWeight, grossWeight } = weightAttributes;
-  const calculatedSortingValue = grossWeight - deductedWeight;
-  const sortingValueCalculationDifference = Math.abs(
-    calculatedSortingValue - Number(valueAfterSorting),
+  const calculatedSortingValue = decimalMassDifference(
+    grossWeight,
+    deductedWeight,
   );
+  const sortingValueCalculationDifference = decimalMassDifference(
+    calculatedSortingValue,
+    valueAfterSorting,
+  ).abs();
 
   return {
     calculatedSortingValue,

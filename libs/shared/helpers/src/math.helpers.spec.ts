@@ -1,8 +1,13 @@
 import BigNumber from 'bignumber.js';
 
-import { sumBigNumbers } from './math.helpers';
+import { decimalMassDifference, sumBigNumbers } from './math.helpers';
 
 describe('Math helpers', () => {
+  it('preserves the sign and precision of decimal mass differences', () => {
+    expect(decimalMassDifference(1.1, 1).toString()).toBe('0.1');
+    expect(decimalMassDifference(1, 1.1).toString()).toBe('-0.1');
+  });
+
   describe('sumBigNumbers', () => {
     it('should return the sum of an array of BigNumbers', () => {
       const values = [new BigNumber(10), new BigNumber(20), new BigNumber(30)];

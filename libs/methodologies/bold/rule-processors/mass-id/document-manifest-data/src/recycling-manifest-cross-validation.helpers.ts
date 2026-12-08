@@ -93,7 +93,7 @@ const buildCdfPassMessage = (
     documentNumber: eventData.documentNumber?.toString() ?? '',
     documentType: eventData.documentType?.toString() ?? '',
     issueDate: eventData.issueDateAttribute?.value?.toString() ?? '',
-    value: totalKg,
+    value: totalKg.toNumber(),
   });
 };
 

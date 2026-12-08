@@ -1,9 +1,7 @@
 import type {
   ComparisonResult,
   ExtractionConfidence,
-  ExtractionMetadata,
   FieldComparisonBase,
-  ReviewReason,
 } from '@carrot-fndn/shared/document-extractor';
 
 export type AttachmentCrossValidation = CdfCrossValidation | MtrCrossValidation;
@@ -20,13 +18,6 @@ export interface CdfCrossValidation {
   wasteQuantityWeight: null | WasteQuantityComparison;
   wasteType: WasteTypeComparison;
 }
-
-export type DocumentManifestResultContent = {
-  crossValidation: Partial<AttachmentCrossValidation>;
-  extractionMetadata?: Record<string, ExtractionMetadata>;
-  failReasons?: ReviewReason[];
-  reviewReasons?: ReviewReason[];
-};
 
 export interface EntityComparison extends ComparisonResult {
   address?: {

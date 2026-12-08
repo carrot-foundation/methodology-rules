@@ -114,19 +114,32 @@ const loadProcessorClass = async (
   const absolutePath = resolveProcessorSourceDirectory(processorPath);
 
   const allFiles = await fs.promises.readdir(absolutePath);
-  const files = allFiles.filter(
-    (file) => file.endsWith('.processor.ts') && !file.endsWith('.spec.ts'),
-  );
+  const files = allFiles.filter((file) => file.endsWith('.processor.ts'));
+  const [soleCandidate] = files;
 
-  if (files.length === 0) {
+  if (soleCandidate === undefined) {
     throw new Error(
       `No processor file found in ${absolutePath}. Expected *.processor.ts`,
     );
   }
 
-  const processorFile = path.join(absolutePath, files[0]!);
+  if (files.length === 1) {
+    return loadProcessorClassFromFile(path.join(absolutePath, soleCandidate));
+  }
 
-  return loadProcessorClassFromFile(processorFile);
+  const expectedProcessorFile = `${path.basename(path.dirname(absolutePath))}.processor.ts`;
+
+  if (!files.includes(expectedProcessorFile)) {
+    const candidates = files.toSorted((a, b) => a.localeCompare(b));
+
+    throw new Error(
+      `Expected ${expectedProcessorFile} in ${absolutePath}. Processor candidates: ${candidates.join(', ')}`,
+    );
+  }
+
+  return loadProcessorClassFromFile(
+    path.join(absolutePath, expectedProcessorFile),
+  );
 };
 
 const loadLocalProcessorClass = async (

@@ -5,6 +5,9 @@ import type {
 import type { WasteTypeEntryData } from '@carrot-fndn/shared/document-extractor-transport-manifest';
 import type { BoldDocumentEvent } from '@carrot-fndn/shared/methodologies/bold/types';
 
+import { decimalMassDifference } from '@carrot-fndn/shared/helpers';
+import BigNumber from 'bignumber.js';
+
 import type {
   WasteQuantityComparison,
   WasteTypeComparison,
@@ -17,7 +20,7 @@ import {
   computeCdfTotalKg,
   formatScoreAsPercent,
   matchWasteTypeEntry,
-  normalizeQuantityToKg,
+  normalizeDecimalQuantityToKg,
 } from './cross-validation.helpers';
 
 const buildWasteTypeDebugEntry = (
@@ -156,22 +159,26 @@ const getWeighingValueKg = (
   weighingEvents.find((e) => e.value !== undefined && e.value > 0)?.value;
 
 const WEIGHT_TOLERANCE_KG = 0.01;
-const WEIGHT_LOWER_BOUND_FRACTION = 0.2;
+const WEIGHT_MINIMUM_FRACTION = 0.8;
 
 type WeighingPosition = 'above' | 'far-below' | 'within';
 
 const getWeighingPosition = (
-  extractedKg: number,
+  extractedKg: BigNumber,
   weighingValue: number,
   checkLowerBound: boolean,
 ): WeighingPosition => {
-  if (weighingValue > extractedKg + WEIGHT_TOLERANCE_KG) {
+  if (
+    decimalMassDifference(weighingValue, extractedKg).gt(WEIGHT_TOLERANCE_KG)
+  ) {
     return 'above';
   }
 
   return checkLowerBound &&
-    weighingValue + WEIGHT_TOLERANCE_KG <
-      extractedKg * (1 - WEIGHT_LOWER_BOUND_FRACTION)
+    decimalMassDifference(
+      extractedKg.times(WEIGHT_MINIMUM_FRACTION),
+      weighingValue,
+    ).gt(WEIGHT_TOLERANCE_KG)
     ? 'far-below'
     : 'within';
 };
@@ -191,7 +198,7 @@ type WeightReasonOptions = {
 };
 
 const buildWeightValidation = (
-  extractedKg: number | undefined,
+  extractedKg: BigNumber | undefined,
   weighingValue: number | undefined,
   options: WeightReasonOptions,
 ): FieldValidationResult[] => {
@@ -233,7 +240,7 @@ const buildWeightValidation = (
         comparedFields: [
           {
             event: `${weighingValue} kg`,
-            extracted: `${extractedKg} kg`,
+            extracted: `${extractedKg.toString()} kg`,
             field: 'wasteQuantity',
           },
         ],
@@ -252,7 +259,7 @@ const findMatchedEntry = (
   checkLowerBound: boolean,
 ): undefined | WasteTypeEntryData => {
   let largestEntry: undefined | WasteTypeEntryData;
-  let largestKg = Number.NEGATIVE_INFINITY;
+  let largestKg = new BigNumber(Number.NEGATIVE_INFINITY);
   let coveringEntry: undefined | WasteTypeEntryData;
 
   for (const entry of entries) {
@@ -264,10 +271,10 @@ const findMatchedEntry = (
     }
 
     const quantityKg =
-      normalizeQuantityToKg(entry.quantity, entry.unit) ??
-      Number.NEGATIVE_INFINITY;
+      normalizeDecimalQuantityToKg(entry.quantity, entry.unit) ??
+      new BigNumber(Number.NEGATIVE_INFINITY);
 
-    if (largestEntry === undefined || quantityKg > largestKg) {
+    if (largestEntry === undefined || quantityKg.gt(largestKg)) {
       largestEntry = entry;
       largestKg = quantityKg;
     }
@@ -276,7 +283,7 @@ const findMatchedEntry = (
       checkLowerBound &&
       coveringEntry === undefined &&
       weighingValue !== undefined &&
-      Number.isFinite(quantityKg) &&
+      quantityKg.isFinite() &&
       getWeighingPosition(quantityKg, weighingValue, true) === 'within'
     ) {
       coveringEntry = entry;
@@ -315,7 +322,7 @@ export const compareWasteQuantity = (
   );
 
   if (matchedEntry?.quantity !== undefined) {
-    const normalizedKg = normalizeQuantityToKg(
+    const normalizedKg = normalizeDecimalQuantityToKg(
       matchedEntry.quantity,
       matchedEntry.unit,
     );
@@ -332,7 +339,7 @@ export const compareWasteQuantity = (
       debug: {
         confidence: options.confidence ?? null,
         event: weighingValue ?? null,
-        extracted: normalizedKg ?? null,
+        extracted: normalizedKg?.toNumber() ?? null,
         extractedQuantity: matchedEntry.quantity,
         extractedUnit: matchedEntry.unit ?? null,
         isMatch,
@@ -358,7 +365,7 @@ export const compareWasteQuantity = (
     debug: {
       confidence: options.confidence ?? null,
       event: weighingValue ?? null,
-      extracted: extractedKg ?? null,
+      extracted: extractedKg?.toNumber() ?? null,
       extractedQuantity: null,
       extractedUnit: null,
       isMatch,

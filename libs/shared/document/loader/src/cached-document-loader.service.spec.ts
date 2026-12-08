@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -37,6 +38,7 @@ describe('CachedDocumentLoaderService', () => {
     const service = new CachedDocumentLoaderService(
       makeDelegate(document),
       temporaryDirectory,
+      'test-source',
     );
 
     const result = await service.load(stubDocumentKeyDto());
@@ -52,6 +54,7 @@ describe('CachedDocumentLoaderService', () => {
         delegateCallCount++;
       }),
       temporaryDirectory,
+      'test-source',
     );
     const key = stubDocumentKeyDto();
 
@@ -76,6 +79,7 @@ describe('CachedDocumentLoaderService', () => {
     const service = new CachedDocumentLoaderService(
       delegate,
       temporaryDirectory,
+      'test-source',
     );
 
     const result1 = await service.load({ key: 'key-1' });
@@ -86,12 +90,82 @@ describe('CachedDocumentLoaderService', () => {
     expect(calls).toBe(2);
   });
 
+  it('keeps the same key isolated across different sources', async () => {
+    const key = stubDocumentKeyDto();
+    const first = stubDocumentEntity();
+    const second = stubDocumentEntity();
+    const firstLoader = new CachedDocumentLoaderService(
+      makeDelegate(first),
+      temporaryDirectory,
+      'first-source',
+    );
+    const secondLoader = new CachedDocumentLoaderService(
+      makeDelegate(second),
+      temporaryDirectory,
+      'second-source',
+    );
+
+    await expect(firstLoader.load(key)).resolves.toStrictEqual(first);
+    await expect(secondLoader.load(key)).resolves.toStrictEqual(second);
+  });
+
+  it('ignores legacy entries and falls back when a current envelope is invalid', async () => {
+    const key = stubDocumentKeyDto();
+    const freshDocument = stubDocumentEntity();
+    const legacyHash = createHash('sha256').update(key.key).digest('hex');
+    const service = new CachedDocumentLoaderService(
+      makeDelegate(freshDocument),
+      temporaryDirectory,
+      'test-source',
+    );
+
+    await writeFile(
+      path.join(temporaryDirectory, `${legacyHash}.json`),
+      JSON.stringify(stubDocumentEntity()),
+    );
+    await expect(service.load(key)).resolves.toStrictEqual(freshDocument);
+
+    const files = await readdir(temporaryDirectory);
+    const currentFile = files.find((file) => file.startsWith('v1-'));
+    expect(currentFile).toBeDefined();
+    await writeFile(
+      path.join(temporaryDirectory, currentFile!),
+      '{"id":"invalid"}',
+    );
+
+    await expect(service.load(key)).resolves.toStrictEqual(freshDocument);
+  });
+
+  it('publishes a complete envelope when two delegates write the same key', async () => {
+    const key = stubDocumentKeyDto();
+    const first = stubDocumentEntity();
+    const second = stubDocumentEntity();
+    await Promise.all(
+      [first, second].map((document) =>
+        new CachedDocumentLoaderService(
+          makeDelegate(document),
+          temporaryDirectory,
+          'test-source',
+        ).load(key),
+      ),
+    );
+
+    const files = await readdir(temporaryDirectory);
+    expect(files).toHaveLength(1);
+    const cached: unknown = JSON.parse(
+      await readFile(path.join(temporaryDirectory, files[0]!), 'utf8'),
+    );
+    expect([first, second]).toContainEqual(cached);
+  });
+
   it('should still return the document when cache write fails', async () => {
     const document = stubDocumentEntity();
-    const readOnlyDirectory = '/nonexistent/readonly/path';
+    const readOnlyDirectory = path.join(temporaryDirectory, 'regular-file');
+    await writeFile(readOnlyDirectory, 'not a directory');
     const service = new CachedDocumentLoaderService(
       makeDelegate(document),
       readOnlyDirectory,
+      'test-source',
     );
 
     const result = await service.load(stubDocumentKeyDto());
@@ -109,6 +183,7 @@ describe('CachedDocumentLoaderService', () => {
     const service = new CachedDocumentLoaderService(
       makeDelegate(document),
       nestedCacheDirectory,
+      'test-source',
     );
 
     const result = await service.load(stubDocumentKeyDto());

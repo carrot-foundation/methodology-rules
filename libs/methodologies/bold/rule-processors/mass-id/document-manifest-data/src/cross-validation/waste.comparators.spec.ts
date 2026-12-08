@@ -174,6 +174,72 @@ describe('cross-validation waste comparators', () => {
   });
 
   describe('compareWasteQuantity', () => {
+    it.each([
+      {
+        code: '01 01 01',
+        entries: [
+          {
+            code: '01 01 01',
+            description: 'Papel',
+            quantity: 0.0163,
+            unit: 't',
+          },
+        ],
+        source: 'matched-entry',
+      },
+      {
+        code: '02 02 02',
+        entries: [
+          {
+            code: '01 01 01',
+            description: 'Papel',
+            quantity: 0.0081,
+            unit: 't',
+          },
+          {
+            code: '01 01 01',
+            description: 'Papel',
+            quantity: 0.0082,
+            unit: 't',
+          },
+        ],
+        source: 'total-weight',
+      },
+    ])(
+      'accepts the exact tolerance after tonne conversion ($source)',
+      ({ code, entries, source }) => {
+        const match = compareWasteQuantity(
+          entries,
+          code,
+          'Papel',
+          [{ value: 16.31 }],
+          quantityOptions,
+        );
+        const above = compareWasteQuantity(
+          entries,
+          code,
+          'Papel',
+          [{ value: 16.311 }],
+          quantityOptions,
+        );
+
+        expect(match.debug).toMatchObject({
+          extracted: 16.3,
+          isMatch: true,
+          source,
+        });
+        expect(match.validation).toEqual([]);
+        expect(above.debug).toMatchObject({
+          extracted: 16.3,
+          isMatch: false,
+          source,
+        });
+        expect(above.validation[0]?.reviewReason?.code).toBe(
+          'WEIGHT_BELOW_WEIGHING',
+        );
+      },
+    );
+
     describe('matched-entry strategy', () => {
       it('should return match when extracted weight >= weighing weight', () => {
         const entries: WasteTypeEntryData[] = [

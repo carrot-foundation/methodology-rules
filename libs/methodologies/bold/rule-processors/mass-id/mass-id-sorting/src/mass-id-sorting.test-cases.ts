@@ -167,8 +167,8 @@ const MANIFEST_SORTING_VALUE = MANIFEST_GROSS_WEIGHT - MANIFEST_DEDUCTED_WEIGHT;
 const DROP_OFF_EXTERNAL_CREATED_AT = '2099-01-01T00:00:00.000Z';
 const SORTING_EXTERNAL_CREATED_AT = '2099-01-01T01:00:00.000Z';
 
-const sortingFactor = faker.number.float({ max: 1, min: 0 });
-const valueBeforeSorting = faker.number.float({ min: 1 });
+const sortingFactor = 0.3;
+const valueBeforeSorting = 100;
 const grossWeight = valueBeforeSorting;
 const expectedDeductedWeight = grossWeight * sortingFactor;
 const deductedWeight = expectedDeductedWeight;
@@ -239,6 +239,76 @@ interface MassIDSortingTestCase extends RuleTestCase {
 }
 
 export const massIDSortingTestCases: MassIDSortingTestCase[] = [
+  ...[
+    { deducted: 1.1, difference: 0, gross: 10, remaining: 8.9 },
+    { deducted: 10.1, difference: 0, gross: 100, remaining: 89.9 },
+    { deducted: 20.1, difference: 0, gross: 200, remaining: 179.9 },
+    { deducted: 0.9, difference: 0, gross: 10, remaining: 9.1 },
+    { deducted: 1.099, difference: 0, gross: 10, remaining: 8.901 },
+    { deducted: 1.1, difference: 0.1, gross: 10, remaining: 9 },
+  ].map(
+    ({ deducted, difference, gross, remaining }): MassIDSortingTestCase => ({
+      accreditationDocuments: createAccreditationDocuments(0.1),
+      actorParticipants,
+      massIDEvents: createMassIDEvents(gross, gross, deducted, remaining),
+      partialDocument: {
+        ...massIDDocument,
+        currentValue: remaining,
+        externalEvents: undefined,
+      },
+      resultComment:
+        RESULT_COMMENTS.passed.SORTING_VALUE_WITHIN_TOLERANCE(difference),
+      resultStatus: 'PASSED',
+      scenario: `Gross ${gross}, deducted ${deducted}, remaining ${remaining}`,
+    }),
+  ),
+  {
+    accreditationDocuments: createAccreditationDocuments(0.1),
+    actorParticipants,
+    massIDEvents: createMassIDEvents(10, 10, 1.101, 8.899),
+    partialDocument: {
+      ...massIDDocument,
+      currentValue: 8.899,
+      externalEvents: undefined,
+    },
+    resultComment: RESULT_COMMENTS.failed.DEDUCTED_WEIGHT_MISMATCH(1.101, 1),
+    resultContent: {
+      crossValidation: { deductedWeight: 1.101, expectedDeductedWeight: 1 },
+    },
+    resultStatus: 'FAILED',
+    scenario: 'Deducted weight is 0.001 kg above the allowed tolerance',
+  },
+  {
+    accreditationDocuments: createAccreditationDocuments(0.1),
+    actorParticipants,
+    massIDEvents: createMassIDEvents(10, 10, 1.1, 8.799),
+    partialDocument: {
+      ...massIDDocument,
+      currentValue: 8.799,
+      externalEvents: undefined,
+    },
+    resultComment:
+      RESULT_COMMENTS.failed.SORTING_VALUE_EXCEEDS_TOLERANCE(0.101),
+    resultContent: {
+      crossValidation: { expectedSortingValue: 8.9, sortingValue: 8.799 },
+    },
+    resultStatus: 'FAILED',
+    scenario: 'Remaining value is 0.001 kg outside the allowed tolerance',
+  },
+  {
+    accreditationDocuments: createAccreditationDocuments(0.1),
+    actorParticipants,
+    massIDEvents: createMassIDEvents(100, 100.05, 10.005, 90.045),
+    partialDocument: {
+      ...massIDDocument,
+      currentValue: 90.045,
+      externalEvents: undefined,
+    },
+    resultComment:
+      'The "Gross Weight" (100.05 kg) must exactly match the previous event value (100 kg).',
+    resultStatus: 'FAILED',
+    scenario: 'Gross weight differs by 0.05 kg',
+  },
   {
     actorParticipants,
     manifestFields: { includeCurrentValue: true, includeValue: true },
@@ -319,9 +389,7 @@ export const massIDSortingTestCases: MassIDSortingTestCase[] = [
       currentValue: wrongSortingValue,
       externalEvents: undefined,
     },
-    resultComment: RESULT_COMMENTS.failed.SORTING_VALUE_EXCEEDS_TOLERANCE(
-      Math.abs(calculatedSortingValue - wrongSortingValue),
-    ),
+    resultComment: RESULT_COMMENTS.failed.SORTING_VALUE_EXCEEDS_TOLERANCE(0.15),
     resultContent: {
       crossValidation: {
         expectedSortingValue: Number(calculatedSortingValue.toFixed(3)),

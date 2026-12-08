@@ -37,7 +37,10 @@ export class TextractService {
     this.s3Client = s3Client ?? new S3Client();
   }
 
-  async extractText(input: TextExtractionInput): Promise<TextExtractionResult> {
+  async extractText(
+    input: TextExtractionInput,
+    localFileBytes?: Uint8Array,
+  ): Promise<TextExtractionResult> {
     assertTextExtractionInput(input);
 
     const startTime = Date.now();
@@ -45,7 +48,7 @@ export class TextractService {
 
     try {
       if (input.filePath) {
-        return await this.extractFromLocalFile(input.filePath);
+        return await this.extractFromLocalFile(input.filePath, localFileBytes);
       }
 
       if (input.s3Bucket && input.s3Key) {
@@ -66,10 +69,11 @@ export class TextractService {
 
   private async extractFromLocalFile(
     filePath: string,
+    localFileBytes?: Uint8Array,
   ): Promise<TextExtractionResult> {
     logger.debug(`Extracting text from local file: ${filePath}`);
 
-    const fileBuffer = await readFile(filePath);
+    const fileBuffer = localFileBytes ?? (await readFile(filePath));
 
     const command = new DetectDocumentTextCommand({
       Document: {

@@ -12,7 +12,7 @@ export const RESULT_COMMENTS = {
     DOCUMENT_VALUE_MISMATCH: (documentValue: number, sortingValue: number) =>
       `The MassID document current value (${documentValue} kg) must equal the sorting event value (${sortingValue} kg).`,
     GROSS_WEIGHT_MISMATCH: (gross: number, before: number) =>
-      `The "${GROSS_WEIGHT}" (${gross} kg) must match the previous event value (${before} kg) within ${SORTING_TOLERANCE} kg.`,
+      `The "${GROSS_WEIGHT}" (${gross} kg) must exactly match the previous event value (${before} kg).`,
     MISSING_SORTING_DESCRIPTION: `The "${DESCRIPTION}" must be provided.`,
     SORTING_VALUE_EXCEEDS_TOLERANCE: (
       sortingValueCalculationDifference: number,
