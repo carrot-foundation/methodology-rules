@@ -14,12 +14,14 @@ const targets = [
   'upload-lambda',
 ];
 
-function git(...args) {
-  return execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trimEnd();
-}
+const gitOptions = { cwd: root, encoding: 'utf8' };
 
 function resolveCommit(ref) {
-  return git('rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`);
+  return execFileSync(
+    'git',
+    ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`],
+    gitOptions,
+  ).trimEnd();
 }
 
 function queryAffected(base, head) {
@@ -81,21 +83,35 @@ function queryAffected(base, head) {
   ) {
     throw new Error('Nx affected query returned an invalid project list.');
   }
-  return { affected: affected.sort(), nodes };
+  return {
+    affected: affected.toSorted((left, right) =>
+      left.localeCompare(right, 'en'),
+    ),
+    nodes,
+  };
 }
 
 function localSelection(base, head, checkout, nodes, ci) {
-  const changed = git(
-    'diff',
-    '--name-only',
-    '-z',
-    '--no-renames',
-    base,
-    ...(head ? [head] : []),
+  const changed = execFileSync(
+    'git',
+    [
+      'diff',
+      '--name-only',
+      '-z',
+      '--no-renames',
+      base,
+      ...(head ? [head] : []),
+      '--',
+    ],
+    gitOptions,
   );
   const untracked = head
     ? ''
-    : git('ls-files', '--others', '--exclude-standard', '-z');
+    : execFileSync(
+        'git',
+        ['ls-files', '--others', '--exclude-standard', '-z'],
+        gitOptions,
+      );
   const files = [...new Set((changed + untracked).split('\0').filter(Boolean))];
 
   const roots = Object.entries(nodes)
@@ -159,7 +175,14 @@ try {
   const head = values.head ? resolveCommit(values.head) : undefined;
   if (head && head !== checkout)
     throw new Error('Check out --head before planning its Nx targets.');
-  if (head && git('status', '--porcelain', '--untracked-files=normal')) {
+  if (
+    head &&
+    execFileSync(
+      'git',
+      ['status', '--porcelain', '--untracked-files=normal'],
+      gitOptions,
+    )
+  ) {
     throw new Error(
       'Use a clean checkout with --head, or omit --head to include working-tree changes.',
     );
@@ -173,7 +196,11 @@ try {
       '--github-output requires an explicit --head and GITHUB_OUTPUT.',
     );
   }
-  const base = git('merge-base', resolveCommit(values.base), checkout);
+  const base = execFileSync(
+    'git',
+    ['merge-base', resolveCommit(values.base), checkout],
+    gitOptions,
+  ).trimEnd();
   const { affected, nodes } = queryAffected(base, head);
   const ci = Object.fromEntries(
     targets.map((target) => [

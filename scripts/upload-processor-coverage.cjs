@@ -11,56 +11,54 @@ const directories = (path) =>
   readdirSync(path, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
-    .sort();
+    .toSorted((left, right) => left.localeCompare(right, 'en'));
 
 function planUploads() {
   const uploads = [];
   const failures = [];
   let skipped = 0;
-  let found = false;
-  for (const scope of directories(processors)) {
-    for (const slug of directories(`${processors}/${scope}`)) {
-      found = true;
-      const flag = `${scope}--${slug}`;
-      const projectFile = `${processors}/${scope}/${slug}/project.json`;
-      if (!statSync(projectFile, { throwIfNoEntry: false })?.isFile()) {
-        console.error(
-          `::warning::No project.json found for ${flag}, skipping coverage upload`,
-        );
-        skipped += 1;
-        continue;
-      }
-
-      let projectName;
-      try {
-        projectName = JSON.parse(
-          readFileSync(projectFile, 'utf8'),
-        ).name?.trim();
-        if (!projectName) throw new Error('Missing project name.');
-      } catch (error) {
-        failures.push(
-          `Failed to read project name from ${projectFile}: ${error.message}`,
-        );
-        continue;
-      }
-
-      const reportDir = `./coverage/${projectName}`;
-      if (!statSync(reportDir, { throwIfNoEntry: false })?.isDirectory()) {
-        skipped += 1;
-        continue;
-      }
-
-      const file = `${reportDir}/lcov.info`;
-      if (!statSync(file, { throwIfNoEntry: false })?.isFile()) {
-        failures.push(
-          `Coverage directory exists at ${reportDir}, but lcov.info is missing.`,
-        );
-        continue;
-      }
-      uploads.push({ flag, file });
+  const processorProjects = directories(processors).flatMap((scope) =>
+    directories(`${processors}/${scope}`).map((slug) => ({
+      flag: `${scope}--${slug}`,
+      projectFile: `${processors}/${scope}/${slug}/project.json`,
+    })),
+  );
+  for (const { flag, projectFile } of processorProjects) {
+    if (!statSync(projectFile, { throwIfNoEntry: false })?.isFile()) {
+      console.error(
+        `::warning::No project.json found for ${flag}, skipping coverage upload`,
+      );
+      skipped += 1;
+      continue;
     }
+
+    let projectName;
+    try {
+      projectName = JSON.parse(readFileSync(projectFile, 'utf8')).name?.trim();
+      if (!projectName) throw new Error('Missing project name.');
+    } catch (error) {
+      failures.push(
+        `Failed to read project name from ${projectFile}: ${error.message}`,
+      );
+      continue;
+    }
+
+    const reportDir = `./coverage/${projectName}`;
+    if (!statSync(reportDir, { throwIfNoEntry: false })?.isDirectory()) {
+      skipped += 1;
+      continue;
+    }
+
+    const file = `${reportDir}/lcov.info`;
+    if (!statSync(file, { throwIfNoEntry: false })?.isFile()) {
+      failures.push(
+        `Coverage directory exists at ${reportDir}, but lcov.info is missing.`,
+      );
+      continue;
+    }
+    uploads.push({ flag, file });
   }
-  if (!found)
+  if (!processorProjects.length)
     failures.push(`No rule processor directories found in ${processors}.`);
   return { uploads, failures, skipped };
 }
