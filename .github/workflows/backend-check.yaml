@@ -74,7 +74,7 @@ jobs:
       - run: pnpm nx affected --target=lint
 
       - uses: ./.github/actions/send-slack-message
-        if: ${{ failure() && github.ref_name == 'main' }}
+        if: ${{ failure() && inputs.plan-valid && github.ref_name == 'main' }}
         with:
           slack_webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
           message: 'Backend ESLint job failed :suffering_cat:'
@@ -104,7 +104,7 @@ jobs:
       - run: pnpm nx affected --target=ts
 
       - uses: ./.github/actions/send-slack-message
-        if: ${{ failure() && github.ref_name == 'main' }}
+        if: ${{ failure() && inputs.plan-valid && github.ref_name == 'main' }}
         with:
           slack_webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
           message: 'Backend TypeScript job failed :suffering_cat:'
@@ -139,7 +139,7 @@ jobs:
           DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
 
       - uses: ./.github/actions/send-slack-message
-        if: ${{ failure() && github.ref_name == 'main' }}
+        if: ${{ failure() && inputs.plan-valid && github.ref_name == 'main' }}
         with:
           slack_webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
           message: 'Backend Tests job failed :suffering_cat:'
@@ -255,7 +255,13 @@ jobs:
 
       - name: Build affected lambdas
         if: ${{ !cancelled() && inputs.build-lambda && (steps.run-tests.outcome == 'success' || (!inputs.test && success())) }}
-        run: pnpm nx affected --target=build-lambda --configuration=production
+        run: |
+          cache_args=()
+          # A tokenless build cannot satisfy a later build with bundle analysis enabled.
+          if [ -z "$CODECOV_TOKEN" ]; then
+            cache_args+=(--skip-nx-cache)
+          fi
+          pnpm nx affected --target=build-lambda --configuration=production "${cache_args[@]}"
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
@@ -286,7 +292,7 @@ jobs:
           DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
 
       - uses: ./.github/actions/send-slack-message
-        if: ${{ failure() && github.ref_name == 'main' }}
+        if: ${{ failure() && inputs.plan-valid && github.ref_name == 'main' }}
         with:
           slack_webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
           message: 'Backend E2E Tests job failed :suffering_cat:'

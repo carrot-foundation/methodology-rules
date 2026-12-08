@@ -23,6 +23,7 @@ function resolveCommit(ref) {
 }
 
 function queryAffected(base, head) {
+  const queryStarted = Date.now();
   const result = spawnSync(
     'pnpm',
     [
@@ -37,7 +38,15 @@ function queryAffected(base, head) {
     {
       cwd: root,
       // Without an explicit head, include working-tree changes even in a shell with NX_HEAD set.
-      env: { ...process.env, NX_HEAD: '' },
+      // Read the same freshly computed graph even when the caller uses a daemon
+      // or supplied environment settings that disable writes or reuse old graphs.
+      env: {
+        ...process.env,
+        NX_HEAD: '',
+        NX_DAEMON: 'false',
+        NX_CACHE_PROJECT_GRAPH: 'true',
+        NX_FORCE_REUSE_CACHED_GRAPH: 'false',
+      },
       stdio: ['ignore', 'pipe', 'inherit'],
     },
   );
@@ -56,8 +65,14 @@ function queryAffected(base, head) {
     throw new Error('Nx affected query returned an invalid project list.');
   }
 
-  // The successful Nx query builds the graph and caches the resolved targets, including inferred tests.
-  const { nodes } = readCachedProjectGraph();
+  let nodes;
+  try {
+    ({ nodes } = readCachedProjectGraph(queryStarted));
+  } catch (error) {
+    throw new Error(
+      `Could not read the fresh Nx project graph: ${error.message}`,
+    );
+  }
   if (
     !Array.isArray(affected) ||
     !affected.every(
@@ -144,6 +159,11 @@ try {
   const head = values.head ? resolveCommit(values.head) : undefined;
   if (head && head !== checkout)
     throw new Error('Check out --head before planning its Nx targets.');
+  if (head && git('status', '--porcelain')) {
+    throw new Error(
+      'Use a clean checkout with --head, or omit --head to include working-tree changes.',
+    );
+  }
   if (!values.base) throw new Error('Supply --base <ref>.');
   if (
     values['github-output'] &&

@@ -1,19 +1,44 @@
 const assert = require('node:assert/strict');
 const { execFileSync, spawnSync } = require('node:child_process');
-const { mkdtempSync, rmSync, writeFileSync } = require('node:fs');
+const {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} = require('node:fs');
 const { tmpdir } = require('node:os');
 const { delimiter, join } = require('node:path');
 const { test } = require('node:test');
 
 const root = join(__dirname, '../..');
-const base = execFileSync('git', ['rev-parse', 'HEAD'], {
-  cwd: root,
-  encoding: 'utf8',
-}).trim();
-
-function runPlan(t, response, args = []) {
+function runPlan(t, response, { dirty = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'affected-projects-'));
   t.after(() => rmSync(dir, { force: true, recursive: true }));
+
+  const workspace = join(dir, 'workspace');
+  mkdirSync(join(workspace, 'scripts'), { recursive: true });
+  const script = 'scripts/resolve-affected-projects.cjs';
+  copyFileSync(join(root, script), join(workspace, script));
+  writeFileSync(join(workspace, 'nx.json'), '{}');
+  const git = (...args) =>
+    execFileSync('git', args, { cwd: workspace, encoding: 'utf8' }).trim();
+  git('init', '-q');
+  git('add', '.');
+  const base = git(
+    '-c',
+    'user.name=Test',
+    '-c',
+    'user.email=test@example.com',
+    '-c',
+    'commit.gpgsign=false',
+    'commit-tree',
+    git('write-tree'),
+    '-m',
+    'Fixture',
+  );
+  git('update-ref', 'HEAD', base);
+  if (dirty) writeFileSync(join(workspace, 'nx.json'), '{ "changed": true }');
 
   const project = (root, targets) => ({
     data: {
@@ -21,65 +46,66 @@ function runPlan(t, response, args = []) {
       targets: Object.fromEntries(targets.map((target) => [target, {}])),
     },
   });
-  writeFileSync(
-    join(dir, 'project-graph.json'),
-    JSON.stringify({
-      nodes: {
-        processor: project('libs/processor', ['lint', 'ts', 'test']),
-        lambda: project('apps/lambda', [
-          'test-e2e',
-          'build-lambda',
-          'upload-lambda',
-        ]),
-      },
-    }),
-  );
+  const graph = JSON.stringify({
+    nodes: {
+      processor: project('libs/processor', ['lint', 'ts', 'test']),
+      lambda: project('apps/lambda', [
+        'test-e2e',
+        'build-lambda',
+        'upload-lambda',
+      ]),
+    },
+  });
   writeFileSync(
     join(dir, 'pnpm'),
     `#!/usr/bin/env node
 const [nx, show, projects, ...options] = process.argv.slice(2);
-const { output, status = 0 } = JSON.parse(process.env.QUERY_RESPONSE);
+const { output, status = 0, skipGraphWrite } = JSON.parse(process.env.QUERY_RESPONSE);
 if (nx !== 'nx' || show !== 'show' || projects !== 'projects' ||
     options.join(' ') !== '--affected --json --base=' + process.env.TEST_BASE + ' --head=' + process.env.TEST_BASE) {
   process.exit(99);
 }
 if (status) console.error('synthetic Nx diagnostic');
+if (!skipGraphWrite && process.env.NX_CACHE_PROJECT_GRAPH !== 'false') {
+  const { writeFileSync } = require('node:fs');
+  const { join } = require('node:path');
+  writeFileSync(join(process.env.NX_WORKSPACE_DATA_DIRECTORY, 'project-graph.json'), JSON.stringify({
+    ...JSON.parse(process.env.TEST_GRAPH), computedAt: Date.now(),
+  }));
+}
 process.stdout.write(Array.isArray(output) ? Buffer.from(output) : output);
 process.exitCode = status;
 `,
     { mode: 0o700 },
   );
 
-  return spawnSync(
+  const result = spawnSync(
     process.execPath,
-    [
-      'scripts/resolve-affected-projects.cjs',
-      '--base',
-      base,
-      '--head',
-      base,
-      ...args,
-    ],
+    [script, '--base', base, '--head', base],
     {
-      cwd: root,
+      cwd: workspace,
       encoding: 'utf8',
       env: {
         ...process.env,
         PATH: `${dir}${delimiter}${process.env.PATH}`,
+        NODE_PATH: join(root, 'node_modules'),
         NX_WORKSPACE_DATA_DIRECTORY: dir,
+        NX_CACHE_PROJECT_GRAPH: 'false',
+        TEST_GRAPH: graph,
         QUERY_RESPONSE: JSON.stringify(response),
         TEST_BASE: base,
       },
     },
   );
+  return { ...result, base };
 }
 
 test('reports independent project lists for all validation and deployment targets', (t) => {
   const result = runPlan(t, { output: '["processor", "lambda"]' });
   assert.equal(result.status, 0, result.stderr);
   const plan = JSON.parse(result.stdout);
-  assert.equal(plan.base, base);
-  assert.equal(plan.head, base);
+  assert.equal(plan.base, result.base);
+  assert.equal(plan.head, result.base);
   assert.deepEqual(plan.ci, {
     lint: ['processor'],
     ts: ['processor'],
@@ -124,4 +150,18 @@ test('emits no plan when Nx returns malformed or unknown projects', (t) => {
     assert.equal(result.stdout, '');
     assert.match(result.stderr, /invalid .*project list/i);
   }
+});
+
+test('rejects an affected query without a freshly computed project graph', (t) => {
+  const result = runPlan(t, { output: '["processor"]', skipGraphWrite: true });
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /fresh Nx project graph/);
+});
+
+test('rejects a dirty checkout when an explicit head is supplied', (t) => {
+  const result = runPlan(t, { output: '[]' }, { dirty: true });
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /Use a clean checkout with --head/);
 });
