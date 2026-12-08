@@ -12,7 +12,11 @@ const { delimiter, join } = require('node:path');
 const { test } = require('node:test');
 
 const root = join(__dirname, '../..');
-function runPlan(t, response, { dirty = false, untracked = false } = {}) {
+function runPlan(
+  t,
+  response,
+  { dirty = false, untracked = false, baseRef } = {},
+) {
   const dir = mkdtempSync(join(tmpdir(), 'affected-projects-'));
   t.after(() => rmSync(dir, { force: true, recursive: true }));
 
@@ -85,7 +89,7 @@ process.exitCode = status;
 
   const result = spawnSync(
     process.execPath,
-    [script, '--base', base, '--head', base],
+    [script, '--base', baseRef ?? base, '--head', base],
     {
       cwd: workspace,
       encoding: 'utf8',
@@ -175,4 +179,17 @@ test('includes untracked files in the exact-head cleanliness check regardless of
   assert.equal(result.status, 1);
   assert.equal(result.stdout, '');
   assert.match(result.stderr, /Use a clean checkout with --head/);
+});
+
+test('resolves a named ref to a commit and passes its SHA to Nx', (t) => {
+  const result = runPlan(t, { output: '[]' }, { baseRef: 'HEAD' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout).base, result.base);
+});
+
+test('rejects line separators in a commit ref before planning', (t) => {
+  const result = runPlan(t, { output: '[]' }, { baseRef: 'HEAD\nHEAD' });
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /Git ref cannot contain a line separator/);
 });

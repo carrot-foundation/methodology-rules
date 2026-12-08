@@ -17,11 +17,19 @@ const targets = [
 const gitOptions = { cwd: root, encoding: 'utf8' };
 
 function resolveCommit(ref) {
-  return execFileSync(
+  if (/[\r\n\0]/u.test(ref)) {
+    throw new Error('Git ref cannot contain a line separator or NUL.');
+  }
+  // Pass the revision as data. The command line is the same for every ref.
+  const resolved = execFileSync(
     'git',
-    ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`],
-    gitOptions,
+    ['cat-file', '--batch-check=%(objectname) %(objecttype)'],
+    { ...gitOptions, input: `${ref}^{commit}\n` },
   ).trimEnd();
+  const match = /^([0-9a-f]{40}|[0-9a-f]{64}) commit$/u.exec(resolved);
+  if (!match)
+    throw new Error(`Could not resolve a commit for ${JSON.stringify(ref)}.`);
+  return match[1];
 }
 
 function queryAffected(base, head) {
