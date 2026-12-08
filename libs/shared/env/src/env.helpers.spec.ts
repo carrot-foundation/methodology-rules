@@ -5,10 +5,8 @@ import {
   getAuditUrl,
   getAwsRegion,
   getBooleanEnv as getBooleanEnvironment,
-  getCloudwatchMetricsNamespace,
   getDocumentAttachmentBucketName,
   getDocumentBucketName,
-  getEnableCloudwatchMetrics,
   getEnableReviewRequired,
   getEnvironment,
   getNodeEnv as getNodeEnvironment,
@@ -236,18 +234,6 @@ describe('specific env helpers', () => {
   });
 
   describe('optional env helpers', () => {
-    it('getCloudwatchMetricsNamespace should return value when set', () => {
-      process.env['CLOUDWATCH_METRICS_NAMESPACE'] = 'Custom/Namespace';
-
-      expect(getCloudwatchMetricsNamespace()).toBe('Custom/Namespace');
-    });
-
-    it('getCloudwatchMetricsNamespace should return undefined when not set', () => {
-      delete process.env['CLOUDWATCH_METRICS_NAMESPACE'];
-
-      expect(getCloudwatchMetricsNamespace()).toBeUndefined();
-    });
-
     it('getDocumentAttachmentBucketName should return value when set', () => {
       process.env['DOCUMENT_ATTACHMENT_BUCKET_NAME'] = 'my-bucket';
 
@@ -274,18 +260,6 @@ describe('specific env helpers', () => {
   });
 
   describe('boolean env helpers', () => {
-    it('getEnableCloudwatchMetrics should return true when set to "true"', () => {
-      process.env['ENABLE_CLOUDWATCH_METRICS'] = 'true';
-
-      expect(getEnableCloudwatchMetrics()).toBe(true);
-    });
-
-    it('getEnableCloudwatchMetrics should return false when not set', () => {
-      delete process.env['ENABLE_CLOUDWATCH_METRICS'];
-
-      expect(getEnableCloudwatchMetrics()).toBe(false);
-    });
-
     it('getEnableReviewRequired should return true when set to "true"', () => {
       process.env['ENABLE_REVIEW_REQUIRED'] = 'true';
 

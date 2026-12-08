@@ -113,9 +113,6 @@
       "@carrot-fndn/shared/env": ["libs/shared/env/src/index.ts"],
       "@carrot-fndn/shared/helpers": ["libs/shared/helpers/src/index.ts"],
       "@carrot-fndn/shared/aws-http": ["libs/shared/aws-http/src/index.ts"],
-      "@carrot-fndn/shared/cloudwatch-metrics": [
-        "libs/shared/cloudwatch-metrics/src/index.ts"
-      ],
       "@carrot-fndn/shared/lambda/types": [
         "libs/shared/lambda/types/src/index.ts"
       ],

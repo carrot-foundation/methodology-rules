@@ -120,7 +120,6 @@
   },
   "dependencies": {
     "@aws-crypto/sha256-js": "5.2.0",
-    "@aws-sdk/client-cloudwatch": "3.1014.0",
     "@aws-sdk/client-s3": "3.1014.0",
     "@aws-sdk/client-sts": "3.1014.0",
     "@aws-sdk/client-textract": "3.1014.0",

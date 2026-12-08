@@ -46,12 +46,8 @@ export const getSourceCodeVersion = (): string =>
   getRequiredEnv('SOURCE_CODE_VERSION');
 
 // Optional env vars
-export const getCloudwatchMetricsNamespace = (): string | undefined =>
-  getOptionalEnv('CLOUDWATCH_METRICS_NAMESPACE');
 export const getDocumentAttachmentBucketName = (): string | undefined =>
   getOptionalEnv('DOCUMENT_ATTACHMENT_BUCKET_NAME');
-export const getEnableCloudwatchMetrics = (): boolean =>
-  getBooleanEnv('ENABLE_CLOUDWATCH_METRICS');
 export const getEnableReviewRequired = (): boolean =>
   getBooleanEnv('ENABLE_REVIEW_REQUIRED');
 export const getSentryDsn = (): string | undefined =>
