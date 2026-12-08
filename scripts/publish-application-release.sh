@@ -23,6 +23,19 @@ remote_tag_commit() {
   ' <<< "$refs"
 }
 
+release_is_on_branch() {
+  local commit
+  commit=$(git ls-remote --refs "$remote" "$branch_ref" | cut -f1) || return 2
+  if [ -z "$commit" ]; then
+    return 1
+  fi
+  if ! git cat-file -e "$commit^{commit}" 2>/dev/null; then
+    git fetch --no-tags "$remote" "$branch_ref" || return 2
+    commit=$(git rev-parse FETCH_HEAD) || return 2
+  fi
+  git merge-base --is-ancestor "$target" "$commit"
+}
+
 tags=()
 if [ -f "$bumps" ]; then
   tag_names=$(jq -er '
@@ -41,7 +54,16 @@ if [ -f "$bumps" ]; then
   fi
 fi
 
-refs=("HEAD:$branch_ref")
+refs=()
+if release_is_on_branch; then
+  : # The release may already be published when retrying after the branch advances.
+else
+  status=$?
+  if [ "$status" -ne 1 ]; then
+    exit "$status"
+  fi
+  refs+=("HEAD:$branch_ref")
+fi
 for tag in "${tags[@]}"; do
   tag_ref="refs/tags/$tag"
   git check-ref-format "$tag_ref"
@@ -67,11 +89,12 @@ for tag in "${tags[@]}"; do
   fi
 done
 
-git push --atomic "$remote" "${refs[@]}"
+if [ "${#refs[@]}" -ne 0 ]; then
+  git push --atomic "$remote" "${refs[@]}"
+fi
 
-branch_target=$(git ls-remote --refs "$remote" "$branch_ref" | cut -f1)
-if [ "$branch_target" != "$target" ]; then
-  echo "Remote branch $branch_ref points to $branch_target, expected $target." >&2
+if ! release_is_on_branch; then
+  echo "Unable to verify that remote branch $branch_ref contains release commit $target." >&2
   exit 1
 fi
 for tag in "${tags[@]}"; do

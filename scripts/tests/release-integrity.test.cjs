@@ -64,7 +64,11 @@ test('publishes the branch and both lightweight tags atomically and handles retr
       cwd,
       encoding: 'utf8',
     });
-  const hook = write(remote, 'hooks/pre-receive', '#!/bin/sh\nexit 1\n');
+  const hook = write(
+    remote,
+    'hooks/update',
+    `#!/bin/sh\n[ "$1" != '${tagRefs[1]}' ]\n`,
+  );
   fs.chmodSync(hook, 0o755);
 
   const rejected = publish();
@@ -105,6 +109,50 @@ test('publishes the branch and both lightweight tags atomically and handles retr
   assert.equal(divergent.status, 1);
   assert.match(divergent.stderr, /Remote tag .* points to .* expected/);
   assert.equal(git(remote, 'rev-parse', conflict), previous);
+});
+
+test('accepts a published release when the remote branch advances after the push', (t) => {
+  const cwd = makeRepo(t);
+  const remote = path.join(cwd, 'remote.git');
+  git(cwd, 'init', '--bare', remote);
+  git(remote, 'config', 'core.hooksPath', path.join(remote, 'hooks'));
+  write(cwd, '.gitignore', '/remote.git\n');
+  write(cwd, 'source.txt', 'before release');
+  commit(cwd, 'chore: initialize fixture');
+  git(cwd, 'push', remote, 'HEAD:refs/heads/release');
+
+  write(cwd, 'source.txt', 'versioned release');
+  const release = commit(cwd, 'chore: bump versions [skip ci]');
+  write(cwd, 'source.txt', 'new change after release');
+  const successor = commit(cwd, 'fix(rule): correct the next release');
+  git(cwd, 'push', remote, 'HEAD:refs/heads/successor');
+  git(cwd, 'switch', '--detach', release);
+
+  const hook = write(
+    remote,
+    'hooks/post-receive',
+    `#!/bin/sh\ngit update-ref refs/heads/release ${successor} ${release}\n`,
+  );
+  fs.chmodSync(hook, 0o755);
+  const tag = 'methodology-application/bold-carbon@1.2.0';
+  const bumpsFile = write(
+    remote,
+    'bumps.json',
+    JSON.stringify([{ methodology: 'bold-carbon', newVersion: '1.2.0' }]),
+  );
+  const publish = () =>
+    spawnSync('bash', [publishScript, remote, 'release', bumpsFile], {
+      cwd,
+      encoding: 'utf8',
+    });
+  const published = publish();
+
+  assert.equal(git(remote, 'rev-parse', 'refs/heads/release'), successor);
+  assert.equal(git(remote, 'rev-parse', `refs/tags/${tag}`), release);
+  assert.equal(published.status, 0, published.stderr);
+  const retried = publish();
+  assert.equal(retried.status, 0, retried.stderr);
+  assert.equal(git(remote, 'rev-parse', 'refs/heads/release'), successor);
 });
 
 test('bumps only changed registered rules across a merge and rolls up both applications once', (t) => {
@@ -162,7 +210,7 @@ test('bumps only changed registered rules across a merge and rolls up both appli
     write(
       cwd,
       versionPath(slug),
-      `const VERSION = '1.0.0';\nexport const ruleDefinition = { name: 'Example', slug: '${slug}', description: 'Example rule', events: [], version: VERSION } as const;\n`,
+      `const VERSION = '1.0.0' as const;\nexport const ruleDefinition = { name: 'Example', slug: '${slug}', description: 'Example rule', events: [], version: VERSION } as const;\n`,
     );
     write(cwd, sourcePath(slug), 'export const value = 1;\n');
   }
@@ -275,4 +323,44 @@ test('bumps only changed registered rules across a merge and rolls up both appli
     false,
   );
   assert.equal(git(cwd, 'status', '--porcelain'), '');
+});
+
+test('uses a newer untagged version commit over an older reachable tag', (t) => {
+  const cwd = makeRepo(t);
+  const methodology = 'bold-carbon';
+  const config = 'methodology-application.config.ts';
+  const configPath = write(
+    cwd,
+    config,
+    "export const app = { version: '1.0.0' };\n",
+  );
+  commit(cwd, 'chore: publish the first version');
+  git(cwd, 'tag', `methodology-application/${methodology}@1.0.0`);
+
+  write(cwd, config, "export const app = { version: '1.1.0' };\n");
+  const latest = commit(cwd, 'chore: publish without a tag');
+  write(cwd, config, "export const app = { version : '1.1.0' };\n");
+  commit(cwd, 'style: format application config');
+
+  const releaseBase = path.join(
+    sourceRoot,
+    'tools/versioning/shared/release-base.ts',
+  );
+  const readBase = () =>
+    execFileSync(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '--eval',
+        `const { getApplicationReleaseBase } = require(${JSON.stringify(releaseBase)}); console.log(getApplicationReleaseBase(...process.argv.slice(1)));`,
+        cwd,
+        methodology,
+        configPath,
+      ],
+      { cwd: sourceRoot, encoding: 'utf8' },
+    ).trim();
+  assert.equal(readBase(), latest);
+  git(cwd, 'tag', `methodology-application/${methodology}@1.1.0`, latest);
+  assert.equal(readBase(), `methodology-application/${methodology}@1.1.0`);
 });

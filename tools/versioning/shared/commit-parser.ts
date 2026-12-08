@@ -10,5 +10,7 @@ export function getReleaseBump(message: string): BumpLevel | undefined {
   if (!match) return header ? 'patch' : undefined;
 
   const [, type = '', , bang] = match;
+  if (!Object.hasOwn(RELEASE_RULES, type)) return 'patch';
+
   return bang === '!' ? 'major' : (RELEASE_RULES[type] ?? undefined);
 }

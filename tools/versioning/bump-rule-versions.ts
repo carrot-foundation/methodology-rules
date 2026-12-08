@@ -161,28 +161,34 @@ function updateRuleDefinitionVersion(
         ts.isIdentifier(variable.name) && variable.name.text === name,
     )?.initializer;
 
-  let definition = findInitializer('ruleDefinition');
-  while (
-    definition &&
-    (ts.isAsExpression(definition) ||
-      ts.isSatisfiesExpression(definition) ||
-      ts.isParenthesizedExpression(definition))
-  ) {
-    definition = definition.expression;
-  }
+  const unwrapExpression = (initializer: ts.Expression | undefined) => {
+    let expression = initializer;
+    while (
+      expression &&
+      (ts.isAsExpression(expression) ||
+        ts.isSatisfiesExpression(expression) ||
+        ts.isParenthesizedExpression(expression))
+    ) {
+      expression = expression.expression;
+    }
 
+    return expression;
+  };
+
+  const definition = unwrapExpression(findInitializer('ruleDefinition'));
   const versionProperty =
     definition && ts.isObjectLiteralExpression(definition)
       ? definition.properties.find(
           (property) => property.name?.getText(source) === 'version',
         )
       : undefined;
-  let literal =
+  let literal = unwrapExpression(
     versionProperty && ts.isPropertyAssignment(versionProperty)
       ? versionProperty.initializer
-      : undefined;
+      : undefined,
+  );
   if (literal && ts.isIdentifier(literal)) {
-    literal = findInitializer(literal.text);
+    literal = unwrapExpression(findInitializer(literal.text));
   }
 
   if (

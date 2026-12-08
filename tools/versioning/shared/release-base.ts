@@ -23,12 +23,8 @@ export function getApplicationReleaseBase(
     '--sort=-version:refname',
   ).split('\n')[0];
 
-  if (tag) {
-    return tag;
-  }
-
-  // Older releases were committed without publishing their lightweight tags.
-  // Inspect the value at each candidate so formatting alone cannot move the base.
+  // Releases may have been committed without a tag. Inspect version changes
+  // newer than the tag so formatting alone cannot move the base.
   const relativePath = path.relative(root, configPath);
   const candidates = releaseGit(
     root,
@@ -39,6 +35,7 @@ export function getApplicationReleaseBase(
     '--no-patch',
     '-G',
     '(^|[,{])[[:space:]]*version[[:space:]]*:',
+    ...(tag ? [`${tag}..HEAD`] : []),
     '--',
     relativePath,
   );
@@ -63,5 +60,5 @@ export function getApplicationReleaseBase(
     if (current && current !== previous) return commit;
   }
 
-  return undefined;
+  return tag || undefined;
 }
