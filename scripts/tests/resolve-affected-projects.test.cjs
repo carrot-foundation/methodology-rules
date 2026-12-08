@@ -2,6 +2,8 @@ const assert = require('node:assert/strict');
 const { execFileSync, spawnSync } = require('node:child_process');
 const {
   copyFileSync,
+  existsSync,
+  readFileSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -15,11 +17,12 @@ const root = join(__dirname, '../..');
 function runPlan(
   t,
   response,
-  { dirty = false, untracked = false, baseRef } = {},
+  { dirty = false, untracked = false, baseRef, githubOutput = false } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'affected-projects-'));
   t.after(() => rmSync(dir, { force: true, recursive: true }));
 
+  const outputFile = join(dir, 'github-output');
   const workspace = join(dir, 'workspace');
   mkdirSync(join(workspace, 'scripts'), { recursive: true });
   const script = 'scripts/resolve-affected-projects.cjs';
@@ -89,13 +92,21 @@ process.exitCode = status;
 
   const result = spawnSync(
     process.execPath,
-    [script, '--base', baseRef ?? base, '--head', base],
+    [
+      script,
+      '--base',
+      baseRef ?? base,
+      '--head',
+      base,
+      ...(githubOutput ? ['--github-output'] : []),
+    ],
     {
       cwd: workspace,
       encoding: 'utf8',
       env: {
         ...process.env,
         PATH: `${dir}${delimiter}${process.env.PATH}`,
+        GITHUB_OUTPUT: githubOutput ? outputFile : '',
         NODE_PATH: join(root, 'node_modules'),
         NX_WORKSPACE_DATA_DIRECTORY: dir,
         NX_CACHE_PROJECT_GRAPH: 'false',
@@ -105,7 +116,7 @@ process.exitCode = status;
       },
     },
   );
-  return { ...result, base };
+  return { ...result, base, outputFile };
 }
 
 test('reports independent project lists for all validation and deployment targets', (t) => {
@@ -124,6 +135,29 @@ test('reports independent project lists for all validation and deployment target
   });
 });
 
+test('writes the GitHub output keys consumed by the reusable workflow', (t) => {
+  const result = runPlan(
+    t,
+    { output: '["processor"]' },
+    { githubOutput: true },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(
+    readFileSync(result.outputFile, 'utf8'),
+    [
+      `base=${result.base}`,
+      `head=${result.base}`,
+      'lint=true',
+      'ts=true',
+      'test=true',
+      'test-e2e=false',
+      'build-lambda=false',
+      'upload-lambda=false',
+      '',
+    ].join('\n'),
+  );
+});
+
 test('writes a valid empty plan for a successful empty query', (t) => {
   const result = runPlan(t, { output: '[]' });
   assert.equal(result.status, 0, result.stderr);
@@ -135,9 +169,14 @@ test('writes a valid empty plan for a successful empty query', (t) => {
 });
 
 test('preserves Nx diagnostics and emits no plan when Nx fails', (t) => {
-  const result = runPlan(t, { output: '["processor"]', status: 7 });
+  const result = runPlan(
+    t,
+    { output: '["processor"]', status: 7 },
+    { githubOutput: true },
+  );
   assert.equal(result.status, 1);
   assert.equal(result.stdout, '');
+  assert.equal(existsSync(result.outputFile), false);
   assert.match(result.stderr, /synthetic Nx diagnostic/);
   assert.match(result.stderr, /Nx affected query failed/);
 });
