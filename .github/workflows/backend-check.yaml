@@ -184,9 +184,14 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: true
 
+      - name: Plan flagged coverage uploads
+        id: flagged-coverage
+        if: ${{ !cancelled() && steps.coverage-exists.outputs.has_coverage == 'true' }}
+        run: node scripts/upload-processor-coverage.cjs plan > "$RUNNER_TEMP/processor-coverage.json"
+
       - name: Download Codecov CLI
         id: download-cli
-        if: ${{ !cancelled() && steps.coverage-exists.outputs.has_coverage == 'true' }}
+        if: ${{ !cancelled() && steps.flagged-coverage.outputs.has_uploads == 'true' }}
         run: |
           # Pinned for reproducibility; bump CODECOV_CLI_VERSION and CODECOV_CLI_SHA256
           # together after verifying CLI compatibility.
@@ -224,77 +229,10 @@ jobs:
           chmod +x ./codecov
 
       - name: Upload flagged coverage per rule processor
-        if: ${{ !cancelled() && steps.download-cli.outcome == 'success' }}
-        shell: bash
+        if: ${{ !cancelled() && steps.flagged-coverage.outcome == 'success' && (steps.flagged-coverage.outputs.has_uploads == 'false' || steps.download-cli.outcome == 'success') }}
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-        run: |
-          set -uo pipefail
-          upload_failures=0
-          uploaded_count=0
-          skipped_count=0
-          trap 'echo "::error::Script exited unexpectedly. Partial results: ${uploaded_count} uploaded, ${skipped_count} skipped, ${upload_failures} failed"; exit 1' ERR
-          shopt -s nullglob
-          dirs=(libs/methodologies/bold/rule-processors/*/*)
-          if [ ${#dirs[@]} -eq 0 ]; then
-            echo "::error::No rule processor directories found; expected libs/methodologies/bold/rule-processors/*/* to exist"
-            exit 1
-          fi
-          for dir in "${dirs[@]}"; do
-            [ -d "$dir" ] || continue
-            scope=$(basename "$(dirname "$dir")")
-            slug=$(basename "$dir")
-            flag="${scope}--${slug}"
-            project_json="${dir}/project.json"
-            if [ ! -f "$project_json" ]; then
-              echo "::warning::No project.json found in ${dir}, skipping coverage upload"
-              skipped_count=$((skipped_count + 1))
-              continue
-            fi
-            if ! project_name=$(PROJECT_JSON="./${project_json}" node -e "
-              const p = require(process.env.PROJECT_JSON);
-              if (!p.name || !p.name.trim()) {
-                console.error('\"name\" field is missing or empty in ' + process.env.PROJECT_JSON);
-                process.exit(1);
-              }
-              process.stdout.write(p.name.trim());
-            "); then
-              echo "::error::Failed to read project name from ${project_json} (see stderr above for details)"
-              upload_failures=$((upload_failures + 1))
-              continue
-            fi
-            coverage_dir="./coverage/${project_name}"
-            if [ ! -d "$coverage_dir" ]; then
-              echo "::notice::No coverage directory for ${flag} (expected ${coverage_dir}), skipping"
-              skipped_count=$((skipped_count + 1))
-              continue
-            fi
-            lcov_file="${coverage_dir}/lcov.info"
-            if [ ! -f "$lcov_file" ]; then
-              echo "::error::Coverage directory exists at ${coverage_dir} but lcov.info is missing -- lcov reporter may be misconfigured"
-              upload_failures=$((upload_failures + 1))
-              continue
-            fi
-            echo "::group::Uploading flag: ${flag}"
-            if ! ./codecov upload-process \
-              -t "$CODECOV_TOKEN" \
-              -f "$lcov_file" \
-              -F "$flag" \
-              -n "$flag" \
-              --disable-search; then
-              echo "::error::Failed to upload coverage for flag: ${flag}"
-              upload_failures=$((upload_failures + 1))
-            else
-              uploaded_count=$((uploaded_count + 1))
-            fi
-            echo "::endgroup::"
-          done
-          echo "::notice::Coverage upload summary: ${uploaded_count} uploaded, ${skipped_count} skipped, ${upload_failures} failed"
-          if [ "$upload_failures" -gt 0 ]; then
-            trap - ERR
-            echo "::error::${upload_failures} coverage upload(s) failed"
-            exit 1
-          fi
+        run: node scripts/upload-processor-coverage.cjs upload < "$RUNNER_TEMP/processor-coverage.json"
 
       - name: Upload test results to Codecov
         id: upload-test-results
