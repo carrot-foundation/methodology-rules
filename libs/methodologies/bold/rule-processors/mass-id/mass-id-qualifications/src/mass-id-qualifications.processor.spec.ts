@@ -94,10 +94,10 @@ describe('MassIDQualificationsProcessor', () => {
       scenario: 'the subtype the classification code expects',
     },
     {
-      cdmCode: '8.4',
+      cdmCode: '8.6',
       expectedSubtype:
-        'nenhum: a categoria CDM 8.4 não é aceita pela metodologia',
-      localWasteClassificationId: '20 01 11',
+        'nenhum: a categoria CDM 8.6 não é aceita pela metodologia',
+      localWasteClassificationId: '20 01 02',
       scenario: 'no eligible subtype for a non-organic CDM category',
     },
   ])(

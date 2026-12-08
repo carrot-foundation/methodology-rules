@@ -432,11 +432,46 @@ export const regionalWasteClassificationTestCases: RegionalWasteClassificationTe
         'The paper classification code requires the Pulp, Paper and Cardboard subtype',
       subtype: MassIDOrganicSubtype.FOOD_FOOD_WASTE_AND_BEVERAGES,
     }),
+    ...(['04 02 21', '04 02 22', '20 01 11'] as const).map(
+      (textilesId): RegionalWasteClassificationTestCase => ({
+        events: {
+          [`${ACTOR}-${RECYCLER}`]: brazilianRecyclerEvent,
+          [PICK_UP]: stubBoldMassIDPickUpEvent({
+            metadataAttributes: [
+              [LOCAL_WASTE_CLASSIFICATION_ID, textilesId],
+              [
+                LOCAL_WASTE_CLASSIFICATION_DESCRIPTION,
+                WASTE_CLASSIFICATION_CODES.BR[textilesId].description,
+              ],
+            ],
+          }),
+        },
+        partialDocument: { subtype: 'Textiles' },
+        resultComment: RESULT_COMMENTS.passed.VALID_CLASSIFICATION,
+        resultContent: {
+          description: WASTE_CLASSIFICATION_CODES.BR[textilesId].description,
+          id: textilesId,
+          recyclerCountryCode: 'BR',
+          subtype: 'Textiles',
+        },
+        resultStatus: 'PASSED',
+        scenario: `The Textiles subtype matches the ${textilesId} classification code (CDM 8.4)`,
+      }),
+    ),
     subtypeEvidenceCase({
       cdmCode: '8.4',
-      expectedSubtype:
-        'nenhum: a categoria CDM 8.4 não é aceita pela metodologia',
+      expectedSubtype: '“Textiles”',
       localWasteClassificationId: '20 01 11',
+      resultComment: RESULT_COMMENTS.failed.INVALID_SUBTYPE_CDM_CODE_MISMATCH,
+      scenario:
+        'The textiles classification code requires the Textiles subtype',
+      subtype: MassIDOrganicSubtype.FOOD_FOOD_WASTE_AND_BEVERAGES,
+    }),
+    subtypeEvidenceCase({
+      cdmCode: '8.6',
+      expectedSubtype:
+        'nenhum: a categoria CDM 8.6 não é aceita pela metodologia',
+      localWasteClassificationId: '20 01 02',
       resultComment: RESULT_COMMENTS.failed.INVALID_SUBTYPE_CDM_CODE_MISMATCH,
       scenario:
         'The classification ID belongs to a CDM category with no eligible subtype',
