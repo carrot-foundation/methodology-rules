@@ -28,6 +28,10 @@ import {
 import { SHARED_FINDINGS } from '../libs/shared/rule/result/src/rule-findings';
 import { METHODOLOGY_FRAMEWORK_RULE_TYPES } from '../libs/shared/rule/types/src/methodology-framework-rule.types';
 import { dirExists, fileExists } from './shared/fs-utils';
+import {
+  readRuleDefinition,
+  resolveLibCoordinates,
+} from './shared/rule-definition';
 
 // ---------------------------------------------------------------------------
 // Bootstrap: register tsconfig path aliases for require() resolution
@@ -56,22 +60,6 @@ const APPS_METHODOLOGIES = path.join(ROOT, 'apps', 'methodologies');
 const LIBS_METHODOLOGIES = path.join(ROOT, 'libs', 'methodologies');
 
 const MANIFEST_SCHEMA_VERSION = '2.0.0';
-
-// Scope names in config that differ from lib directory names
-const SCOPE_TO_LIB: Record<string, string> = {
-  'gas-id': 'mass-id-certificate',
-  'mass-certificate': 'mass-id-certificate',
-  'recycled-id': 'mass-id-certificate',
-};
-
-// Rule slugs in config that differ from lib directory names
-const SLUG_TO_LIB: Record<string, string> = {
-  'no-conflicting-gas-id-or-credit': 'no-conflicting-certificate-or-credit',
-  'no-conflicting-recycled-id-or-credit':
-    'no-conflicting-certificate-or-credit',
-  'recycling-manifest-data': 'document-manifest-data',
-  'transport-manifest-data': 'document-manifest-data',
-};
 
 // Rules sharing the document-manifest-data findings, told apart by the manifest they audit
 const DOCUMENT_KIND_BY_SLUG: Record<string, 'CDF' | 'MTR'> = {
@@ -137,7 +125,7 @@ function loadMethodologyApplicationConfig(
     );
   }
 
-  const raw = mod.methodologyApplicationConfig;
+  const raw = mod['methodologyApplicationConfig'];
 
   if (!raw) {
     throw new Error(
@@ -258,7 +246,7 @@ function loadRulesConfig(
     );
   }
 
-  const rulesConfig = mod.rulesConfig as
+  const rulesConfig = mod['rulesConfig'] as
     | Record<string, readonly string[]>
     | undefined;
 
@@ -278,8 +266,7 @@ function readFileIfExists(filePath: string): string | undefined {
 }
 
 function getLibSrcPath(scope: string, slug: string): string {
-  const libScope = SCOPE_TO_LIB[scope] ?? scope;
-  const libSlug = SLUG_TO_LIB[slug] ?? slug;
+  const { libScope, libSlug } = resolveLibCoordinates(scope, slug);
   return path.join(LIB_RULE_PROCESSORS, libScope, libSlug, 'src');
 }
 
@@ -405,90 +392,6 @@ function enrichActorEvents(events: string[], actorLabels: string[]): string[] {
       ? actorLabels.map((label) => `${actorValue}:${label}`)
       : [event],
   );
-}
-
-// ---------------------------------------------------------------------------
-// Rule definition extraction
-// ---------------------------------------------------------------------------
-
-interface RuleDefinitionData {
-  description: string;
-  events: string[];
-  methodologyFrameworkRules: string[];
-  name: string;
-  slug: string;
-  version: string;
-}
-
-function extractRuleDefinition(
-  srcPath: string,
-  srcFiles: string[],
-  slug: string,
-): RuleDefinitionData | undefined {
-  const libSlug = SLUG_TO_LIB[slug] ?? slug;
-  const ruleDefFile = srcFiles.find((f) => f.endsWith('.rule-definition.ts'));
-
-  if (!ruleDefFile) return undefined;
-
-  const content = fs.readFileSync(path.join(srcPath, ruleDefFile), 'utf8');
-
-  const nameMatch = content.match(/name:\s*['"`]([^'"`]+)['"`]/);
-  const descMatch = content.match(/description:\s*\n?\s*['"`]([^'"`]+)['"`]/s);
-  const slugMatch = content.match(/slug:\s*['"`]([^'"`]+)['"`]/);
-  const versionMatch = content.match(/version:\s*['"`]([^'"`]+)['"`]/);
-
-  const missing = [
-    !nameMatch && 'name',
-    !descMatch && 'description',
-    !slugMatch && 'slug',
-    !versionMatch && 'version',
-  ].filter(Boolean);
-
-  if (missing.length > 0) {
-    console.warn(
-      `  Warning: ${slug} rule-definition regex missed: ${missing.join(', ')} (fallback values used)`,
-    );
-  }
-
-  // Extract events array
-  const eventsMatch = content.match(/events:\s*\[([\s\S]*?)\]/);
-  const events: string[] = [];
-  if (eventsMatch?.[1]) {
-    const eventsContent = eventsMatch[1];
-    const eventEntries =
-      eventsContent.match(
-        /BoldDocumentEventName\.(\w+)|['"`]([^'"`]+)['"`]/g,
-      ) ?? [];
-    for (const entry of eventEntries) {
-      const enumMatch = entry.match(/BoldDocumentEventName\.(\w+)/);
-      if (enumMatch?.[1]) {
-        const enumKey = enumMatch[1];
-        events.push(BoldDocumentEventName[enumKey] ?? enumKey);
-      } else {
-        const strMatch = entry.match(/['"`]([^'"`]+)['"`]/);
-        if (strMatch?.[1]) events.push(strMatch[1]);
-      }
-    }
-  }
-
-  // Extract methodologyFrameworkRules array
-  const fwMatch = content.match(/methodologyFrameworkRules:\s*\[([\s\S]*?)\]/);
-  const methodologyFrameworkRules: string[] = [];
-  if (fwMatch?.[1]) {
-    const strMatches = fwMatch[1].matchAll(/['"`]([^'"`]+)['"`]/g);
-    for (const m of strMatches) {
-      if (m[1]) methodologyFrameworkRules.push(m[1]);
-    }
-  }
-
-  return {
-    description: descMatch?.[1]?.trim() ?? '',
-    events,
-    methodologyFrameworkRules,
-    name: nameMatch?.[1] ?? libSlug,
-    slug: slugMatch?.[1] ?? libSlug,
-    version: versionMatch?.[1] ?? '0.0.0',
-  };
 }
 
 // ---------------------------------------------------------------------------
@@ -982,28 +885,13 @@ function findEnclosingObjectBounds(
 // ---------------------------------------------------------------------------
 
 interface ReadmeData {
-  description: string;
-  name: string;
   verifications: string[];
 }
 
 function extractReadmeData(readmePath: string): ReadmeData {
-  const result: ReadmeData = { description: '', name: '', verifications: [] };
-
+  const result: ReadmeData = { verifications: [] };
   const content = readFileIfExists(readmePath);
   if (!content) return result;
-
-  const titleMatch = content.match(/^#\s+(.+)$/m);
-  if (titleMatch?.[1]) {
-    result.name = titleMatch[1].trim();
-  }
-
-  const descMatch = content.match(
-    /##\s+(?:📄\s+)?Description\s*\n\n(.+?)(?:\n\n|\n##)/s,
-  );
-  if (descMatch?.[1]) {
-    result.description = descMatch[1].trim();
-  }
 
   // Extract verifications
   const verifMatch = content.match(
@@ -1575,7 +1463,7 @@ function buildApplicationRule(
     .split(path.sep)
     .join('/');
 
-  const libSlug = SLUG_TO_LIB[slug] ?? slug;
+  const { libSlug } = resolveLibCoordinates(scope, slug);
   const srcFiles = fs.readdirSync(libSrcPath);
 
   // Find processor file
@@ -1597,14 +1485,14 @@ function buildApplicationRule(
     .join('/');
 
   // Extract data
-  const ruleDef = extractRuleDefinition(libSrcPath, srcFiles, slug);
+  const ruleDef = readRuleDefinition(libSrcPath, libSlug);
   const readme = extractReadmeData(readmePath);
   const errorMessages = extractErrorMessages(libSrcPath, srcFiles);
   const resultComments = extractResultComments(libSrcPath, srcFiles);
 
   // Enrich events early so we can pass them to example extraction for filtering
   const actorLabels = extractActorLabelsFromProcessor(processorFullPath);
-  const events = enrichActorEvents(ruleDef?.events ?? [], actorLabels);
+  const events = enrichActorEvents(ruleDef.events, actorLabels);
 
   const examples = extractManifestExamples(libSrcPath, srcFiles, events);
 
@@ -1612,9 +1500,7 @@ function buildApplicationRule(
   const appRuleMethodologyFrameworkRules =
     extractAppMethodologyFrameworkRules(appRulePath);
   const methodologyFrameworkRules =
-    appRuleMethodologyFrameworkRules ??
-    ruleDef?.methodologyFrameworkRules ??
-    [];
+    appRuleMethodologyFrameworkRules ?? ruleDef.methodologyFrameworkRules ?? [];
 
   // Validate framework rule slugs
   const invalidSlugs = methodologyFrameworkRules.filter(
@@ -1624,22 +1510,6 @@ function buildApplicationRule(
     throw new Error(
       `Invalid methodology framework rule slug(s) [${invalidSlugs.join(', ')}] in ${methodology}/${scope}/${slug}. ` +
         `Valid slugs: ${[...validFrameworkSlugs].join(', ')}`,
-    );
-  }
-
-  // Validate required fields
-  const name = ruleDef?.name ?? readme.name;
-  const description = ruleDef?.description ?? readme.description;
-
-  if (!name) {
-    throw new Error(
-      `Rule name not found in rule definition or README: ${slug} (methodology=${methodology}, scope=${scope})`,
-    );
-  }
-
-  if (!description) {
-    throw new Error(
-      `Rule description not found in rule definition or README: ${slug} (methodology=${methodology}, scope=${scope})`,
     );
   }
 
@@ -1658,18 +1528,18 @@ function buildApplicationRule(
       : ['Validation criteria are implemented in the processor.'];
 
   return {
-    description,
+    description: ruleDef.description,
     errors: normalizeMessages(allErrors),
     events,
     examples,
     implementationPath: relImplementationPath,
     implementsMethodologyFrameworkRules: methodologyFrameworkRules,
-    name,
+    name: ruleDef.name,
     readmePath: relReadmePath,
     slug,
     successComments: normalizeMessages(resultComments.passed),
     verifications,
-    version: ruleDef?.version ?? '0.0.0',
+    version: ruleDef.version,
   };
 }
 

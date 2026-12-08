@@ -1,9 +1,9 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 # Check if the correct number of arguments are provided
-if [ "$#" -lt 3 ] || [ "$#" -gt 4 ]; then
-  echo "Usage: $0 <project_folder> <zip_path> <environment> [resource_name]"
+if [ "$#" -lt 3 ] || [ "$#" -gt 5 ]; then
+  echo "Usage: $0 <project_folder> <zip_path> <environment> [resource_name] [project_name]"
   exit 1
 fi
 
@@ -22,7 +22,7 @@ S3_URL=s3://$S3_BUCKET/$S3_KEY
 METHODOLOGY_SLUG=$(echo "$PROJECT_FOLDER" | sed -n 's/^apps\/methodologies\/\([^/]*\)\/rule-processors\/.*/\1/p')
 
 # Use provided resource name or derive from S3_FOLDER
-if [ "$#" -eq 4 ]; then
+if [ "$#" -ge 4 ]; then
   RESOURCE_NAME=$4
   # Validate resource name length
   MAX_RESOURCE_NAME_LENGTH=110  # excludes mandatory 'methodologies-' prefix and 'rule-processors' suffix
@@ -39,24 +39,42 @@ fi
 RULE_NAME=$(echo "$RULE_NAME" | sed 's/methodologies-//g' | sed 's/rule-processors-//g')
 
 GIT_REPO_URL=$(git config --get remote.origin.url | sed 's/\.git//g')
-GIT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
 
 COMMIT_HASH=$(git rev-parse HEAD)
 SOURCE_CODE_URL=$GIT_REPO_URL/tree/$COMMIT_HASH/$PROJECT_FOLDER
 
-# Upload zip file to S3 bucket
-if aws s3 cp "$ZIP_PATH" "s3://$S3_BUCKET/$S3_KEY"
-then
-  echo "Uploaded $ZIP_PATH to $S3_URL"
-
-  # concatenates metadata rules in rules metadata file
-  METADATA_FILE="rules-metadata.json"
-  METADATA_TEMP_FILE="temp-rules-metadata.json"
-
-  if [ -s "$METADATA_FILE" ]; then
-    jq ".rulesMetadata += [{\"rule-name\": \"$RULE_NAME\", \"methodology-slug\": \"$METHODOLOGY_SLUG\", \"commit-hash\": \"$COMMIT_HASH\", \"file-checksum\": \"$FILE_CHECKSUM\", \"source-code-url\": \"$SOURCE_CODE_URL\", \"s3-bucket\": \"$S3_BUCKET\", \"s3-key\": \"$S3_KEY\"}]" "$METADATA_FILE" > "$METADATA_TEMP_FILE" && mv "$METADATA_TEMP_FILE" "$METADATA_FILE"
+if [ -n "${LAMBDA_METADATA_DIRECTORY:-}" ]; then
+  PROJECT_NAME=${5:-}
+  if [[ ! "$PROJECT_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+    echo "A valid Nx project name is required when writing deployment metadata." >&2
+    exit 1
   fi
-else
-  echo "Error: Failed to upload file $ZIP_PATH"
-  exit 1
+fi
+
+aws s3 cp "$ZIP_PATH" "$S3_URL"
+echo "Uploaded $ZIP_PATH to $S3_URL"
+
+if [ -n "${LAMBDA_METADATA_DIRECTORY:-}" ]; then
+  ENTRY=$(mktemp "$LAMBDA_METADATA_DIRECTORY/.entry.XXXXXXXX")
+  trap 'rm -f "$ENTRY"' EXIT
+  jq -n \
+    --arg rule "$RULE_NAME" \
+    --arg methodology "$METHODOLOGY_SLUG" \
+    --arg commit "$COMMIT_HASH" \
+    --arg checksum "$FILE_CHECKSUM" \
+    --arg source "$SOURCE_CODE_URL" \
+    --arg bucket "$S3_BUCKET" \
+    --arg key "$S3_KEY" \
+    '{
+      "rule-name": $rule,
+      "methodology-slug": $methodology,
+      "commit-hash": $commit,
+      "file-checksum": $checksum,
+      "source-code-url": $source,
+      "s3-bucket": $bucket,
+      "s3-key": $key
+    }' > "$ENTRY"
+
+  # Publish a complete entry and fail if this project was written twice.
+  ln "$ENTRY" "$LAMBDA_METADATA_DIRECTORY/$PROJECT_NAME.json"
 fi

@@ -1,13 +1,16 @@
 #!/usr/bin/env tsx
 
-import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import { HEADER_PATTERN, parseCommitsForRules } from './shared/commit-parser';
-import { escapeRegex } from './shared/string-utils';
+import ts from 'typescript';
+
+import { readRuleDefinition } from '../../scripts/shared/rule-definition';
+import { getReleaseBump } from './shared/commit-parser';
+import { readRegisteredRules } from './shared/registered-rules';
+import { getApplicationReleaseBase, releaseGit } from './shared/release-base';
 import type { RuleBump } from './shared/types';
-import { bumpVersion } from './shared/version-utils';
+import { bumpVersion, highestBump } from './shared/version-utils';
 
 const ROOT = path.resolve(__dirname, '../..');
 const LIBS_METHODOLOGIES = path.join(ROOT, 'libs', 'methodologies');
@@ -23,148 +26,108 @@ interface DiscoveredRule {
   version: string;
 }
 
-function getLatestMvaTagForMethodology(
-  methodology: string,
-): string | undefined {
-  const output = execFileSync(
-    'git',
-    [
-      'tag',
-      '--list',
-      `methodology-application/${methodology}@*`,
-      '--sort=-creatordate',
-    ],
-    { cwd: ROOT, encoding: 'utf8' },
-  ).trim();
+function getRuleReleaseBases(): Map<string, string> {
+  const releases = new Map<string, { distance: number; ref: string }>();
 
-  const firstTag = output.split('\n')[0];
-
-  return firstTag || undefined;
-}
-
-function getCommitsSince(ref?: string): string[] {
-  const args = ref
-    ? ['log', `${ref}..HEAD`, '--format=%s']
-    : ['log', '--format=%s'];
-
-  try {
-    const output = execFileSync('git', args, {
-      cwd: ROOT,
-      encoding: 'utf8',
-    }).trim();
-
-    if (!output) return [];
-
-    return output.split('\n');
-  } catch (error: unknown) {
-    throw new Error(
-      `Failed to retrieve commits${ref ? ` since ${ref}` : ''}: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-}
-
-function collectCommitsPerScope(
-  commitMessages: string[],
-): Map<string, string[]> {
-  const commitsPerScope = new Map<string, string[]>();
-
-  for (const message of commitMessages) {
-    const header = message.split('\n')[0];
-    const match = HEADER_PATTERN.exec(header);
-    if (!match?.[2]) continue;
-
-    const scope = match[2];
-    const existing = commitsPerScope.get(scope) ?? [];
-    existing.push(message);
-    commitsPerScope.set(scope, existing);
-  }
-
-  return commitsPerScope;
-}
-
-function discoverRuleDefinitions(): DiscoveredRule[] {
-  const rules: DiscoveredRule[] = [];
-  const slugRegex = /slug:\s*['"`]([^'"`]+)['"`]/;
-  const versionRegex = /version:\s*['"`]([^'"`]+)['"`]/;
-  const compositeKeyLocations = new Map<string, string>();
-
-  const methodologyDirs = fs
-    .readdirSync(LIBS_METHODOLOGIES, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name);
-
-  for (const methodology of methodologyDirs) {
-    const ruleProcessorsDir = path.join(
+  for (const methodology of fs.readdirSync(LIBS_METHODOLOGIES)) {
+    const configPath = path.join(
       LIBS_METHODOLOGIES,
       methodology,
-      'rule-processors',
+      'rules/src/methodology-application.config.ts',
     );
+    if (!fs.existsSync(configPath)) continue;
 
-    if (!fs.existsSync(ruleProcessorsDir)) {
-      console.log(`  ${methodology}/: no rule-processors/ directory, skipping`);
-      continue;
-    }
+    const ref = getApplicationReleaseBase(ROOT, methodology, configPath);
+    if (!ref) continue;
 
-    const scopes = fs
-      .readdirSync(ruleProcessorsDir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name);
-
-    for (const scope of scopes) {
-      const scopeDir = path.join(ruleProcessorsDir, scope);
-      const ruleDirs = fs
-        .readdirSync(scopeDir, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => entry.name);
-
-      for (const ruleDir of ruleDirs) {
-        const srcDir = path.join(scopeDir, ruleDir, 'src');
-        if (!fs.existsSync(srcDir)) continue;
-
-        const files = fs.readdirSync(srcDir);
-        const defFile = files.find((f) => f.endsWith('.rule-definition.ts'));
-        if (!defFile) continue;
-
-        const filePath = path.join(srcDir, defFile);
-        const content = fs.readFileSync(filePath, 'utf8');
-
-        const slugMatch = slugRegex.exec(content);
-        const versionMatch = versionRegex.exec(content);
-
-        if (!slugMatch?.[1] || !versionMatch?.[1]) {
-          console.warn(
-            `  SKIP ${filePath}: slug=${slugMatch?.[1] ?? 'NOT FOUND'}, version=${versionMatch?.[1] ?? 'NOT FOUND'}`,
-          );
-          continue;
-        }
-
-        const slug = slugMatch[1];
-        const compositeKey = `${methodology}/${scope}/${slug}`;
-        const previousLocation = compositeKeyLocations.get(compositeKey);
-
-        if (previousLocation) {
-          throw new Error(
-            `Duplicate rule "${compositeKey}" found in ${filePath} and ${previousLocation}. ` +
-              'Slugs must be unique within the same methodology and processor scope.',
-          );
-        }
-
-        compositeKeyLocations.set(compositeKey, filePath);
-
-        rules.push({
-          compositeKey,
-          filePath,
-          methodology,
-          ruleDir: path.join(scopeDir, ruleDir),
-          scope,
-          slug,
-          version: versionMatch[1],
-        });
+    const distance = Number(
+      releaseGit(ROOT, 'rev-list', '--count', '--first-parent', `${ref}..HEAD`),
+    );
+    for (const { libScope, libSlug } of readRegisteredRules(
+      ROOT,
+      methodology,
+    )) {
+      const key = `bold/${libScope}/${libSlug}`;
+      const previous = releases.get(key);
+      if (!previous || distance < previous.distance) {
+        releases.set(key, { distance, ref });
       }
     }
   }
 
-  return rules;
+  return new Map([...releases].map(([key, { ref }]) => [key, ref]));
+}
+
+function getUnreleasedRuleCommits(rule: DiscoveredRule, ref: string): string[] {
+  const sourcePath = `${path.relative(ROOT, rule.ruleDir)}/src`;
+  const paths = [
+    sourcePath,
+    ...['spec', 'test', 'test-cases', 'stubs'].map(
+      (suffix) => `:(exclude,glob)${sourcePath}/**/*.${suffix}.ts`,
+    ),
+  ];
+
+  if (!releaseGit(ROOT, 'diff', '--name-only', ref, 'HEAD', '--', ...paths)) {
+    return [];
+  }
+
+  const commits = releaseGit(
+    ROOT,
+    'log',
+    '--no-merges',
+    '--full-history',
+    '--format=%s',
+    `${ref}..HEAD`,
+    '--',
+    ...paths,
+  );
+  if (commits) {
+    return commits
+      .split('\n')
+      .filter((message) => getReleaseBump(message) !== undefined);
+  }
+
+  // A change made only during merge resolution has no non-merge commit.
+  return [
+    releaseGit(
+      ROOT,
+      'log',
+      '-1',
+      '--first-parent',
+      '--diff-merges=first-parent',
+      '--format=%s',
+      `${ref}..HEAD`,
+      '--',
+      ...paths,
+    ),
+  ].filter(Boolean);
+}
+
+function locateRule(key: string): DiscoveredRule {
+  const [methodology, scope, libSlug] = key.split('/');
+  if (!methodology || !scope || !libSlug) {
+    throw new Error(`Invalid registered rule key: ${key}`);
+  }
+  const ruleDir = path.join(
+    LIBS_METHODOLOGIES,
+    methodology,
+    'rule-processors',
+    scope,
+    libSlug,
+  );
+  const srcPath = path.join(ruleDir, 'src');
+  const definitionPath = path.join(srcPath, `${libSlug}.rule-definition.ts`);
+  const definition = readRuleDefinition(srcPath, libSlug);
+
+  return {
+    compositeKey: key,
+    filePath: definitionPath,
+    methodology,
+    ruleDir,
+    scope,
+    slug: libSlug,
+    version: definition.version,
+  };
 }
 
 function updateRuleDefinitionVersion(
@@ -173,17 +136,54 @@ function updateRuleDefinitionVersion(
   newVersion: string,
 ): void {
   const content = fs.readFileSync(filePath, 'utf8');
-  const regex = new RegExp(
-    `(version:\\s*(['"\`]))${escapeRegex(oldVersion)}\\2`,
-  );
-  const updated = content.replace(regex, `$1${newVersion}$2`);
+  const source = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest);
+  const variables = source.statements
+    .filter(ts.isVariableStatement)
+    .flatMap((statement) => [...statement.declarationList.declarations]);
+  const findInitializer = (name: string) =>
+    variables.find(
+      (variable) =>
+        ts.isIdentifier(variable.name) && variable.name.text === name,
+    )?.initializer;
 
-  if (updated === content) {
+  let definition = findInitializer('ruleDefinition');
+  while (
+    definition &&
+    (ts.isAsExpression(definition) ||
+      ts.isSatisfiesExpression(definition) ||
+      ts.isParenthesizedExpression(definition))
+  ) {
+    definition = definition.expression;
+  }
+
+  const versionProperty =
+    definition && ts.isObjectLiteralExpression(definition)
+      ? definition.properties.find(
+          (property) => property.name?.getText(source) === 'version',
+        )
+      : undefined;
+  let literal =
+    versionProperty && ts.isPropertyAssignment(versionProperty)
+      ? versionProperty.initializer
+      : undefined;
+  if (literal && ts.isIdentifier(literal)) {
+    literal = findInitializer(literal.text);
+  }
+
+  if (
+    !literal ||
+    !ts.isStringLiteralLike(literal) ||
+    literal.text !== oldVersion
+  ) {
     throw new Error(
-      `Failed to replace version '${oldVersion}' in ${filePath}`,
+      `Cannot update version field in ${filePath}. Expected a string literal or a local constant initialized to "${oldVersion}".`,
     );
   }
 
+  const updated =
+    content.slice(0, literal.getStart(source) + 1) +
+    newVersion +
+    content.slice(literal.end - 1);
   fs.writeFileSync(filePath, updated, 'utf8');
 }
 
@@ -202,11 +202,7 @@ function appendToChangelog(
     const headerEnd = existing.indexOf('\n');
 
     if (headerEnd === -1) {
-      fs.writeFileSync(
-        changelogPath,
-        `${existing}\n\n${newEntry}\n`,
-        'utf8',
-      );
+      fs.writeFileSync(changelogPath, `${existing}\n\n${newEntry}\n`, 'utf8');
     } else {
       const header = existing.slice(0, headerEnd);
       const rest = existing.slice(headerEnd);
@@ -217,80 +213,50 @@ function appendToChangelog(
       );
     }
   } else {
-    fs.writeFileSync(
-      changelogPath,
-      `# Changelog\n\n${newEntry}\n`,
-      'utf8',
-    );
+    fs.writeFileSync(changelogPath, `# Changelog\n\n${newEntry}\n`, 'utf8');
   }
 }
 
 function main(): void {
   console.log(
-    DRY_RUN ? '=== DRY RUN (no files will be changed) ===' : '=== Bumping rule versions ===',
+    DRY_RUN
+      ? '=== DRY RUN (no files will be changed) ==='
+      : '=== Bumping rule versions ===',
   );
 
-  const discoveredRules = discoverRuleDefinitions();
-  console.log(`Discovered ${String(discoveredRules.length)} rule definitions`);
-
-  // Group discovered rules by methodology
-  const rulesByMethodology = new Map<string, DiscoveredRule[]>();
-  for (const rule of discoveredRules) {
-    const existing = rulesByMethodology.get(rule.methodology) ?? [];
-    existing.push(rule);
-    rulesByMethodology.set(rule.methodology, existing);
-  }
-
+  const releaseBases = getRuleReleaseBases();
+  console.log(
+    `Discovered ${String(releaseBases.size)} registered library rules with a release base`,
+  );
   const results: RuleBump[] = [];
 
-  for (const [methodology, methodologyRules] of rulesByMethodology) {
-    const tag = getLatestMvaTagForMethodology(methodology);
+  for (const [key, ref] of releaseBases) {
+    const rule = locateRule(key);
+    const commits = getUnreleasedRuleCommits(rule, ref);
+    const bumpLevel = highestBump(
+      commits.flatMap((message) => getReleaseBump(message) ?? []),
+    );
+    if (!bumpLevel) continue;
+
+    const newVersion = bumpVersion(rule.version, bumpLevel);
     console.log(
-      tag
-        ? `\n${methodology}: latest tag ${tag}`
-        : `\n${methodology}: no tags found, scanning all commits`,
+      `  ${rule.compositeKey}: ${rule.version} -> ${newVersion} (${bumpLevel})`,
     );
 
-    const commitMessages = getCommitsSince(tag);
-    console.log(`  Found ${String(commitMessages.length)} commits to analyze`);
-
-    if (commitMessages.length === 0) continue;
-
-    const ruleBumpsMap = parseCommitsForRules(commitMessages);
-    console.log(`  Detected bumps for ${String(ruleBumpsMap.size)} scope(s)`);
-
-    const commitsPerScope = collectCommitsPerScope(commitMessages);
-
-    // Index rules by composite key for O(1) lookup
-    const rulesByKey = new Map<string, DiscoveredRule>();
-    for (const rule of methodologyRules) {
-      rulesByKey.set(rule.compositeKey, rule);
+    if (!DRY_RUN) {
+      updateRuleDefinitionVersion(rule.filePath, rule.version, newVersion);
+      appendToChangelog(rule.ruleDir, newVersion, commits);
     }
 
-    for (const [scope, bumpLevel] of ruleBumpsMap) {
-      const rule = rulesByKey.get(scope);
-      if (!rule) continue;
-
-      const newVersion = bumpVersion(rule.version, bumpLevel);
-      const ruleCommits = commitsPerScope.get(scope) ?? [];
-
-      console.log(`  ${rule.compositeKey}: ${rule.version} -> ${newVersion} (${bumpLevel})`);
-
-      if (!DRY_RUN) {
-        updateRuleDefinitionVersion(rule.filePath, rule.version, newVersion);
-        appendToChangelog(rule.ruleDir, newVersion, ruleCommits);
-      }
-
-      results.push({
-        bumpLevel,
-        commits: ruleCommits,
-        methodology: rule.methodology,
-        newVersion,
-        previousVersion: rule.version,
-        scope: rule.scope,
-        slug: rule.slug,
-      });
-    }
+    results.push({
+      bumpLevel,
+      commits,
+      methodology: rule.methodology,
+      newVersion,
+      previousVersion: rule.version,
+      scope: rule.scope,
+      slug: rule.slug,
+    });
   }
 
   const distDir = path.join(ROOT, 'dist');
@@ -315,7 +281,9 @@ function main(): void {
     fs.writeFileSync(outputPath, JSON.stringify(results, null, 2), 'utf8');
     console.log(`\nWrote ${String(results.length)} bump(s) to ${outputPath}`);
   } else {
-    console.log(`\nWould write ${String(results.length)} bump(s) to ${outputPath}`);
+    console.log(
+      `\nWould write ${String(results.length)} bump(s) to ${outputPath}`,
+    );
     console.log(JSON.stringify(results, null, 2));
   }
 }

@@ -8,7 +8,6 @@
  * Usage: pnpm generate:readmes
  */
 
-import type { BaseRuleDefinition } from '@carrot-fndn/shared/rule/types';
 import { METHODOLOGY_FRAMEWORK_RULE_TYPES } from '../libs/shared/rule/types/src/methodology-framework-rule.types';
 
 import { execFileSync } from 'node:child_process';
@@ -18,6 +17,10 @@ import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 
 import { dirExists, fileExists } from './shared/fs-utils';
+import {
+  readRuleDefinition,
+  resolveLibCoordinates,
+} from './shared/rule-definition';
 
 const ROOT = path.resolve(__dirname, '..');
 const LIB_RULE_PROCESSORS = path.join(
@@ -28,20 +31,6 @@ const LIB_RULE_PROCESSORS = path.join(
   'rule-processors',
 );
 const APPS_METHODOLOGIES = path.join(ROOT, 'apps', 'methodologies');
-
-const SCOPE_TO_LIB: Record<string, string> = {
-  'gas-id': 'mass-id-certificate',
-  'mass-certificate': 'mass-id-certificate',
-  'recycled-id': 'mass-id-certificate',
-};
-
-const SLUG_TO_LIB: Record<string, string> = {
-  'no-conflicting-gas-id-or-credit': 'no-conflicting-certificate-or-credit',
-  'no-conflicting-recycled-id-or-credit':
-    'no-conflicting-certificate-or-credit',
-  'recycling-manifest-data': 'document-manifest-data',
-  'transport-manifest-data': 'document-manifest-data',
-};
 
 const METHODOLOGY_DISPLAY_NAMES: Record<string, string> = {
   'bold-carbon': 'BOLD Carbon',
@@ -66,14 +55,6 @@ const BOT_ACCOUNTS = new Set([
   'carrot-fndn-admin',
   'solidos-admin',
 ]);
-
-const BaseRuleDefinitionSchema = z.object({
-  description: z.string().nonempty(),
-  events: z.array(z.string()),
-  name: z.string().nonempty(),
-  slug: z.string(),
-  version: z.string().nonempty(),
-});
 
 const MethodologyFrameworkRuleSchema = z.object({
   description: z.string(),
@@ -102,18 +83,6 @@ interface ReadmeInput {
   version: string;
 }
 
-
-
-function resolveLibCoordinates(
-  scope: string,
-  slug: string,
-): { libScope: string; libSlug: string } {
-  return {
-    libScope: SCOPE_TO_LIB[scope] ?? scope,
-    libSlug: SLUG_TO_LIB[slug] ?? slug,
-  };
-}
-
 function getLibSrcPath(scope: string, slug: string): string {
   const { libScope, libSlug } = resolveLibCoordinates(scope, slug);
   return path.join(LIB_RULE_PROCESSORS, libScope, libSlug, 'src');
@@ -131,63 +100,6 @@ function slugToTitle(slug: string): string {
     .join(' ');
 }
 
-async function importRuleDefinition(
-  filePath: string,
-): Promise<BaseRuleDefinition | undefined> {
-  let mod: Record<string, unknown>;
-  try {
-    mod = await import(pathToFileURL(filePath).href);
-  } catch (error) {
-    throw new Error(`Failed to import rule definition from ${filePath}`, {
-      cause: error,
-    });
-  }
-
-  const raw =
-    mod.ruleDefinition ??
-    (mod.default as Record<string, unknown> | undefined)?.ruleDefinition;
-
-  if (!raw) {
-    console.warn(
-      `Warning: ${filePath} exists but has no "ruleDefinition" export. ` +
-        `Available exports: ${Object.keys(mod).join(', ')}`,
-    );
-    return undefined;
-  }
-
-  const result = BaseRuleDefinitionSchema.safeParse(raw);
-
-  if (!result.success) {
-    throw new ValidationError(
-      `Invalid rule definition in ${filePath}: ${result.error.message}`,
-      { cause: result.error },
-    );
-  }
-
-  return result.data;
-}
-
-async function extractRuleDefinition(
-  srcPath: string,
-  slug: string,
-): Promise<BaseRuleDefinition | undefined> {
-  const files = dirExists(srcPath) ? fs.readdirSync(srcPath) : [];
-  const ruleDefFile = files.find((f) => f.endsWith('.rule-definition.ts'));
-
-  if (!ruleDefFile) return undefined;
-
-  const def = await importRuleDefinition(path.join(srcPath, ruleDefFile));
-
-  if (!def) return undefined;
-
-  // When the app slug differs from the lib slug (SLUG_TO_LIB mapping),
-  // derive the name from the app slug instead of using the shared lib's name
-  const hasSlugMapping = SLUG_TO_LIB[slug] !== undefined;
-  const name = hasSlugMapping ? slugToTitle(slug) : def.name;
-
-  return { ...def, name };
-}
-
 /**
  * Extracts methodologyFrameworkRules slugs from the app-level rule-definition.ts via regex.
  * Dynamic import is not used here because the app-level file imports
@@ -195,7 +107,9 @@ async function extractRuleDefinition(
  * which also re-exports the lambda handler. That handler calls
  * wrapRuleIntoLambdaHandler at module scope, which reads process.env.
  */
-function extractMethodologyFrameworkRuleSlugs(appRuleDefPath: string): string[] {
+function extractMethodologyFrameworkRuleSlugs(
+  appRuleDefPath: string,
+): string[] {
   if (!fileExists(appRuleDefPath)) return [];
 
   let content: string;
@@ -235,22 +149,29 @@ async function loadMethodologyFrameworkRules(
   );
 
   if (!fileExists(filePath)) {
-    console.log(`  No methodology framework rules file for ${methodology}: ${filePath}`);
+    console.log(
+      `  No methodology framework rules file for ${methodology}: ${filePath}`,
+    );
     return new Map();
   }
   let mod: Record<string, unknown>;
   try {
     mod = await import(pathToFileURL(filePath).href);
   } catch (error) {
-    throw new Error(`Failed to load methodology framework rules from ${filePath}`, {
-      cause: error,
-    });
+    throw new Error(
+      `Failed to load methodology framework rules from ${filePath}`,
+      {
+        cause: error,
+      },
+    );
   }
 
   const raw: unknown =
-    mod.methodologyFrameworkRules ??
-    (mod.default as Record<string, unknown> | undefined)?.methodologyFrameworkRules ??
-    mod.default;
+    mod['methodologyFrameworkRules'] ??
+    (mod['default'] as Record<string, unknown> | undefined)?.[
+      'methodologyFrameworkRules'
+    ] ??
+    mod['default'];
 
   const result = z.array(MethodologyFrameworkRuleSchema).safeParse(raw);
 
@@ -288,11 +209,10 @@ function resolveGitHubUsername(email: string): string | undefined {
 function getContributors(dirPath: string): string[] {
   let output: string;
   try {
-    output = execFileSync(
-      'git',
-      ['log', '--format=%aE', '--', dirPath],
-      { cwd: ROOT, encoding: 'utf8' },
-    );
+    output = execFileSync('git', ['log', '--format=%aE', '--', dirPath], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    });
   } catch (error: unknown) {
     const exitCode = (error as { status?: number }).status;
     const signal = (error as { signal?: string }).signal;
@@ -572,25 +492,25 @@ async function main(): Promise<void> {
   const rules = discoverRules();
 
   const methodologies = [...new Set(rules.map((r) => r.methodology))];
-  const methodologyFrameworkRulesMap = new Map<string, Map<string, MethodologyFrameworkRule>>();
+  const methodologyFrameworkRulesMap = new Map<
+    string,
+    Map<string, MethodologyFrameworkRule>
+  >();
 
   for (const methodology of methodologies) {
-    methodologyFrameworkRulesMap.set(methodology, await loadMethodologyFrameworkRules(methodology));
+    methodologyFrameworkRulesMap.set(
+      methodology,
+      await loadMethodologyFrameworkRules(methodology),
+    );
   }
 
   const readmePaths: string[] = [];
   let updated = 0;
-  let skipped = 0;
 
   for (const { appPath, methodology, scope, slug } of rules) {
     const libSrcPath = getLibSrcPath(scope, slug);
-    const ruleDef = await extractRuleDefinition(libSrcPath, slug);
-
-    if (!ruleDef) {
-      console.log(`  Skipping ${methodology}/${scope}/${slug}: no rule definition`);
-      skipped++;
-      continue;
-    }
+    const { libSlug } = resolveLibCoordinates(scope, slug);
+    const ruleDef = readRuleDefinition(libSrcPath, libSlug);
 
     const indexPath = path.join(libSrcPath, 'index.ts');
     if (!fileExists(indexPath)) {
@@ -630,7 +550,7 @@ async function main(): Promise<void> {
       methodologyFrameworkRules: resolvedMethodologyFrameworkRules,
       implRelPath,
       methodology,
-      name: ruleDef.name,
+      name: slug === libSlug ? ruleDef.name : slugToTitle(slug),
       version: ruleDef.version,
     });
 
@@ -647,7 +567,9 @@ async function main(): Promise<void> {
   }
 
   if (readmePaths.length > 0) {
-    console.log(`Formatting ${readmePaths.length} README files with prettier...`);
+    console.log(
+      `Formatting ${readmePaths.length} README files with prettier...`,
+    );
     try {
       execFileSync('pnpm', ['exec', 'prettier', '--write', ...readmePaths], {
         cwd: ROOT,
@@ -662,7 +584,7 @@ async function main(): Promise<void> {
     }
   }
 
-  console.log(`Generated ${updated} README files (skipped ${skipped})`);
+  console.log(`Generated ${updated} README files`);
 
   generateCodecovYaml();
   console.log('Generated codecov.yml');

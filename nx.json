@@ -65,7 +65,8 @@
       "inputs": [
         "build",
         "^production",
-        "{workspaceRoot}/scripts/package-lambda.sh"
+        "{workspaceRoot}/scripts/package-lambda.sh",
+        "{workspaceRoot}/scripts/check-lambda-package.cjs"
       ],
       "dependsOn": ["build-lambda"],
       "outputs": ["{options.zipPath}"],
@@ -81,13 +82,14 @@
         "build",
         "^production",
         "{workspaceRoot}/scripts/package-lambda.sh",
+        "{workspaceRoot}/scripts/check-lambda-package.cjs",
         "{workspaceRoot}/scripts/upload-lambda.sh"
       ],
       "parallelism": false,
       "dependsOn": ["package-lambda"],
       "options": {
         "commands": [
-          "{workspaceRoot}/scripts/upload-lambda.sh {projectRoot} {args.zipPath} {args.environment} {args.resourceName}",
+          "{workspaceRoot}/scripts/upload-lambda.sh {projectRoot} {args.zipPath} {args.environment} {args.resourceName} {projectName}",
           "rm -rf {args.zipPath}"
         ],
         "environment": "development",
