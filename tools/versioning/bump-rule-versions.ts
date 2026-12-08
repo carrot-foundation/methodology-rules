@@ -81,10 +81,25 @@ function getUnreleasedRuleCommits(rule: DiscoveredRule, ref: string): string[] {
     '--',
     ...paths,
   );
-  if (commits) {
-    return commits
-      .split('\n')
-      .filter((message) => getReleaseBump(message) !== undefined);
+  const mergeResolutions = releaseGit(
+    ROOT,
+    'log',
+    '--merges',
+    '--full-history',
+    '--remerge-diff',
+    '--format=%s',
+    '--no-patch',
+    '-G',
+    '.',
+    `${ref}..HEAD`,
+    '--',
+    ...paths,
+  );
+  const subjects = [commits, mergeResolutions].flatMap((output) =>
+    output ? output.split('\n') : [],
+  );
+  if (subjects.length > 0) {
+    return subjects.filter((message) => getReleaseBump(message) !== undefined);
   }
 
   // A change made only during merge resolution has no non-merge commit.

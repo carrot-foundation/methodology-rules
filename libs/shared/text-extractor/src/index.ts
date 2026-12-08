@@ -4,6 +4,7 @@ export * from './table-extraction.helpers';
 export {
   pdfTextLayerExtractor,
   textExtractor,
+  uncachedTextExtractor,
 } from './text-extractor.provider';
 export * from './text-extractor.stubs';
 export * from './text-extractor.types';

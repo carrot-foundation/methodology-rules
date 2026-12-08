@@ -182,7 +182,8 @@ test('bumps only changed registered rules across a merge and rolls up both appli
   git(cwd, 'switch', 'release');
   git(cwd, 'merge', '--no-ff', '--no-commit', 'synthetic-change');
   write(cwd, sourcePath(mergeResolution), 'export const value = 2;\n');
-  commit(cwd, 'fix(rule): resolve processor behavior in the merge');
+  write(cwd, sourcePath(shared), 'export const value = 3;\n');
+  commit(cwd, 'fix(rule)!: resolve processor behavior in the merge');
   write(
     cwd,
     `${configRoot('bold-carbon')}/methodology-application.config.ts`,
@@ -246,12 +247,12 @@ test('bumps only changed registered rules across a merge and rolls up both appli
       ['bold-recycling', ['no-conflicting-recycled-id-or-credit']],
     ],
   );
-  assert.match(loadVersion(versionPath(shared)), /VERSION = '1\.0\.1'/);
+  assert.match(loadVersion(versionPath(shared)), /VERSION = '2\.0\.0'/);
   assert.match(loadVersion(versionPath(carbonOnly)), /VERSION = '1\.0\.1'/);
   assert.match(loadVersion(versionPath(plainSquash)), /VERSION = '1\.0\.1'/);
   assert.match(
     loadVersion(versionPath(mergeResolution)),
-    /VERSION = '1\.0\.1'/,
+    /VERSION = '2\.0\.0'/,
   );
   assert.match(loadVersion(versionPath(unchanged)), /VERSION = '1\.0\.0'/);
   for (const methodology of methodologyConfigs.keys()) {
@@ -259,13 +260,13 @@ test('bumps only changed registered rules across a merge and rolls up both appli
       loadVersion(
         `${configRoot(methodology)}/methodology-application.config.ts`,
       ),
-      /version: '1\.0\.1'/,
+      /version: '2\.0\.0'/,
     );
   }
 
   commit(cwd, 'chore: bump versions [skip ci]');
   for (const methodology of methodologyConfigs.keys())
-    git(cwd, 'tag', `methodology-application/${methodology}@1.0.1`);
+    git(cwd, 'tag', `methodology-application/${methodology}@2.0.0`);
   run('rule');
   run('application');
   assert.deepEqual(loadBumps('rule'), []);

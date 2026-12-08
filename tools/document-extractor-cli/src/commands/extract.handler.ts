@@ -1,5 +1,3 @@
-import type { TextExtractionResult } from '@carrot-fndn/shared/text-extractor';
-
 import {
   bold,
   formatAsJson,
@@ -22,9 +20,9 @@ import {
   computeStringHash,
   loadCachedResult,
   saveCachedResult,
-  textExtractor,
+  uncachedTextExtractor,
 } from '@carrot-fndn/shared/text-extractor';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { formatAsHuman } from '../formatters/human.formatter';
@@ -260,7 +258,7 @@ export const handleExtract = async (
       ? undefined
       : resolveLayouts(options.layout, documentType);
 
-  const documentExtractor = createDocumentExtractor(textExtractor);
+  const documentExtractor = createDocumentExtractor(uncachedTextExtractor);
   const { concurrency } = options;
 
   const cacheEnabled = options.cache !== false;
@@ -272,28 +270,35 @@ export const handleExtract = async (
       ? { s3Bucket: s3Uri.bucket, s3Key: s3Uri.key }
       : { filePath };
 
-    let textExtractionResult: TextExtractionResult | undefined;
+    const localFileBytes =
+      cacheEnabled && !s3Uri ? await readFile(filePath) : undefined;
     let cacheHash: string | undefined;
-
-    if (cacheEnabled) {
-      cacheHash = s3Uri
-        ? computeStringHash(`s3://${s3Uri.bucket}/${s3Uri.key}`)
-        : await computeFileHash(filePath);
-
-      textExtractionResult = await loadCachedResult(CACHE_DIR, cacheHash);
-
-      if (textExtractionResult) {
-        logger.info(`Using cached Textract output (...${cacheHash.slice(-8)})`);
-      }
+    if (localFileBytes) {
+      cacheHash = await computeFileHash(localFileBytes);
+    } else if (cacheEnabled && s3Uri) {
+      cacheHash = computeStringHash(`s3://${s3Uri.bucket}/${s3Uri.key}`);
     }
 
-    if (documentType === undefined) {
-      logger.info(`Extracting (auto-detect): ${filePath}`);
-    } else {
-      logger.info(
-        `Extracting: ${documentType}, layouts: ${layouts?.join(', ') ?? 'auto'}`,
-      );
+    const cachedResult = cacheHash
+      ? await loadCachedResult(CACHE_DIR, cacheHash)
+      : undefined;
+    if (cachedResult && cacheHash) {
+      logger.info(`Using cached Textract output (...${cacheHash.slice(-8)})`);
     }
+
+    const textExtractionResult =
+      cachedResult ??
+      (localFileBytes
+        ? await uncachedTextExtractor.extractText(
+            textExtractionInput,
+            localFileBytes,
+          )
+        : undefined);
+
+    const extractionDescription = documentType
+      ? `Extracting: ${documentType}, layouts: ${layouts?.join(', ') ?? 'auto'}`
+      : `Extracting (auto-detect): ${filePath}`;
+    logger.info(extractionDescription);
 
     const result = await documentExtractor.extract(textExtractionInput, {
       documentType,
@@ -303,7 +308,7 @@ export const handleExtract = async (
 
     if (
       cacheEnabled &&
-      !textExtractionResult &&
+      !cachedResult &&
       result.textExtractionResult &&
       cacheHash
     ) {
