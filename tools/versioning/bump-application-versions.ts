@@ -143,7 +143,7 @@ function updateConfigVersion(
 
   // Match `version: '...'` (or `"` / backtick) but NOT `methodologyFrameworkVersion: '...'`
   const regex = new RegExp(
-    `((?<!\\w)version:\\s*(['"\`]))${escapeRegex(oldVersion)}(\\2)`,
+    `((?<!\\w)version\\s*:\\s*(['"\`]))${escapeRegex(oldVersion)}(\\2)`,
   );
 
   const updated = content.replace(regex, `$1${newVersion}$2`);

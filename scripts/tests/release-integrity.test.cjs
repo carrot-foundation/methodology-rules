@@ -187,7 +187,7 @@ test('bumps only changed registered rules across a merge and rolls up both appli
   write(
     cwd,
     `${configRoot('bold-carbon')}/methodology-application.config.ts`,
-    "export const config = {\n  version: '1.0.0',\n};\n",
+    "export const config = {\n  version : '1.0.0',\n};\n",
   );
   commit(cwd, 'style(rule): format application config');
 
@@ -260,7 +260,7 @@ test('bumps only changed registered rules across a merge and rolls up both appli
       loadVersion(
         `${configRoot(methodology)}/methodology-application.config.ts`,
       ),
-      /version: '2\.0\.0'/,
+      /version\s*:\s*'2\.0\.0'/,
     );
   }
 

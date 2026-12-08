@@ -20,6 +20,7 @@ import {
   computeStringHash,
   loadCachedResult,
   saveCachedResult,
+  textExtractor,
   uncachedTextExtractor,
 } from '@carrot-fndn/shared/text-extractor';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -258,10 +259,15 @@ export const handleExtract = async (
       ? undefined
       : resolveLayouts(options.layout, documentType);
 
-  const documentExtractor = createDocumentExtractor(uncachedTextExtractor);
   const { concurrency } = options;
-
   const cacheEnabled = options.cache !== false;
+  const documentExtractor = createDocumentExtractor({
+    extractText: (input) => {
+      const extractor = input.s3Bucket ? textExtractor : uncachedTextExtractor;
+
+      return extractor.extractText(input);
+    },
+  });
   const isBatch = resolvedPaths.length > 1;
 
   const processSingleFile = async (filePath: string): Promise<FileSuccess> => {
@@ -286,6 +292,11 @@ export const handleExtract = async (
       logger.info(`Using cached Textract output (...${cacheHash.slice(-8)})`);
     }
 
+    const extractionDescription = documentType
+      ? `Extracting: ${documentType}, layouts: ${layouts?.join(', ') ?? 'auto'}`
+      : `Extracting (auto-detect): ${filePath}`;
+    logger.info(extractionDescription);
+
     const textExtractionResult =
       cachedResult ??
       (localFileBytes
@@ -294,11 +305,6 @@ export const handleExtract = async (
             localFileBytes,
           )
         : undefined);
-
-    const extractionDescription = documentType
-      ? `Extracting: ${documentType}, layouts: ${layouts?.join(', ') ?? 'auto'}`
-      : `Extracting (auto-detect): ${filePath}`;
-    logger.info(extractionDescription);
 
     const result = await documentExtractor.extract(textExtractionInput, {
       documentType,

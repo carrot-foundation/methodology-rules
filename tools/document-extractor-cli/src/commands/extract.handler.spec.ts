@@ -7,6 +7,7 @@ import {
 import { logger } from '@carrot-fndn/shared/helpers';
 import {
   computeFileHash,
+  computeStringHash,
   loadCachedResult,
   saveCachedResult,
 } from '@carrot-fndn/shared/text-extractor';
@@ -19,6 +20,7 @@ import { handleExtract } from './extract.handler';
 
 const fixture = vi.hoisted(() => ({
   cacheDirectory: '',
+  extractS3Text: vi.fn(),
   extractText: vi.fn(),
 }));
 
@@ -35,6 +37,7 @@ vi.mock('@carrot-fndn/shared/text-extractor', async (importOriginal) => {
       (_directory: string, hash: string, result: TextExtractionResult) =>
         actual.saveCachedResult(fixture.cacheDirectory, hash, result),
     ),
+    textExtractor: { extractText: fixture.extractS3Text },
     uncachedTextExtractor: { extractText: fixture.extractText },
   };
 });
@@ -95,6 +98,9 @@ describe('local file OCR caching', () => {
     await writeFile(filePath, 'original');
     fixture.extractText.mockImplementationOnce(
       async (_input, snapshot?: Uint8Array) => {
+        expect(logger.info).toHaveBeenCalledWith(
+          'Extracting: scaleTicket, layouts: synthetic',
+        );
         await writeFile(filePath, 'replacement');
 
         return {
@@ -119,6 +125,38 @@ describe('local file OCR caching', () => {
     expect(process.exitCode).toBeUndefined();
     expect(fixture.extractText).toHaveBeenCalledOnce();
   });
+
+  const s3Text = { blocks: [], rawText: 'remote snapshot' };
+  const s3Hash = computeStringHash('s3://example-bucket/source.pdf');
+
+  it.each([
+    { cache: true, reads: 1, writes: [{ hash: s3Hash, result: s3Text }] },
+    { cache: false, reads: 0, writes: [] },
+  ])(
+    'keeps the configured S3 extractor when the CLI cache is $cache',
+    async ({ cache, reads, writes }) => {
+      fixture.extractS3Text.mockResolvedValueOnce(s3Text);
+
+      await handleExtract(['s3://example-bucket/source.pdf'], {
+        ...options,
+        cache,
+      });
+
+      expect(process.exitCode).toBeUndefined();
+      expect(fixture.extractS3Text).toHaveBeenCalledWith({
+        s3Bucket: 'example-bucket',
+        s3Key: 'source.pdf',
+      });
+      expect(fixture.extractText).not.toHaveBeenCalled();
+      expect(loadCachedResult).toHaveBeenCalledTimes(reads);
+      expect(
+        vi.mocked(saveCachedResult).mock.calls.map(([, hash, result]) => ({
+          hash,
+          result,
+        })),
+      ).toEqual(writes);
+    },
+  );
 
   it('bypasses disk cache through the --no-cache command option', async () => {
     await writeFile(filePath, 'fresh');
