@@ -1017,6 +1017,48 @@ export const weighingTestCases: WeighingTestCase[] = [
     resultStatus: 'FAILED',
     scenario: 'The calculated net weight is not equal to the mass net weight',
   },
+  ...(
+    [
+      {
+        eventValue: 99.301,
+        resultStatus: 'PASSED',
+        scenario: 'Net weight difference just below the tolerance',
+      },
+      {
+        eventValue: 99.3,
+        resultStatus: 'PASSED',
+        scenario: 'Net weight difference exactly at the tolerance',
+      },
+      {
+        eventValue: 99.299,
+        resultStatus: 'FAILED',
+        scenario: 'Net weight difference just above the tolerance',
+      },
+    ] as const
+  ).map(({ eventValue: netWeight, resultStatus, scenario }) => ({
+    accreditationDocuments: stubBaseAccreditationDocuments(),
+    massIDDocumentEvents: {
+      [WEIGHING]: createWeighingEvent(
+        mergeAttributes(validWeighingAttributes, [
+          [CONTAINER_QUANTITY, 3],
+          { format: KILOGRAM, name: TARE, value: 0.2 },
+        ]),
+        netWeight,
+      ),
+    },
+    resultComment:
+      resultStatus === 'PASSED'
+        ? PASSED_RESULT_COMMENTS.SINGLE_STEP
+        : INVALID_RESULT_COMMENTS.NET_WEIGHT_CALCULATION({
+            calculatedNetWeight: 99.4,
+            containerQuantity: 3,
+            eventValue: netWeight,
+            grossWeight: 100,
+            tare: 0.2,
+          }),
+    resultStatus,
+    scenario,
+  })),
   {
     accreditationDocuments: stubBaseAccreditationDocuments({
       withTareException: true,

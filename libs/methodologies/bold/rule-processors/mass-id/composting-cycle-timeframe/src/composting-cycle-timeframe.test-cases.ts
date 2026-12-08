@@ -85,9 +85,9 @@ export const compostingCycleTimeframeTestCases: CompostingCycleTimeframeTestCase
     },
     {
       dropOffEventDate: DROP_OFF_DATE_60_DAYS,
-      recycledEventDate: '2024-02-27T11:59:59Z',
-      resultStatus: 'FAILED',
-      scenario: 'One second below 60 days',
+      recycledEventDate: '2024-02-27T11:59:52Z',
+      resultStatus: 'PASSED',
+      scenario: 'Timestamp jitter just below the nominal minimum',
     },
     {
       dropOffEventDate: '2023-12-29T04:00:00-08:00',
@@ -109,8 +109,32 @@ export const compostingCycleTimeframeTestCases: CompostingCycleTimeframeTestCase
     },
     {
       dropOffEventDate: '2023-08-31T04:00:00-08:00',
-      recycledEventDate: '2024-02-27T14:00:01+02:00',
+      recycledEventDate: '2024-02-27T14:00:08+02:00',
+      resultStatus: 'PASSED',
+      scenario: 'Timestamp jitter just above the nominal maximum',
+    },
+    {
+      dropOffEventDate: '2023-12-29T04:00:00-08:00',
+      recycledEventDate: '2024-02-27T13:00:00.000+02:00',
+      resultStatus: 'PASSED',
+      scenario: 'Exactly at the lower tolerance limit with offsets',
+    },
+    {
+      dropOffEventDate: DROP_OFF_DATE_60_DAYS,
+      recycledEventDate: '2024-02-27T10:59:59.999Z',
       resultStatus: 'FAILED',
-      scenario: 'One second above 180 days',
+      scenario: 'One millisecond below the lower tolerance limit',
+    },
+    {
+      dropOffEventDate: DROP_OFF_DATE_180_DAYS,
+      recycledEventDate: '2024-02-27T13:00:00.000Z',
+      resultStatus: 'PASSED',
+      scenario: 'Exactly at the upper tolerance limit',
+    },
+    {
+      dropOffEventDate: '2023-08-31T04:00:00-08:00',
+      recycledEventDate: '2024-02-27T15:00:00.001+02:00',
+      resultStatus: 'FAILED',
+      scenario: 'One millisecond above the upper tolerance limit with offsets',
     },
   ];

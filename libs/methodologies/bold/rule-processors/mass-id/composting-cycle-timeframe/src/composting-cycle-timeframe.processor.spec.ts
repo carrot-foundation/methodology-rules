@@ -11,7 +11,7 @@ import {
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import { type RuleOutput } from '@carrot-fndn/shared/rule/types';
 import { stubRuleInput } from '@carrot-fndn/shared/testing';
-import { millisecondsInDay } from 'date-fns/constants';
+import { differenceInDays, parseISO } from 'date-fns';
 
 import { RESULT_COMMENTS } from './composting-cycle-timeframe.constants';
 import { COMPOSTING_CYCLE_TIMEFRAME_FINDINGS } from './composting-cycle-timeframe.findings';
@@ -34,10 +34,10 @@ describe('CompostingCycleTimeframeProcessor', () => {
       if (!testCase.dropOffEventDate) {
         resultComment = RESULT_COMMENTS.failed.MISSING_DROP_OFF_EVENT;
       } else if (testCase.recycledEventDate) {
-        const elapsedMs =
-          Date.parse(testCase.recycledEventDate) -
-          Date.parse(testCase.dropOffEventDate);
-        const days = Number((elapsedMs / millisecondsInDay).toFixed(8));
+        const days = differenceInDays(
+          parseISO(testCase.recycledEventDate),
+          parseISO(testCase.dropOffEventDate),
+        );
 
         resultComment =
           testCase.resultStatus === 'PASSED'
