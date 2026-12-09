@@ -165,6 +165,7 @@ export const OTHERS_IF_ORGANIC_CARBON_FRACTION_BY_LOCAL_CODE: OthersIfOrganicCar
     '19 05 03': { carbonFraction: '0.05' }, // similar to Domestic Sludge
     '19 07 03': { carbonFraction: '0.09' }, // similar to Industrial Sludge
     '19 08 01': { carbonFraction: '0.05' }, // similar to Domestic Sludge
+    '19 08 12': { carbonFraction: '0.09' }, // similar to Industrial Sludge
     '19 08 14': { carbonFraction: '0.09' }, // similar to Industrial Sludge
     '19 09 01': { carbonFraction: '0.05' }, // similar to Domestic Sludge
     '20 03 01': { carbonFraction: '0.05' }, // similar to Domestic Sludge

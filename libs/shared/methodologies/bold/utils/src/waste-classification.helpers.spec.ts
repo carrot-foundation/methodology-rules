@@ -43,6 +43,12 @@ describe('findBrWasteClassification', () => {
     },
   );
 
+  it('should classify 19 08 12 as Others (if organic) (8.7D), not Industrial Sludge', () => {
+    expect(findBrWasteClassification('19 08 12')).toMatchObject({
+      CDM_CODE: '8.7D',
+    });
+  });
+
   it.each(['04 02 21', '04 02 22'])(
     'should classify the textile fibre code %s as Textiles (8.4)',
     (localWasteClassificationId) => {
