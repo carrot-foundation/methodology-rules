@@ -8,5 +8,5 @@ export const ruleDefinition = {
   events: [BoldDocumentEventName.DROP_OFF, BoldDocumentEventName.RECYCLED],
   name: 'Composting Cycle Timeframe',
   slug: 'composting-cycle-timeframe',
-  version: '1.0.0',
+  version: '1.1.0',
 } as const satisfies BaseRuleDefinition;

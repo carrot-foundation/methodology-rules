@@ -8,5 +8,5 @@ export const ruleDefinition = {
   events: [BoldDocumentEventName.ACTOR, BoldDocumentEventName.DROP_OFF],
   name: 'Drop-off At Recycling Facility',
   slug: 'drop-off-at-recycler',
-  version: '1.0.0',
+  version: '1.1.0',
 } as const satisfies BaseRuleDefinition;

@@ -8,5 +8,5 @@ export const ruleDefinition = {
   events: [BoldDocumentEventName.RECYCLED],
   name: 'Project Period',
   slug: 'project-period-limit',
-  version: '1.0.0',
+  version: '1.1.0',
 } as const satisfies BaseRuleDefinition;

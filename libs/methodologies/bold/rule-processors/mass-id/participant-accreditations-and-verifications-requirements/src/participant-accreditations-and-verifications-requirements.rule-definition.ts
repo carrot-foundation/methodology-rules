@@ -13,5 +13,5 @@ export const ruleDefinition = {
   input: PARTICIPANT_ACCREDITATION_DOCUMENT_QUERY_CRITERIA,
   name: 'Participant Accreditations & Verifications Requirements',
   slug: 'participant-accreditations-and-verifications-requirements',
-  version: '1.0.0',
+  version: '1.1.0',
 } as const satisfies BaseRuleDefinition<DocumentQueryCriteria>;

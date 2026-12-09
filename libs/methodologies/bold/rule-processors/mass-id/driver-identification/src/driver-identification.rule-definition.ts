@@ -8,5 +8,5 @@ export const ruleDefinition = {
   events: [BoldDocumentEventName.PICK_UP],
   name: 'Driver Identification',
   slug: 'driver-identification',
-  version: '1.0.0',
+  version: '1.1.0',
 } as const satisfies BaseRuleDefinition;

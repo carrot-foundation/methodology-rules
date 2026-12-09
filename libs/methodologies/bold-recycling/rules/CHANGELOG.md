@@ -1,6 +1,29 @@
 # Changelog
 
+## 1.1.0 (2026-12-09)
+
+### Rule updates
+
+- waste-mass-is-unique: 1.0.0 → 1.1.0 (minor)
+- no-conflicting-recycled-id-or-credit: 1.0.0 → 1.1.0 (minor)
+- project-period-limit: 1.0.0 → 1.1.0 (minor)
+- participant-accreditations-and-verifications-requirements: 1.0.0 → 1.1.0 (minor)
+- mass-id-qualifications: 1.0.0 → 1.1.0 (minor)
+- regional-waste-classification: 1.0.0 → 1.1.0 (minor)
+- geolocation-and-address-precision: 1.0.0 → 1.1.0 (minor)
+- waste-origin-identification: 1.0.0 → 1.1.0 (minor)
+- hauler-identification: 1.0.0 → 1.1.0 (minor)
+- vehicle-identification: 1.0.0 → 1.1.0 (minor)
+- driver-identification: 1.0.0 → 1.1.0 (minor)
+- transport-manifest-data: 1.0.0 → 1.1.0 (minor)
+- recycling-manifest-data: 1.0.0 → 1.1.0 (minor)
+- processor-identification: 1.0.0 → 1.1.0 (minor)
+- recycler-identification: 1.0.0 → 1.1.0 (minor)
+- weighing: 1.0.0 → 1.1.0 (minor)
+- drop-off-at-recycler: 1.0.0 → 1.1.0 (minor)
+- mass-id-sorting: 1.0.0 → 1.1.0 (minor)
+- composting-cycle-timeframe: 1.0.0 → 1.1.0 (minor)
+
 ## 1.0.0 (2026-03-26)
 
 - Initial versioned release
-

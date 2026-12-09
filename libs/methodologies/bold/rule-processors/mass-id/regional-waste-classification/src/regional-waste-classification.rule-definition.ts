@@ -8,5 +8,5 @@ export const ruleDefinition = {
   events: [BoldDocumentEventName.ACTOR, BoldDocumentEventName.PICK_UP],
   name: 'Local Waste Classification',
   slug: 'regional-waste-classification',
-  version: '1.0.0',
+  version: '1.1.0',
 } as const satisfies BaseRuleDefinition;
