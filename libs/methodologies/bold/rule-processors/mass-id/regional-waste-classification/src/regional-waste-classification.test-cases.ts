@@ -128,33 +128,6 @@ export const regionalWasteClassificationTestCases: RegionalWasteClassificationTe
       scenario:
         'The local waste classification ID and description match a local waste classification code with matching subtype',
     },
-    {
-      events: {
-        [`${ACTOR}-${RECYCLER}`]: brazilianRecyclerEvent,
-        [PICK_UP]: stubBoldMassIDPickUpEvent({
-          metadataAttributes: [
-            [LOCAL_WASTE_CLASSIFICATION_ID, '19 08 12'],
-            [
-              LOCAL_WASTE_CLASSIFICATION_DESCRIPTION,
-              WASTE_CLASSIFICATION_CODES.BR['19 08 12'].description,
-            ],
-          ],
-        }),
-      },
-      partialDocument: {
-        subtype: MassIDOrganicSubtype.OTHERS_IF_ORGANIC,
-      },
-      resultComment: RESULT_COMMENTS.passed.VALID_CLASSIFICATION,
-      resultContent: {
-        description: WASTE_CLASSIFICATION_CODES.BR['19 08 12'].description,
-        id: '19 08 12',
-        recyclerCountryCode: 'BR',
-        subtype: MassIDOrganicSubtype.OTHERS_IF_ORGANIC,
-      },
-      resultStatus: 'PASSED',
-      scenario:
-        'The Others (if organic) subtype matches the 19 08 12 classification code (CDM 8.7D)',
-    },
     subtypeEvidenceCase({
       cdmCode: '8.7D',
       expectedSubtype: '“Others (if organic)”',
@@ -566,33 +539,35 @@ export const regionalWasteClassificationTestCases: RegionalWasteClassificationTe
       resultStatus: 'PASSED',
       scenario: 'The subtype matches the CDM_CODE 8.7C for Domestic Sludge',
     },
-    {
-      events: {
-        [`${ACTOR}-${RECYCLER}`]: brazilianRecyclerEvent,
-        [PICK_UP]: stubBoldMassIDPickUpEvent({
-          metadataAttributes: [
-            [LOCAL_WASTE_CLASSIFICATION_ID, '02 01 99'],
-            [
-              LOCAL_WASTE_CLASSIFICATION_DESCRIPTION,
-              WASTE_CLASSIFICATION_CODES.BR['02 01 99'].description,
+    ...(['02 01 99', '19 08 12'] as const).map(
+      (othersIfOrganicId): RegionalWasteClassificationTestCase => ({
+        events: {
+          [`${ACTOR}-${RECYCLER}`]: brazilianRecyclerEvent,
+          [PICK_UP]: stubBoldMassIDPickUpEvent({
+            metadataAttributes: [
+              [LOCAL_WASTE_CLASSIFICATION_ID, othersIfOrganicId],
+              [
+                LOCAL_WASTE_CLASSIFICATION_DESCRIPTION,
+                WASTE_CLASSIFICATION_CODES.BR[othersIfOrganicId].description,
+              ],
             ],
-          ],
-        }),
-      },
-      partialDocument: {
-        subtype: MassIDOrganicSubtype.OTHERS_IF_ORGANIC,
-      },
-      resultComment: RESULT_COMMENTS.passed.VALID_CLASSIFICATION,
-      resultContent: {
-        description: WASTE_CLASSIFICATION_CODES.BR['02 01 99'].description,
-        id: '02 01 99',
-        recyclerCountryCode: 'BR',
-        subtype: MassIDOrganicSubtype.OTHERS_IF_ORGANIC,
-      },
-      resultStatus: 'PASSED',
-      scenario:
-        'The Others (if organic) subtype matches the 02 01 99 classification code (CDM 8.7D)',
-    },
+          }),
+        },
+        partialDocument: {
+          subtype: MassIDOrganicSubtype.OTHERS_IF_ORGANIC,
+        },
+        resultComment: RESULT_COMMENTS.passed.VALID_CLASSIFICATION,
+        resultContent: {
+          description:
+            WASTE_CLASSIFICATION_CODES.BR[othersIfOrganicId].description,
+          id: othersIfOrganicId,
+          recyclerCountryCode: 'BR',
+          subtype: MassIDOrganicSubtype.OTHERS_IF_ORGANIC,
+        },
+        resultStatus: 'PASSED',
+        scenario: `The Others (if organic) subtype matches the ${othersIfOrganicId} classification code (CDM 8.7D)`,
+      }),
+    ),
     {
       events: {
         [`${ACTOR}-${RECYCLER}`]: brazilianRecyclerEvent,
