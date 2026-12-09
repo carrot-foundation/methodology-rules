@@ -155,6 +155,234 @@ test('accepts a published release when the remote branch advances after the push
   assert.equal(git(remote, 'rev-parse', 'refs/heads/release'), successor);
 });
 
+function makeCompetingRelease(t) {
+  const cwd = makeRepo(t);
+  const remote = path.join(cwd, 'remote.git');
+  const branchRef = 'refs/heads/release';
+  const tagRef = 'refs/tags/methodology-application/bold-carbon@1.2.0';
+  git(cwd, 'init', '--bare', remote);
+  git(cwd, 'remote', 'add', 'origin', remote);
+  write(cwd, '.gitignore', '/remote.git\n');
+  commit(cwd, 'chore: initialize fixture');
+  write(cwd, 'source.txt', 'release trigger');
+  const event = commit(cwd, 'fix: trigger a release');
+  git(cwd, 'push', 'origin', `HEAD:${branchRef}`);
+
+  write(cwd, 'source.txt', 'versioned release');
+  const release = commit(cwd, 'chore: bump versions [skip ci]');
+  git(cwd, 'switch', '--detach', event);
+  write(cwd, 'source.txt', 'competing versioned release');
+  const successor = commit(cwd, 'chore: publish a newer release');
+  git(cwd, 'push', 'origin', 'HEAD:refs/heads/successor');
+  git(cwd, 'switch', '--detach', release);
+
+  const bumpsFile = write(
+    remote,
+    'bumps.json',
+    JSON.stringify([{ methodology: 'bold-carbon', newVersion: '1.2.0' }]),
+  );
+  const outputFile = write(remote, 'output', '');
+  const publish = (env = {}) =>
+    spawnSync('bash', [publishScript, 'origin', 'release', bumpsFile], {
+      cwd,
+      encoding: 'utf8',
+      env: { ...process.env, ...env, GITHUB_OUTPUT: outputFile },
+    });
+
+  return {
+    branchRef,
+    cwd,
+    event,
+    outputFile,
+    publish,
+    remote,
+    successor,
+    tagRef,
+  };
+}
+
+for (const withTag of [false, true]) {
+  test(`skips a superseded release ${withTag ? 'with a conflicting tag' : 'without a remote tag'}`, (t) => {
+    const {
+      branchRef,
+      cwd,
+      event,
+      outputFile,
+      publish,
+      remote,
+      successor,
+      tagRef,
+    } = makeCompetingRelease(t);
+    git(remote, 'update-ref', branchRef, successor, event);
+    if (withTag) {
+      git(remote, 'update-ref', tagRef, successor);
+      git(cwd, 'fetch', 'origin', tagRef + ':' + tagRef);
+    }
+
+    const result = publish();
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /^::notice::.*superseded/im);
+    assert.equal(fs.readFileSync(outputFile, 'utf8'), 'superseded=true\n');
+    assert.equal(git(remote, 'rev-parse', branchRef), successor);
+    assert.equal(git(remote, 'tag', '--list'), withTag ? tagRef.slice(10) : '');
+    if (withTag) assert.equal(git(remote, 'rev-parse', tagRef), successor);
+  });
+}
+
+test('skips if a remote tag conflict reveals the branch advanced after preflight', (t) => {
+  const {
+    branchRef,
+    cwd,
+    event,
+    outputFile,
+    publish,
+    remote,
+    successor,
+    tagRef,
+  } = makeCompetingRelease(t);
+  // Inject the competing publication just before the real remote tag lookup.
+  const wrapper = write(
+    remote,
+    'bin/git',
+    `#!/bin/sh
+set -e
+PATH=\${PATH#*:}
+export PATH
+if [ "$1" = ls-remote ]; then
+  git --git-dir=remote.git update-ref '${branchRef}' '${successor}' '${event}'
+  git --git-dir=remote.git update-ref '${tagRef}' '${successor}'
+fi
+exec git "$@"
+`,
+  );
+  fs.chmodSync(wrapper, 0o755);
+
+  const result = publish({
+    PATH: `${path.dirname(wrapper)}:${process.env.PATH}`,
+  });
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^::notice::.*superseded/im);
+  assert.equal(fs.readFileSync(outputFile, 'utf8'), 'superseded=true\n');
+  assert.equal(git(remote, 'rev-parse', branchRef), successor);
+  assert.equal(git(remote, 'rev-parse', tagRef), successor);
+  assert.equal(git(cwd, 'tag', '--list'), '');
+});
+
+test('rejects a conflicting remote tag while the branch still points to the release event', (t) => {
+  const { branchRef, event, outputFile, publish, remote, successor, tagRef } =
+    makeCompetingRelease(t);
+  git(remote, 'update-ref', tagRef, successor);
+
+  const result = publish();
+
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /Remote tag .* points to .* expected/);
+  assert.equal(fs.readFileSync(outputFile, 'utf8'), '');
+  assert.equal(git(remote, 'rev-parse', branchRef), event);
+  assert.equal(git(remote, 'rev-parse', tagRef), successor);
+});
+
+test('rejects a remote branch that diverged before the release event', (t) => {
+  const { branchRef, cwd, event, outputFile, publish, remote } =
+    makeCompetingRelease(t);
+  const diverged = git(
+    cwd,
+    'commit-tree',
+    `${event}^{tree}`,
+    '-p',
+    `${event}^`,
+    '-m',
+    'fix: take a different path from the previous commit',
+  );
+  git(cwd, 'push', 'origin', `${diverged}:refs/heads/diverged`);
+  git(remote, 'update-ref', branchRef, diverged, event);
+
+  const result = publish();
+
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /Remote branch .* diverged from release event/);
+  assert.equal(fs.readFileSync(outputFile, 'utf8'), '');
+  assert.equal(git(remote, 'rev-parse', branchRef), diverged);
+  assert.equal(git(remote, 'tag', '--list'), '');
+});
+
+test('skips a release if its branch and tag become stale during publication', (t) => {
+  const {
+    branchRef,
+    cwd,
+    event,
+    outputFile,
+    publish,
+    remote,
+    successor,
+    tagRef,
+  } = makeCompetingRelease(t);
+  const receive = write(
+    cwd,
+    'advance-before-receive',
+    `#!/bin/sh
+set -e
+git --git-dir="$1" update-ref '${branchRef}' '${successor}' '${event}'
+git --git-dir="$1" update-ref '${tagRef}' '${successor}'
+exec git receive-pack "$@"
+`,
+  );
+  fs.chmodSync(receive, 0o755);
+  git(cwd, 'config', 'remote.origin.receivepack', './advance-before-receive');
+
+  const result = publish();
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^::notice::.*superseded/im);
+  assert.equal(fs.readFileSync(outputFile, 'utf8'), 'superseded=true\n');
+  assert.equal(git(remote, 'rev-parse', branchRef), successor);
+  assert.equal(git(remote, 'rev-parse', tagRef), successor);
+});
+
+for (const rejectPush of [false, true]) {
+  test(`handles ${rejectPush ? 'an unrelated rejection' : 'a stale ref'} after push negotiation`, (t) => {
+    const {
+      branchRef,
+      cwd,
+      event,
+      outputFile,
+      publish,
+      remote,
+      successor,
+      tagRef,
+    } = makeCompetingRelease(t);
+    git(cwd, 'config', 'core.hooksPath', '.git/hooks');
+    const advance = write(
+      cwd,
+      '.git/hooks/pre-push',
+      `#!/bin/sh
+set -e
+git --git-dir="$2" update-ref '${branchRef}' '${successor}' '${event}'
+`,
+    );
+    fs.chmodSync(advance, 0o755);
+    if (rejectPush) {
+      git(remote, 'config', 'core.hooksPath', path.join(remote, 'hooks'));
+      const reject = write(remote, 'hooks/pre-receive', '#!/bin/sh\nexit 1\n');
+      fs.chmodSync(reject, 0o755);
+    }
+
+    const result = publish();
+
+    assert.equal(result.status, rejectPush ? 1 : 0, result.stderr);
+    if (rejectPush) assert.match(result.stderr, /pre-receive hook declined/);
+    else assert.match(result.stdout, /^::notice::.*superseded/im);
+    assert.equal(
+      fs.readFileSync(outputFile, 'utf8'),
+      rejectPush ? '' : 'superseded=true\n',
+    );
+    assert.equal(git(remote, 'rev-parse', branchRef), successor);
+    assert.equal(git(remote, 'tag', '--list'), '');
+  });
+}
+
 test('bumps only changed registered rules across a merge and rolls up both applications once', (t) => {
   const cwd = makeRepo(t);
   const shared = 'no-conflicting-certificate-or-credit';

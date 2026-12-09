@@ -82,6 +82,7 @@ jobs:
         run: pnpm generate:manifest
 
       - name: Publish version commit and tags
+        id: publish
         if: steps.commit.outputs.changed == 'true'
         env:
           APP_TOKEN: ${{ steps.app-token.outputs.token }}
@@ -93,6 +94,7 @@ jobs:
             bash scripts/publish-application-release.sh origin "$GITHUB_REF_NAME" dist/application-bumps.json
 
       - name: Upload manifest artifact
+        if: steps.publish.outputs.superseded != 'true'
         uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
         with:
           name: methodology-rules-manifest
@@ -103,9 +105,11 @@ jobs:
           retention-days: 7
 
       - name: Generate MassID event data
+        if: steps.publish.outputs.superseded != 'true'
         run: pnpm generate:event-data
 
       - name: Upload event data artifact
+        if: steps.publish.outputs.superseded != 'true'
         uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
         with:
           name: methodology-event-data
@@ -114,6 +118,7 @@ jobs:
           retention-days: 7
 
       - name: Generate docs dispatch token
+        if: steps.publish.outputs.superseded != 'true'
         id: docs-app-token
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
         with:
@@ -124,6 +129,7 @@ jobs:
           permission-contents: write
 
       - name: Dispatch to carrot-docs
+        if: steps.publish.outputs.superseded != 'true'
         uses: peter-evans/repository-dispatch@ff45666b9427631e3450c54a1bcbee4d9ff4d7c0 # v3.0.0
         with:
           token: ${{ steps.docs-app-token.outputs.token }}
@@ -136,6 +142,7 @@ jobs:
             }
 
       - name: Generate smaug dispatch token
+        if: steps.publish.outputs.superseded != 'true'
         id: smaug-app-token
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
         with:
@@ -147,6 +154,7 @@ jobs:
 
       # Smaug pins the finding catalog from this run's artifact and skips a catalog whose only change is its commit.
       - name: Dispatch to smaug
+        if: steps.publish.outputs.superseded != 'true'
         uses: peter-evans/repository-dispatch@ff45666b9427631e3450c54a1bcbee4d9ff4d7c0 # v3.0.0
         with:
           token: ${{ steps.smaug-app-token.outputs.token }}
