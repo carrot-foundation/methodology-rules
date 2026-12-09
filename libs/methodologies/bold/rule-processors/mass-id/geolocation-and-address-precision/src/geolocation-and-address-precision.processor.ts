@@ -380,12 +380,6 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
             addressDistance,
             similarityPercent,
           ),
-        passed: (similarityPercent) =>
-          RESULT_COMMENTS.passed.PASSED_WITH_ADDRESS_SIMILARITY(
-            actorType,
-            addressDistance,
-            similarityPercent,
-          ),
         reviewRequired: (similarityPercent) =>
           GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS.result(
             'REVIEW_REQUIRED.REVIEW_REQUIRED_WITH_ADDRESS_SIMILARITY',
@@ -535,11 +529,6 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
           actorType,
           similarityPercent,
         ),
-      passed: (similarityPercent) =>
-        RESULT_COMMENTS.passed.PASSED_WITH_ADDRESS_SIMILARITY_NO_EVENT_COORDINATES(
-          actorType,
-          similarityPercent,
-        ),
       reviewRequired: (similarityPercent) =>
         GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS.result(
           'REVIEW_REQUIRED.REVIEW_REQUIRED_WITH_ADDRESS_SIMILARITY_NO_EVENT_COORDINATES',
@@ -580,6 +569,18 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
       gpsGeolocation,
       recyclerAccreditationDocument,
     });
+
+    // Captured GPS that places the event at the accredited facility settles what a textual match leaves for review.
+    const isLocationConfirmedByGps =
+      !isNil(gpsGeolocation) &&
+      gpsResults.every((result) => result.resultStatus === 'PASSED');
+
+    if (
+      textualResult.resultStatus === 'REVIEW_REQUIRED' &&
+      isLocationConfirmedByGps
+    ) {
+      return gpsResults;
+    }
 
     return [textualResult, ...gpsResults];
   }

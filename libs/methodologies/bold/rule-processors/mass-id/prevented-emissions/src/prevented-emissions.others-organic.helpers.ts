@@ -293,11 +293,10 @@ export const resolveOthersIfOrganicCarbonFraction = (
   }
 
   if (generatorCharacterization && isNonEmptyString(pickUpDate)) {
-    // An unparseable pick-up date can't establish a validity window, so the
-    // laudo is unusable (`missing`) rather than `expired`. `analysisDate` is
-    // already validated in `getGeneratorCarbonCharacterization`.
+    // An unparseable pick-up date can't establish a validity window.
+    // `analysisDate` is already validated in `getGeneratorCarbonCharacterization`.
     if (!isValid(parseISO(pickUpDate))) {
-      return { reason: 'missing', resolved: false };
+      return { resolved: false };
     }
 
     if (
@@ -315,10 +314,10 @@ export const resolveOthersIfOrganicCarbonFraction = (
       };
     }
 
-    return { reason: 'expired', resolved: false };
+    return { resolved: false };
   }
 
-  return { reason: 'missing', resolved: false };
+  return { resolved: false };
 };
 
 export const buildOthersIfOrganicAuditDetails = (

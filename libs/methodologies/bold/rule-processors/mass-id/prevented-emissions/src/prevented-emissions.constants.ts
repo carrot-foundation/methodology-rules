@@ -37,16 +37,7 @@ export const RESULT_COMMENTS = {
     ) =>
       `The prevented emissions were calculated as ${formatNumber(preventedEmissions)} kg CO₂e using the formula (${currentValue} x ${preventedEmissionsByWasteSubtypeAndBaselinePerTon}) - (${currentValue} x ${exceedingEmissionCoefficient}) = ${formatNumber(preventedEmissions)} [formula: (current_value x prevented_emissions_by_waste_subtype_and_baseline_per_ton) - (current_value x exceeding_emission_coefficient) = prevented_emissions].`,
   },
-  reviewRequired: {
-    OTHERS_IF_ORGANIC_AWAITING_LAUDO: (code: string) =>
-      `No carbon fraction available for the "Others (if organic)" local waste classification code "${code}" — the author has not defined one and the waste generator has no valid registered fraction. Awaiting laudo.`,
-    OTHERS_IF_ORGANIC_EXPIRED_FRACTION: (
-      code: string,
-      analysisDate: string,
-      pickUpDate: string,
-    ) =>
-      `The waste generator's registered carbon fraction for code "${code}" expired: analysed ${analysisDate}, MassID picked up ${pickUpDate} (valid 2 years). Awaiting a new laudo.`,
-  },
+  reviewRequired: {},
 } as const;
 
 export const CDM_CODE_OTHERS_IF_ORGANIC = '8.7D';

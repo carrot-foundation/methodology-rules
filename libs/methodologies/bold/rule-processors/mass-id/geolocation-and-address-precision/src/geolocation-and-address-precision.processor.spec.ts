@@ -20,7 +20,6 @@ import { GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS } from './geolocation-and-ad
 import { GeolocationAndAddressPrecisionProcessor } from './geolocation-and-address-precision.processor';
 import {
   geolocationAndAddressPrecisionErrorTestCases,
-  geolocationAndAddressPrecisionReviewRequiredTestCases,
   type GeolocationAndAddressPrecisionTestCase,
   geolocationAndAddressPrecisionTestCases,
 } from './geolocation-and-address-precision.test-cases';
@@ -151,24 +150,6 @@ describe('GeolocationAndAddressPrecisionProcessor', () => {
         },
       ],
     });
-  });
-
-  describe('when ENABLE_REVIEW_REQUIRED is enabled', () => {
-    beforeEach(() => {
-      vi.stubEnv('ENABLE_REVIEW_REQUIRED', 'true');
-    });
-
-    afterEach(() => {
-      vi.unstubAllEnvs();
-    });
-
-    // runTestCase contains the assertions; vitest's expect-expect rule
-    // does not follow the indirection.
-    // eslint-disable-next-line vitest/expect-expect
-    it.each(geolocationAndAddressPrecisionReviewRequiredTestCases)(
-      'should return $resultStatus when $scenario',
-      runTestCase,
-    );
   });
 
   describe('GeolocationAndAddressPrecisionProcessorErrors', () => {

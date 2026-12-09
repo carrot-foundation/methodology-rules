@@ -641,7 +641,7 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
         processorErrors,
       );
 
-      expect(result).toEqual({ reason: 'expired', resolved: false });
+      expect(result).toEqual({ resolved: false });
     });
 
     it('Tier 2 with an unparseable pickup date → unresolved (missing), not expired', () => {
@@ -656,7 +656,7 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
         processorErrors,
       );
 
-      expect(result).toEqual({ reason: 'missing', resolved: false });
+      expect(result).toEqual({ resolved: false });
     });
 
     it('Tier 3: no author and no generator value → unresolved (missing)', () => {
@@ -667,7 +667,7 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
         processorErrors,
       );
 
-      expect(result).toEqual({ reason: 'missing', resolved: false });
+      expect(result).toEqual({ resolved: false });
     });
 
     it('throws INVALID_CLASSIFICATION_ID when context is undefined', () => {

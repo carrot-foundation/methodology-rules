@@ -5,7 +5,6 @@ export {
   getBooleanEnv,
   getDocumentAttachmentBucketName,
   getDocumentBucketName,
-  getEnableReviewRequired,
   getEnvironment,
   getNodeEnv,
   getOptionalEnv,

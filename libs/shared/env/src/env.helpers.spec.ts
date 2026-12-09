@@ -7,7 +7,6 @@ import {
   getBooleanEnv as getBooleanEnvironment,
   getDocumentAttachmentBucketName,
   getDocumentBucketName,
-  getEnableReviewRequired,
   getEnvironment,
   getNodeEnv as getNodeEnvironment,
   getOptionalEnv as getOptionalEnvironment,
@@ -256,20 +255,6 @@ describe('specific env helpers', () => {
       delete process.env['SENTRY_DSN'];
 
       expect(getSentryDsn()).toBeUndefined();
-    });
-  });
-
-  describe('boolean env helpers', () => {
-    it('getEnableReviewRequired should return true when set to "true"', () => {
-      process.env['ENABLE_REVIEW_REQUIRED'] = 'true';
-
-      expect(getEnableReviewRequired()).toBe(true);
-    });
-
-    it('getEnableReviewRequired should return false when not set', () => {
-      delete process.env['ENABLE_REVIEW_REQUIRED'];
-
-      expect(getEnableReviewRequired()).toBe(false);
     });
   });
 });

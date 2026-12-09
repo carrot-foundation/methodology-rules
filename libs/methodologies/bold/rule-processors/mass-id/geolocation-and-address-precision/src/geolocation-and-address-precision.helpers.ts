@@ -1,7 +1,6 @@
 import type { RuleFindingsResult } from '@carrot-fndn/shared/rule/result';
 import type { EvaluateResultOutput } from '@carrot-fndn/shared/rule/standard-data-processor';
 
-import { getEnableReviewRequired } from '@carrot-fndn/shared/env';
 import {
   isAddressMatch,
   isNil,
@@ -47,7 +46,6 @@ import {
 
 export interface SimilarityCommentTemplates {
   failed: (similarityPercent: number) => RuleFindingsResult;
-  passed: (similarityPercent: number) => string;
   reviewRequired: (similarityPercent: number) => RuleFindingsResult;
 }
 
@@ -78,16 +76,9 @@ export const evaluateAddressSimilarityResult = (
     return { ...templates.failed(similarityPercent), resultStatus: 'FAILED' };
   }
 
-  if (getEnableReviewRequired()) {
-    return {
-      ...templates.reviewRequired(similarityPercent),
-      resultStatus: 'REVIEW_REQUIRED',
-    };
-  }
-
   return {
-    resultComment: templates.passed(similarityPercent),
-    resultStatus: 'PASSED',
+    ...templates.reviewRequired(similarityPercent),
+    resultStatus: 'REVIEW_REQUIRED',
   };
 };
 
