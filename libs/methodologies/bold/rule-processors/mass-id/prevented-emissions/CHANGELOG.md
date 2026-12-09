@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 (2026-12-09)
+
+- fix(rule): classify Ibama 19 08 12 as CDM 8.7D with carbon fraction 0.09
+
 ## 1.1.0 (2026-12-09)
 
 - feat(rule): support textiles in BOLD Carbon

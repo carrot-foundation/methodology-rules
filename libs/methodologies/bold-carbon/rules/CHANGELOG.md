@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1 (2026-12-09)
+
+### Rule updates
+
+- prevented-emissions: 1.1.0 → 1.1.1 (patch)
+
 ## 1.1.0 (2026-12-09)
 
 ### Rule updates
