@@ -53,8 +53,8 @@ skip_superseded_release() {
 }
 
 push_rejected_stale_branch() {
-  # Git reports the branch rejection in porcelain output. If the branch moves
-  # after ref advertisement, receive-pack reports the expected old value instead.
+  # Git reports early branch rejections in porcelain output. For later races,
+  # recognize receive-pack's ref-lock message if present. Other wording keeps the push failed.
   awk -F '\t' -v ref="$branch_ref" -v event="$event" '
     $1 == "!" && $2 == "HEAD:" ref {
       stale = $3 ~ /^\[rejected\] \((fetch first|non-fast-forward)\)$/
@@ -94,6 +94,8 @@ esac
 for tag in "${tags[@]}"; do
   tag_ref="refs/tags/$tag"
   git check-ref-format "$tag_ref"
+  # The workflow serializes releases and local tags are fixed at checkout, so
+  # preflight already checked for supersession before validating those tags.
   if git show-ref --verify --quiet "$tag_ref"; then
     local_target=$(git rev-parse --verify "$tag_ref^{commit}")
     if [ "$local_target" != "$target" ]; then
