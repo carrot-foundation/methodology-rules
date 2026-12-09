@@ -9,6 +9,7 @@ fi
 remote=$1
 branch_ref="refs/heads/$2"
 target=$(git rev-parse HEAD)
+event=$(git rev-parse "$target^1")
 bumps=$3
 git check-ref-format "$branch_ref"
 
@@ -23,17 +24,46 @@ remote_tag_commit() {
   ' <<< "$refs"
 }
 
-release_is_on_branch() {
-  local commit
-  commit=$(git ls-remote --refs "$remote" "$branch_ref" | cut -f1) || return 2
-  if [ -z "$commit" ]; then
-    return 1
+release_state() {
+  local tip common
+  git fetch --quiet --no-tags "$remote" "$branch_ref" || return
+  tip=$(git rev-parse FETCH_HEAD) || return
+
+  if [ "$tip" = "$event" ]; then
+    echo eligible
+    return
   fi
-  if ! git cat-file -e "$commit^{commit}" 2>/dev/null; then
-    git fetch --no-tags "$remote" "$branch_ref" || return 2
-    commit=$(git rev-parse FETCH_HEAD) || return 2
+
+  common=$(git merge-base "$target" "$tip") || return
+  case "$common" in
+    "$target") echo published ;;
+    "$event") echo superseded ;;
+    *)
+      echo "Remote branch $branch_ref at $tip diverged from release event $event." >&2
+      return 1
+      ;;
+  esac
+}
+
+skip_superseded_release() {
+  if [ -n "${GITHUB_OUTPUT:-}" ]; then
+    echo "superseded=true" >> "$GITHUB_OUTPUT"
   fi
-  git merge-base --is-ancestor "$target" "$commit"
+  echo "::notice::Release event $event was superseded on $branch_ref. Skipping publication."
+}
+
+push_rejected_stale_branch() {
+  # Git reports the branch rejection in porcelain output. If the branch moves
+  # after ref advertisement, receive-pack reports the expected old value instead.
+  awk -F '\t' -v ref="$branch_ref" -v event="$event" '
+    $1 == "!" && $2 == "HEAD:" ref {
+      stale = $3 ~ /^\[rejected\] \((fetch first|non-fast-forward)\)$/
+      transaction = $3 == "[remote rejected] (atomic transaction failed)"
+    }
+    index($0, "cannot lock ref \047" ref "\047: is at ") &&
+      $0 ~ (" but expected " event "[[:space:]]*$") { moved = 1 }
+    END { exit !(stale || (transaction && moved)) }
+  ' <<< "$1"
 }
 
 tags=()
@@ -55,15 +85,12 @@ if [ -f "$bumps" ]; then
 fi
 
 refs=()
-if release_is_on_branch; then
-  : # The release may already be published when retrying after the branch advances.
-else
-  status=$?
-  if [ "$status" -ne 1 ]; then
-    exit "$status"
-  fi
-  refs+=("HEAD:$branch_ref")
-fi
+state=$(release_state)
+case "$state" in
+  superseded) skip_superseded_release; exit 0 ;;
+  eligible) refs+=("HEAD:$branch_ref") ;;
+esac
+
 for tag in "${tags[@]}"; do
   tag_ref="refs/tags/$tag"
   git check-ref-format "$tag_ref"
@@ -77,6 +104,10 @@ for tag in "${tags[@]}"; do
 
   remote_target=$(remote_tag_commit "$tag_ref")
   if [ -n "$remote_target" ] && [ "$remote_target" != "$target" ]; then
+    if [ "$state" = eligible ] && [ "$(release_state)" = superseded ]; then
+      skip_superseded_release
+      exit 0
+    fi
     echo "Remote tag $tag points to $remote_target, expected $target." >&2
     exit 1
   fi
@@ -90,10 +121,21 @@ for tag in "${tags[@]}"; do
 done
 
 if [ "${#refs[@]}" -ne 0 ]; then
-  git push --atomic "$remote" "${refs[@]}"
+  if push_output=$(LC_ALL=C git push --porcelain --atomic "$remote" "${refs[@]}" 2>&1); then
+    printf '%s\n' "$push_output"
+  else
+    status=$?
+    if [ "$state" = eligible ] && push_rejected_stale_branch "$push_output" &&
+      [ "$(release_state)" = superseded ]; then
+      skip_superseded_release
+      exit 0
+    fi
+    printf '%s\n' "$push_output" >&2
+    exit "$status"
+  fi
 fi
 
-if ! release_is_on_branch; then
+if [ "$(release_state)" != published ]; then
   echo "Unable to verify that remote branch $branch_ref contains release commit $target." >&2
   exit 1
 fi
