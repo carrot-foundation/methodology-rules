@@ -82,6 +82,14 @@ describe('findBrWasteClassification', () => {
   );
 });
 
+describe('findBrWasteClassification for 19 08 12', () => {
+  it('should classify 19 08 12 as Others (if organic) (8.7D), not Industrial Sludge', () => {
+    expect(findBrWasteClassification('19 08 12')).toMatchObject({
+      CDM_CODE: '8.7D',
+    });
+  });
+});
+
 describe('getSubtypesByCdmCode', () => {
   it('should return every subtype mapped to the CDM code', () => {
     expect(getSubtypesByCdmCode('8.3')).toEqual([

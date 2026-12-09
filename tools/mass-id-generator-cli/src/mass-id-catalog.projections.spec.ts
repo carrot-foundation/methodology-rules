@@ -460,9 +460,13 @@ describe('mass-id-catalog projections', () => {
       expect(
         localWasteClassifications.find(({ id }) => id === '02 01 99'),
       ).not.toHaveProperty('carbonFraction');
-      expect(
-        localWasteClassifications.find(({ id }) => id === '19 08 12'),
-      ).not.toHaveProperty('carbonFraction');
+      expect(localWasteClassifications).toContainEqual(
+        expect.objectContaining({
+          carbonFraction: '0.09',
+          cdmCode: '8.7D',
+          id: '19 08 12',
+        }),
+      );
       expect(
         localWasteClassifications.filter(
           ({ carbonFraction }) => carbonFraction !== undefined,

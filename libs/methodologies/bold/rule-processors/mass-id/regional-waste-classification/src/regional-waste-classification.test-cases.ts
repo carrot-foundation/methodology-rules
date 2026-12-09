@@ -142,19 +142,28 @@ export const regionalWasteClassificationTestCases: RegionalWasteClassificationTe
         }),
       },
       partialDocument: {
-        subtype: MassIDOrganicSubtype.INDUSTRIAL_SLUDGE,
+        subtype: MassIDOrganicSubtype.OTHERS_IF_ORGANIC,
       },
       resultComment: RESULT_COMMENTS.passed.VALID_CLASSIFICATION,
       resultContent: {
         description: WASTE_CLASSIFICATION_CODES.BR['19 08 12'].description,
         id: '19 08 12',
         recyclerCountryCode: 'BR',
-        subtype: MassIDOrganicSubtype.INDUSTRIAL_SLUDGE,
+        subtype: MassIDOrganicSubtype.OTHERS_IF_ORGANIC,
       },
       resultStatus: 'PASSED',
       scenario:
-        'The Industrial Sludge subtype matches the 19 08 12 classification code (CDM 8.7B)',
+        'The Others (if organic) subtype matches the 19 08 12 classification code (CDM 8.7D)',
     },
+    subtypeEvidenceCase({
+      cdmCode: '8.7D',
+      expectedSubtype: '“Others (if organic)”',
+      localWasteClassificationId: '19 08 12',
+      resultComment: RESULT_COMMENTS.failed.INVALID_SUBTYPE_CDM_CODE_MISMATCH,
+      scenario:
+        'The Industrial Sludge subtype does not match the 19 08 12 classification code (CDM 8.7D)',
+      subtype: MassIDOrganicSubtype.INDUSTRIAL_SLUDGE,
+    }),
     {
       events: {
         [`${ACTOR}-${RECYCLER}`]: brazilianRecyclerEvent,
