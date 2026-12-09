@@ -12,7 +12,6 @@ import {
   getApprovedExceptions,
   isApprovedExceptionValid,
 } from '@carrot-fndn/shared/methodologies/bold/helpers';
-import { PARTICIPANT_ACCREDITATION_PARTIAL_MATCH } from '@carrot-fndn/shared/methodologies/bold/matchers';
 import {
   eventHasLabel,
   eventNameIsAnyOf,
@@ -23,10 +22,8 @@ import {
   type BoldDocument,
   type BoldDocumentEvent,
   BoldDocumentEventName,
-  BoldDocumentSubtype,
   MassIDActorType,
 } from '@carrot-fndn/shared/methodologies/bold/types';
-import { mapDocumentRelation } from '@carrot-fndn/shared/methodologies/bold/utils';
 import {
   type DocumentAddress,
   type Geolocation,
@@ -87,18 +84,6 @@ export const buildAddressComparisonString = (
 ): string =>
   [address.street, address.number, address.city].filter(Boolean).join(', ');
 
-export const findRecyclerAccreditation = (
-  accreditationDocuments: BoldDocument[],
-): BoldDocument | undefined =>
-  accreditationDocuments.find((document) => {
-    const relation = mapDocumentRelation(document);
-
-    return (
-      PARTICIPANT_ACCREDITATION_PARTIAL_MATCH.matches(relation) &&
-      relation.subtype === BoldDocumentSubtype.RECYCLER
-    );
-  });
-
 export const pickGpsComment = <Comment>(
   addressDistance: number | undefined,
   noCoord: () => Comment,
@@ -141,12 +126,12 @@ export const hasVerificationDocument = (
   return !isNil(participantAccreditationDocument);
 };
 
-export const getAccreditedAddressByParticipantIdAndActorType = (
+export const getParticipantAccreditationDocument = (
   massIDAuditDocument: BoldDocument,
   participantId: string,
   actorType: MassIDActorType,
   accreditationDocuments: BoldDocument[],
-): DocumentAddress | undefined => {
+): BoldDocument | undefined => {
   const actorEvent = massIDAuditDocument.externalEvents?.find(
     (event) =>
       isActorEvent(event) &&
@@ -180,7 +165,25 @@ export const getAccreditedAddressByParticipantIdAndActorType = (
     logger.debug(
       `[MassID Audit Document ${massIDAuditDocument.id}] Participant accreditation document not found for accreditation document ID ${accreditationDocumentId}`,
     );
+  }
 
+  return participantAccreditationDocument;
+};
+
+export const getAccreditedAddressByParticipantIdAndActorType = (
+  massIDAuditDocument: BoldDocument,
+  participantId: string,
+  actorType: MassIDActorType,
+  accreditationDocuments: BoldDocument[],
+): DocumentAddress | undefined => {
+  const participantAccreditationDocument = getParticipantAccreditationDocument(
+    massIDAuditDocument,
+    participantId,
+    actorType,
+    accreditationDocuments,
+  );
+
+  if (isNil(participantAccreditationDocument)) {
     return undefined;
   }
 
