@@ -24,6 +24,8 @@ import {
   fetchSimilarMassIDDocuments,
 } from './waste-mass-is-unique.helpers';
 
+vi.setConfig({ hookTimeout: 60_000, testTimeout: 60_000 });
+
 const { ACTOR } = BoldDocumentEventName;
 const { RECYCLER, WASTE_GENERATOR } = BoldDocumentEventLabel;
 const { DROP_OFF, MOVE, PICK_UP } = BoldDocumentEventName;

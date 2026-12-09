@@ -23,8 +23,8 @@ export interface AuditApiDocumentPartSnapshotEntity<
 
 export interface AuditApiDocumentPrimitiveEntity {
   createdAt: DateTime;
+  deduplicationId: NonEmptyString;
   document: InboundDocument;
   documentId: string;
-  snapshotId: string;
   versionDate: DateTime;
 }
