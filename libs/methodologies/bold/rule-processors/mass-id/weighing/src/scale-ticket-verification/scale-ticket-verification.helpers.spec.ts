@@ -224,6 +224,12 @@ describe('scale-ticket-verification', () => {
 
     it.each([
       { crossValidation: undefined, expectedNetWeight: 200.25 },
+      { crossValidation: undefined, expectedNetWeight: 200.349 },
+      { crossValidation: undefined, expectedNetWeight: 200.35 },
+      {
+        crossValidation: { netWeight: { event: 200.351, extracted: 200.25 } },
+        expectedNetWeight: 200.351,
+      },
       {
         crossValidation: { netWeight: { event: 150, extracted: 200.25 } },
         expectedNetWeight: 150,
@@ -242,6 +248,11 @@ describe('scale-ticket-verification', () => {
         });
 
         expect(result.crossValidation).toEqual(crossValidation);
+        expect(result.errors.map((error) => error.finding.code)).toEqual(
+          crossValidation
+            ? ['weighing.INVALID.SCALE_TICKET_NET_WEIGHT_MISMATCH']
+            : [],
+        );
       },
     );
 

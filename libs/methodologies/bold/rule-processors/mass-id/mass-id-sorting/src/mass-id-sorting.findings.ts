@@ -163,7 +163,7 @@ export const MASS_ID_SORTING_FINDINGS = defineRuleFindings(
       category: 'INVALID_DATA',
       defaultOwner: 'INTEGRATOR',
       description:
-        'O "Gross Weight" do evento "Sorting" difere em mais de 0,1 kg do valor do evento anterior.',
+        'O "Gross Weight" do evento "Sorting" não é exatamente igual ao valor do evento anterior.',
       guidance:
         'Envie o "Gross Weight" da triagem igual ao valor do evento anterior.',
       title: 'Peso bruto da triagem diverge do evento anterior',

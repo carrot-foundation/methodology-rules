@@ -123,6 +123,19 @@ describe('TextractService', () => {
     expect(logger.debug).toHaveBeenCalled();
   });
 
+  it('uses the supplied local bytes as the Textract document', async () => {
+    const bytes = Buffer.from('snapshot');
+    textractClientMock
+      .on(DetectDocumentTextCommand, {
+        Document: { Bytes: bytes },
+      })
+      .resolves({ Blocks: [{ BlockType: BlockType.LINE, Text: 'Snapshot' }] });
+
+    const result = await service.extractText({ filePath: 'file.pdf' }, bytes);
+
+    expect(result.rawText).toBe('Snapshot');
+  });
+
   it('should extract text from S3 object', async () => {
     const blocks: Block[] = [
       {

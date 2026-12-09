@@ -5,7 +5,6 @@ import type {
 import type { RuleFinding } from '@carrot-fndn/shared/rule/types';
 
 import { logger } from '@carrot-fndn/shared/helpers';
-import * as Sentry from '@sentry/aws-serverless';
 
 export interface ErrorMessage {
   [key: string]: ((...arguments_: never[]) => string) | string;
@@ -59,7 +58,6 @@ export abstract class BaseProcessorErrors {
     }
 
     logger.error(error, 'Unexpected error on "processKnownError" method');
-    Sentry.captureException(error);
 
     return undefined;
   }

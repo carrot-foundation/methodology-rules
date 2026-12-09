@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { loadLocalRuleModule } from './processor-loader';
+import { loadLocalRuleModule, loadProcessor } from './processor-loader';
 
 const repositoryRoot = path.resolve(process.cwd(), '../..');
 const privacyFlagsProcessorPath = path.join(
@@ -113,6 +113,47 @@ describe('loadLocalRuleModule', () => {
 
     return processorDirectory;
   };
+
+  it('loads one custom-named processor and passes its config to the constructor', async () => {
+    const processorDirectory = await createFixture({
+      processorFileName: 'custom.processor.ts',
+      processorSource: `
+import { HaulerIdentificationProcessor } from '${haulerProcessorSourcePath}';
+export class ConfiguredProcessor extends HaulerIdentificationProcessor {
+  constructor(public readonly configuration: Record<string, unknown>) {
+    super();
+  }
+}
+`,
+    });
+    const configuration = { example: true };
+
+    await expect(
+      loadProcessor(processorDirectory, configuration),
+    ).resolves.toMatchObject({ configuration });
+  });
+
+  it('selects the canonical processor from multiple candidates', async () => {
+    const processorDirectory = await createFixture();
+    await writeFile(
+      path.join(processorDirectory, 'src/aaa.processor.ts'),
+      'throw new Error("Noncanonical processor must not load");',
+    );
+
+    const processor = await loadProcessor(processorDirectory);
+    expect(processor.constructor.name).toBe('HaulerIdentificationProcessor');
+  });
+
+  it('lists all candidates when multiple files omit the canonical processor', async () => {
+    const processorDirectory = await createFixture({
+      processorFileName: 'bbb.processor.ts',
+    });
+    await writeFile(path.join(processorDirectory, 'src/aaa.processor.ts'), '');
+
+    await expect(loadProcessor(processorDirectory)).rejects.toThrow(
+      'Processor candidates: aaa.processor.ts, bbb.processor.ts',
+    );
+  });
 
   it('should load the real privacy-flags MassID processor and its colocated definition', async () => {
     await expect(

@@ -9,3 +9,8 @@ export const sumBigNumbers = (values: BigNumber[]): BigNumber => {
 
   return result;
 };
+
+export const decimalMassDifference = (
+  measured: BigNumber.Value,
+  reference: BigNumber.Value,
+): BigNumber => new BigNumber(measured).minus(reference);

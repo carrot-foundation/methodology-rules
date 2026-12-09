@@ -4,11 +4,17 @@ import path from 'node:path';
 
 import type { TextExtractionResult } from './text-extractor.types';
 
-export const computeFileHash = async (filePath: string): Promise<string> => {
-  const content = await readFile(filePath);
+export const computeFileHash = async (
+  input: string | Uint8Array,
+): Promise<string> => {
+  const content = typeof input === 'string' ? await readFile(input) : input;
 
   return createHash('sha256').update(content).digest('hex');
 };
+
+export const computeLocalFileCacheKey = async (
+  input: string | Uint8Array,
+): Promise<string> => `local-${await computeFileHash(input)}`;
 
 export const computeStringHash = (value: string): string =>
   createHash('sha256').update(value).digest('hex');

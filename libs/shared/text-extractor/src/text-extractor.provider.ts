@@ -13,12 +13,15 @@ const regionConfig = region ? { region } : {};
 const textractClient = new TextractClient(regionConfig);
 const s3Client = new S3Client(regionConfig);
 
-const base: TextExtractor = new TextractService(textractClient, s3Client);
+export const uncachedTextExtractor: TextExtractor = new TextractService(
+  textractClient,
+  s3Client,
+);
 const cacheDirectory = process.env['TEXTRACT_CACHE_DIR'];
 
 export const textExtractor: TextExtractor = cacheDirectory
-  ? new CachedTextExtractor(base, cacheDirectory)
-  : base;
+  ? new CachedTextExtractor(uncachedTextExtractor, cacheDirectory)
+  : uncachedTextExtractor;
 
 export const pdfTextLayerExtractor: TextExtractor = new PdfTextLayerExtractor(
   s3Client,

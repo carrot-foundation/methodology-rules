@@ -4,7 +4,6 @@ import {
   captureThrownError,
   createStubFromSchema,
 } from '@carrot-fndn/shared/testing';
-import * as Sentry from '@sentry/aws-serverless';
 
 import { BaseProcessorErrors } from './base-processor.errors';
 
@@ -20,10 +19,6 @@ vi.mock('@carrot-fndn/shared/helpers', () => ({
   logger: {
     error: vi.fn(),
   },
-}));
-
-vi.mock('@sentry/aws-serverless', () => ({
-  captureException: vi.fn(),
 }));
 
 describe('BaseProcessorErrors', () => {
@@ -65,7 +60,7 @@ describe('BaseProcessorErrors', () => {
       });
     });
 
-    it('should capture and rethrow an unknown Error with the same identity', () => {
+    it('should log and rethrow an unknown Error with the same identity', () => {
       const error = new Error('unknown error');
 
       expect(
@@ -75,10 +70,9 @@ describe('BaseProcessorErrors', () => {
         error,
         'Unexpected error on "processKnownError" method',
       );
-      expect(Sentry.captureException).toHaveBeenCalledWith(error);
     });
 
-    it('should capture and rethrow a non-Error value with the same identity', () => {
+    it('should log and rethrow a non-Error value with the same identity', () => {
       const error = {
         message: 'not an error',
       };
@@ -90,7 +84,6 @@ describe('BaseProcessorErrors', () => {
         error,
         'Unexpected error on "processKnownError" method',
       );
-      expect(Sentry.captureException).toHaveBeenCalledWith(error);
     });
   });
 

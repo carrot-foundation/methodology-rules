@@ -6,6 +6,7 @@ import { type ReviewReason } from '@carrot-fndn/shared/document-extractor';
 import { isNameMatch } from '@carrot-fndn/shared/helpers';
 import { getEventAttributeValue } from '@carrot-fndn/shared/methodologies/bold/getters';
 import { BoldAttributeName } from '@carrot-fndn/shared/methodologies/bold/types';
+import BigNumber from 'bignumber.js';
 
 import type { ValidationResult } from '../document-manifest-data.helpers';
 import type { AttachmentCrossValidation } from '../document-manifest-data.result-content.types';
@@ -106,8 +107,8 @@ export const buildAddressString = (address: DocumentAddress): string =>
 
 export const computeCdfTotalKg = (
   entries: ReadonlyArray<{ quantity?: number; unit?: string }>,
-): { hasValidQuantity: boolean; totalKg: number } => {
-  let totalKg = 0;
+): { hasValidQuantity: boolean; totalKg: BigNumber } => {
+  let totalKg = new BigNumber(0);
   let hasValidQuantity = false;
 
   for (const entry of entries) {
@@ -115,39 +116,48 @@ export const computeCdfTotalKg = (
       continue;
     }
 
-    const normalizedKg = normalizeQuantityToKg(entry.quantity, entry.unit);
+    const normalizedKg = normalizeDecimalQuantityToKg(
+      entry.quantity,
+      entry.unit,
+    );
 
-    if (normalizedKg === undefined || normalizedKg <= 0) {
+    if (normalizedKg === undefined || normalizedKg.lte(0)) {
       continue;
     }
 
-    totalKg += normalizedKg;
+    totalKg = totalKg.plus(normalizedKg);
     hasValidQuantity = true;
   }
 
   return { hasValidQuantity, totalKg };
 };
 
-export const normalizeQuantityToKg = (
+export const normalizeDecimalQuantityToKg = (
   quantity: number,
   unit: string | undefined,
-): number | undefined => {
-  if (unit === undefined) {
-    return quantity;
-  }
+): BigNumber | undefined => {
+  const normalized = unit?.toLowerCase();
 
-  const normalized = unit.toLowerCase();
-
-  if (normalized === 'kg' || normalized === 'quilograma') {
-    return quantity;
+  if (
+    normalized === undefined ||
+    normalized === 'kg' ||
+    normalized === 'quilograma'
+  ) {
+    return new BigNumber(quantity);
   }
 
   if (normalized === 'ton' || normalized === 't' || normalized === 'tonelada') {
-    return quantity * 1000;
+    return new BigNumber(quantity).times(1000);
   }
 
   return undefined;
 };
+
+export const normalizeQuantityToKg = (
+  quantity: number,
+  unit: string | undefined,
+): number | undefined =>
+  normalizeDecimalQuantityToKg(quantity, unit)?.toNumber();
 
 const normalizeWasteCode = (code: string): string =>
   code.replaceAll(/\s+/g, '').toLowerCase();

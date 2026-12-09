@@ -8,14 +8,13 @@ import {
   type BoldDocumentEvent,
   BoldDocumentEventName,
 } from '@carrot-fndn/shared/methodologies/bold/types';
-import { differenceInDays, differenceInHours, parseISO } from 'date-fns';
+import { differenceInDays, differenceInMilliseconds, parseISO } from 'date-fns';
+import { millisecondsInDay, millisecondsInHour } from 'date-fns/constants';
 
 import {
   COMPOSTING_CYCLE_MAX_DAYS,
   COMPOSTING_CYCLE_MIN_DAYS,
-  HOURS_PER_DAY,
   RESULT_COMMENTS,
-  TOLERANCE_IN_HOURS,
 } from './composting-cycle-timeframe.constants';
 import { COMPOSTING_CYCLE_TIMEFRAME_FINDINGS } from './composting-cycle-timeframe.findings';
 
@@ -54,19 +53,19 @@ export class CompostingCycleTimeframeProcessor extends ParentDocumentRuleProcess
 
     const parsedRecycledDate = parseISO(recycledDate);
     const parsedDropOffDate = parseISO(dropOffDate);
-
-    const diffInHours = differenceInHours(
+    const elapsedMs = differenceInMilliseconds(
       parsedRecycledDate,
       parsedDropOffDate,
     );
     const difference = differenceInDays(parsedRecycledDate, parsedDropOffDate);
 
+    // The tolerance intentionally relaxes the limits for timestamp jitter between recorded events.
     const meetsMinimum =
-      diffInHours >=
-      COMPOSTING_CYCLE_MIN_DAYS * HOURS_PER_DAY - TOLERANCE_IN_HOURS;
+      elapsedMs >=
+      COMPOSTING_CYCLE_MIN_DAYS * millisecondsInDay - millisecondsInHour;
     const meetsMaximum =
-      diffInHours <=
-      COMPOSTING_CYCLE_MAX_DAYS * HOURS_PER_DAY + TOLERANCE_IN_HOURS;
+      elapsedMs <=
+      COMPOSTING_CYCLE_MAX_DAYS * millisecondsInDay + millisecondsInHour;
 
     if (meetsMinimum && meetsMaximum) {
       return {

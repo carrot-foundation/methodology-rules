@@ -7,6 +7,12 @@ import * as path from 'node:path';
 import { z } from 'zod';
 
 import { diffMethodologyFrameworkRules } from './shared/methodology-framework-rules-diff';
+import { readRegisteredRules } from './shared/registered-rules';
+import {
+  getApplicationReleaseBase,
+  getReleaseDate,
+  readApplicationVersion,
+} from './shared/release-base';
 import { escapeRegex } from './shared/string-utils';
 import type { ApplicationBump, BumpLevel, RuleBump } from './shared/types';
 import { RuleBumpSchema } from './shared/types';
@@ -59,16 +65,16 @@ function discoverMethodologies(): DiscoveredMethodology[] {
     );
 
     const content = fs.readFileSync(configPath, 'utf8');
-    const versionMatch = /(?<!\w)version:\s*'([^']+)'/.exec(content);
+    const version = readApplicationVersion(content);
 
-    if (!versionMatch?.[1]) {
+    if (!version) {
       console.warn(`  SKIP ${entry.name}: missing version in config`);
       continue;
     }
 
     methodologies.push({
       configPath,
-      currentVersion: versionMatch[1],
+      currentVersion: version,
       frameworkRulesPath,
       key: entry.name,
     });
@@ -77,43 +83,19 @@ function discoverMethodologies(): DiscoveredMethodology[] {
   return methodologies;
 }
 
-function getLatestTagForMethodology(
-  methodology: string,
-): string | undefined {
-  const output = execFileSync(
-    'git',
-    [
-      'tag',
-      '--list',
-      `methodology-application/${methodology}@*`,
-      '--sort=-creatordate',
-    ],
-    { cwd: ROOT, encoding: 'utf8' },
-  ).trim();
-
-  const firstTag = output.split('\n')[0];
-
-  return firstTag || undefined;
-}
-
-function getFrameworkRuleSlugsAtRef(
-  filePath: string,
-  ref?: string,
-): string[] {
+function getFrameworkRuleSlugsAtRef(filePath: string, ref?: string): string[] {
   let content: string;
 
   if (ref) {
     const relativePath = path.relative(ROOT, filePath);
 
     try {
-      content = execFileSync(
-        'git',
-        ['show', `${ref}:${relativePath}`],
-        { cwd: ROOT, encoding: 'utf8' },
-      );
+      content = execFileSync('git', ['show', `${ref}:${relativePath}`], {
+        cwd: ROOT,
+        encoding: 'utf8',
+      });
     } catch (error: unknown) {
-      const message =
-        error instanceof Error ? error.message : String(error);
+      const message = error instanceof Error ? error.message : String(error);
 
       if (/does not exist|path .* does not exist/i.test(message)) {
         // File may have been renamed; retry with legacy filename
@@ -123,11 +105,10 @@ function getFrameworkRuleSlugsAtRef(
         );
 
         try {
-          content = execFileSync(
-            'git',
-            ['show', `${ref}:${legacyPath}`],
-            { cwd: ROOT, encoding: 'utf8' },
-          );
+          content = execFileSync('git', ['show', `${ref}:${legacyPath}`], {
+            cwd: ROOT,
+            encoding: 'utf8',
+          });
         } catch {
           // File did not exist at that ref under either name
           return [];
@@ -163,7 +144,7 @@ function updateConfigVersion(
 
   // Match `version: '...'` (or `"` / backtick) but NOT `methodologyFrameworkVersion: '...'`
   const regex = new RegExp(
-    `((?<!\\w)version:\\s*(['"\`]))${escapeRegex(oldVersion)}(\\2)`
+    `((?<!\\w)version\\s*:\\s*(['"\`]))${escapeRegex(oldVersion)}(\\2)`,
   );
 
   const updated = content.replace(regex, `$1${newVersion}$2`);
@@ -178,22 +159,17 @@ function updateConfigVersion(
 }
 
 function getChangelogPath(methodologyKey: string): string {
-  return path.join(
-    LIBS_METHODOLOGIES,
-    methodologyKey,
-    'rules',
-    'CHANGELOG.md',
-  );
+  return path.join(LIBS_METHODOLOGIES, methodologyKey, 'rules', 'CHANGELOG.md');
 }
 
 function appendToChangelog(
   methodologyKey: string,
   version: string,
   applicationBump: ApplicationBump,
+  date: string,
 ): void {
   const changelogPath = getChangelogPath(methodologyKey);
 
-  const date = new Date().toISOString().split('T')[0];
   const sections: string[] = [];
 
   if (applicationBump.addedRules.length > 0) {
@@ -224,11 +200,7 @@ function appendToChangelog(
     const headerEnd = existing.indexOf('\n');
 
     if (headerEnd === -1) {
-      fs.writeFileSync(
-        changelogPath,
-        `${existing}\n\n${newEntry}\n`,
-        'utf8',
-      );
+      fs.writeFileSync(changelogPath, `${existing}\n\n${newEntry}\n`, 'utf8');
     } else {
       const header = existing.slice(0, headerEnd);
       const rest = existing.slice(headerEnd);
@@ -239,30 +211,8 @@ function appendToChangelog(
       );
     }
   } else {
-    fs.writeFileSync(
-      changelogPath,
-      `# Changelog\n\n${newEntry}\n`,
-      'utf8',
-    );
+    fs.writeFileSync(changelogPath, `# Changelog\n\n${newEntry}\n`, 'utf8');
   }
-}
-
-function commitVersionBump(
-  methodology: DiscoveredMethodology,
-  newVersion: string,
-): void {
-  const changelogPath = getChangelogPath(methodology.key);
-
-  execFileSync(
-    'git',
-    ['add', methodology.configPath, changelogPath],
-    { cwd: ROOT, encoding: 'utf8' },
-  );
-  execFileSync(
-    'git',
-    ['commit', '-m', `chore(${methodology.key}): bump to ${newVersion}`],
-    { cwd: ROOT, encoding: 'utf8' },
-  );
 }
 
 function loadRuleBumps(): RuleBump[] {
@@ -299,32 +249,34 @@ function analyzeMethodologyBumps(ruleBumps: RuleBump[]): AnalysisResult {
   for (const methodology of methodologies) {
     console.log(`\nProcessing ${methodology.key}...`);
 
-    const latestTag = getLatestTagForMethodology(methodology.key);
+    const releaseBase = getApplicationReleaseBase(
+      ROOT,
+      methodology.key,
+      methodology.configPath,
+    );
     console.log(
-      latestTag
-        ? `  Latest tag: ${latestTag}`
-        : '  No previous tag found',
+      releaseBase
+        ? `  Release base: ${releaseBase}`
+        : '  No previous release base found',
     );
 
     const currentSlugs = getFrameworkRuleSlugsAtRef(
       methodology.frameworkRulesPath,
     );
 
-    // When no tag exists there is no baseline to diff against,
+    // When no release base exists there is no baseline to diff against,
     // so treat framework rules as unchanged to avoid false "added" bumps.
-    const { added, removed } = latestTag
+    const { added, removed } = releaseBase
       ? diffMethodologyFrameworkRules(
           getFrameworkRuleSlugsAtRef(
             methodology.frameworkRulesPath,
-            latestTag,
+            releaseBase,
           ),
           currentSlugs,
         )
       : { added: [] as string[], removed: [] as string[] };
 
-    console.log(
-      `  Framework rules: ${String(currentSlugs.length)} at HEAD`,
-    );
+    console.log(`  Framework rules: ${String(currentSlugs.length)} at HEAD`);
 
     if (added.length > 0) {
       console.log(`  Added rules: ${added.join(', ')}`);
@@ -334,10 +286,16 @@ function analyzeMethodologyBumps(ruleBumps: RuleBump[]): AnalysisResult {
       console.log(`  Removed rules: ${removed.join(', ')}`);
     }
 
-    // Collect rule bumps that belong to this methodology
-    const currentSlugSet = new Set(currentSlugs);
-    const matchingRuleBumps = ruleBumps.filter((rb) =>
-      currentSlugSet.has(rb.slug),
+    const applicationRules = readRegisteredRules(ROOT, methodology.key);
+    const matchingRuleBumps = ruleBumps.flatMap((ruleBump) =>
+      applicationRules
+        .filter(
+          ({ libScope, libSlug }) =>
+            ruleBump.methodology === 'bold' &&
+            ruleBump.scope === libScope &&
+            ruleBump.slug === libSlug,
+        )
+        .map(({ scope, slug }) => ({ ...ruleBump, scope, slug })),
     );
 
     if (matchingRuleBumps.length > 0) {
@@ -390,9 +348,8 @@ function analyzeMethodologyBumps(ruleBumps: RuleBump[]): AnalysisResult {
   return { results };
 }
 
-function persistMethodologyBumps(
-  results: MethodologyBumpResult[],
-): void {
+function persistMethodologyBumps(results: MethodologyBumpResult[]): void {
+  const date = getReleaseDate();
   for (const { methodology, applicationBump } of results) {
     updateConfigVersion(
       methodology.configPath,
@@ -405,13 +362,9 @@ function persistMethodologyBumps(
       methodology.key,
       applicationBump.newVersion,
       applicationBump,
+      date,
     );
     console.log(`  Updated CHANGELOG.md`);
-
-    commitVersionBump(methodology, applicationBump.newVersion);
-    console.log(
-      `  Committed version bump for ${methodology.key}@${applicationBump.newVersion}`,
-    );
   }
 
   const distDir = path.join(ROOT, 'dist');
