@@ -23,11 +23,11 @@ export const VEHICLE_IDENTIFICATION_FINDINGS = defineRuleFindings(
     },
     'FAILED.INVALID_LICENSE_PLATE_FORMAT': {
       category: 'INVALID_DATA',
-      defaultOwner: 'INTEGRATOR',
+      defaultOwner: 'RECYCLER',
       description:
         'O "Vehicle License Plate" do evento "Pick-up" não está em um formato válido.',
       guidance:
-        'Envie a placa do veículo no formato oficial, sem caracteres extras.',
+        'Oriente o reciclador a corrigir a placa registrada para o formato oficial, sem caracteres trocados, faltando ou a mais.',
       title: 'Placa do veículo em formato inválido',
     },
     'FAILED.INVALID_VEHICLE_TYPE': {

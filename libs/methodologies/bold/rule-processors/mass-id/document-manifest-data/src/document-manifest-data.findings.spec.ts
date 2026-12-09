@@ -162,6 +162,16 @@ describe('DOCUMENT_MANIFEST_DATA_FINDINGS catalog', () => {
     ).toHaveLength(mtrOnlyKeys.length + cdfOnlyKeys.length);
   });
 
+  it('should attribute every document divergence to the recycler', () => {
+    expect(
+      new Set(
+        catalog.entries
+          .filter(({ category }) => category === 'DOCUMENT_DIVERGENCE')
+          .map(({ defaultOwner }) => defaultOwner),
+      ),
+    ).toEqual(new Set(['RECYCLER']));
+  });
+
   it('should cover every declared finding code', () => {
     expect(new Set(catalog.entries.map(({ code }) => code))).toEqual(
       DOCUMENT_MANIFEST_DATA_FINDINGS.codes,

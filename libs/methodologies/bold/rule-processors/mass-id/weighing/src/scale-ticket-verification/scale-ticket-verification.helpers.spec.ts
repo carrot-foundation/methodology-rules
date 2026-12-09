@@ -179,7 +179,7 @@ describe('scale-ticket-verification', () => {
     );
     expect(result.errors[0]?.finding).toEqual({
       code: 'weighing.INVALID.SCALE_TICKET_NET_WEIGHT_MISMATCH',
-      defaultOwner: 'INTEGRATOR',
+      defaultOwner: 'RECYCLER',
     });
   });
 

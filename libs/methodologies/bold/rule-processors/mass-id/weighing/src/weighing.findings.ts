@@ -120,14 +120,14 @@ export const WEIGHING_FINDINGS = defineRuleFindings(
     },
     'INVALID.SCALE_TICKET_NET_WEIGHT_MISMATCH': {
       category: 'DOCUMENT_DIVERGENCE',
-      defaultOwner: 'INTEGRATOR',
+      defaultOwner: 'RECYCLER',
       description:
         'O peso líquido lido no ticket de balança não é igual ao valor do evento "Weighing".',
       evidence: [
         crossValidationEvidence<ScaleTicketCrossValidation>('netWeight'),
       ],
       guidance:
-        'Confira o ticket anexado e o valor do evento "Weighing"; envie o peso que consta no ticket.',
+        'Oriente o reciclador a conferir o ticket anexado e o valor do evento "Weighing" e corrigir o peso registrado para o que consta no ticket.',
       title: 'Peso do ticket diverge do evento',
     },
     'INVALID.SCALE_TICKET_UNSUPPORTED_LAYOUT': {
@@ -200,11 +200,11 @@ export const WEIGHING_FINDINGS = defineRuleFindings(
     },
     'INVALID.VEHICLE_LICENSE_PLATE_FORMAT': {
       category: 'INVALID_DATA',
-      defaultOwner: 'TO_CONFIRM',
+      defaultOwner: 'RECYCLER',
       description:
         'O "Vehicle License Plate" da pesagem não está em um formato válido.',
       guidance:
-        'Confira a placa registrada na pesagem, confirme se está correta e corrija na origem.',
+        'Oriente o reciclador a conferir a placa registrada na pesagem e corrigir na origem.',
       title: 'Placa do veículo em formato inválido',
     },
     'INVALID.WEIGHING_CAPTURE_METHOD': {
