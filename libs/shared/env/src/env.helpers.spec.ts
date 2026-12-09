@@ -4,7 +4,6 @@ import {
   getArtifactChecksum,
   getAuditUrl,
   getAwsRegion,
-  getBooleanEnv as getBooleanEnvironment,
   getDocumentAttachmentBucketName,
   getDocumentBucketName,
   getEnvironment,
@@ -111,57 +110,6 @@ describe('getOptionalEnv', () => {
     process.env['TEST_VAR'] = '';
 
     expect(getOptionalEnvironment('TEST_VAR', 'default')).toBe('');
-  });
-});
-
-describe('getBooleanEnv', () => {
-  const originalEnvironment = process.env;
-
-  beforeEach(() => {
-    process.env = { ...originalEnvironment };
-  });
-
-  afterAll(() => {
-    process.env = originalEnvironment;
-  });
-
-  it('should return true for "true"', () => {
-    process.env['TEST_VAR'] = 'true';
-
-    expect(getBooleanEnvironment('TEST_VAR')).toBe(true);
-  });
-
-  it('should return false for "false"', () => {
-    process.env['TEST_VAR'] = 'false';
-
-    expect(getBooleanEnvironment('TEST_VAR')).toBe(false);
-  });
-
-  it('should handle case-insensitive values', () => {
-    process.env['TEST_VAR'] = 'TRUE';
-
-    expect(getBooleanEnvironment('TEST_VAR')).toBe(true);
-  });
-
-  it('should return default value when missing', () => {
-    delete process.env['TEST_VAR'];
-
-    expect(getBooleanEnvironment('TEST_VAR')).toBe(false);
-    expect(getBooleanEnvironment('TEST_VAR', true)).toBe(true);
-  });
-
-  it('should handle whitespace-padded values', () => {
-    process.env['TEST_VAR'] = '  true  ';
-
-    expect(getBooleanEnvironment('TEST_VAR')).toBe(true);
-  });
-
-  it('should return false for non-boolean string values', () => {
-    for (const value of ['1', '0', 'yes', 'no', 'invalid']) {
-      process.env['TEST_VAR'] = value;
-
-      expect(getBooleanEnvironment('TEST_VAR')).toBe(false);
-    }
   });
 });
 

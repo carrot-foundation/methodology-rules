@@ -307,6 +307,12 @@ const manifestRecyclerAddressWithoutCoordinates = stubAddress({
   longitude: undefined,
 });
 
+const manifestDissimilarRecyclerAddressWithoutCoordinates = stubAddress({
+  ...manifestRecyclerAddressWithoutCoordinates,
+  number: '9876',
+  street: 'Avenida Totalmente Diferente',
+});
+
 const manifestWasteGeneratorAddressWithoutCoordinates = stubAddress({
   ...manifestWasteGeneratorAddress,
   latitude: undefined,
@@ -1174,7 +1180,7 @@ export const geolocationAndAddressPrecisionTestCases: GeolocationAndAddressPreci
       resultStatus: 'FAILED',
       scenario: 'the accredited recycler address is missing latitude/longitude',
     },
-    // Case 2 — Event address missing coords, similarity match → PASSED
+    // Case 2 — Event address missing coords, similarity match → REVIEW_REQUIRED
 
     buildSimilarParticipantsTestCase({
       recyclerAccreditationAddress: similarRecyclerAccreditedAddress,
@@ -1202,7 +1208,7 @@ export const geolocationAndAddressPrecisionTestCases: GeolocationAndAddressPreci
       scenario:
         'the recycler event address is missing coordinates and country/state mismatches accredited',
     }),
-    // Case 3b — Event address missing coords, same state in another spelling → PASSED
+    // Case 3b — Event address missing coords, same state in another spelling → REVIEW_REQUIRED
 
     buildSimilarParticipantsTestCase({
       recyclerAccreditationAddress: stateCodeRecyclerAccreditedAddress,
@@ -1293,6 +1299,38 @@ export const geolocationAndAddressPrecisionTestCases: GeolocationAndAddressPreci
       resultStatus: 'PASSED',
       scenario:
         'event addresses are missing coordinates but captured GPS matches accredited within limit',
+    },
+    // Case 5b — Event address missing coords + GPS within limit, but textual mismatch → FAILED
+    {
+      accreditationDocuments: manifestValidAccreditationDocuments,
+      actorParticipants: manifestActorParticipants,
+      massIDDocumentParameters: {
+        externalEventsMap: {
+          [`${ACTOR}-${RECYCLER}`]: manifestRecyclerActorEvent,
+          [`${ACTOR}-${WASTE_GENERATOR}`]: manifestWasteGeneratorActorEvent,
+          [DROP_OFF]: createMassIDEvent(
+            DROP_OFF,
+            manifestDissimilarRecyclerAddressWithoutCoordinates,
+            manifestRecyclerParticipant,
+            manifestNearbyRecyclerAddress.latitude,
+            manifestNearbyRecyclerAddress.longitude,
+          ),
+          [PICK_UP]: createMassIDEvent(
+            PICK_UP,
+            manifestWasteGeneratorAddressWithoutCoordinates,
+            manifestWasteGeneratorParticipant,
+            manifestNearbyWasteGeneratorAddress.latitude,
+            manifestNearbyWasteGeneratorAddress.longitude,
+          ),
+        },
+      },
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+      resultComment: expect.stringMatching(
+        /Non-compliant Recycler address: event address coordinates were not provided; the address data similarity is only \d+% \(below threshold\)\./,
+      ),
+      resultStatus: 'FAILED',
+      scenario:
+        'the recycler event address is missing coordinates and does not match textually although captured GPS is within limit',
     },
     // Case 7 — Event address missing coords + GPS exception → PASSED (GPS exception skips GPS validation)
     {

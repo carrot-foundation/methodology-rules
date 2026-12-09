@@ -2,7 +2,6 @@ export {
   getArtifactChecksum,
   getAuditUrl,
   getAwsRegion,
-  getBooleanEnv,
   getDocumentAttachmentBucketName,
   getDocumentBucketName,
   getEnvironment,

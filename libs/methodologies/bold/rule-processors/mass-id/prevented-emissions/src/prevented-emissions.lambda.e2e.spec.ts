@@ -151,7 +151,7 @@ describe('PreventedEmissionsProcessor E2E', () => {
     );
   });
 
-  describe('Others (if organic) terminal state and the review-required flag', () => {
+  describe('Others (if organic) without a carbon fraction', () => {
     const wasteCode = '20 01 99';
 
     const runTier3Lambda = async (): Promise<RuleOutput> => {

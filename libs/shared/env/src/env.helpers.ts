@@ -19,17 +19,6 @@ export const getOptionalEnv = (
   // eslint-disable-next-line security/detect-object-injection
 ): string | undefined => process.env[key] ?? defaultValue;
 
-export const getBooleanEnv = (key: string, defaultValue = false): boolean => {
-  // eslint-disable-next-line security/detect-object-injection
-  const value = process.env[key];
-
-  if (value === undefined) {
-    return defaultValue;
-  }
-
-  return value.trim().toLowerCase() === 'true';
-};
-
 // Required env vars
 export const getArtifactChecksum = (): string =>
   getRequiredEnv('ARTIFACT_CHECKSUM');

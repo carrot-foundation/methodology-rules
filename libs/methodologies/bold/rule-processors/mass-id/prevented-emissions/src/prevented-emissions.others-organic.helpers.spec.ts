@@ -629,7 +629,7 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
       });
     });
 
-    it('Tier 2 expired → unresolved (expired)', () => {
+    it('Tier 2 expired → unresolved', () => {
       const result = resolveOthersIfOrganicCarbonFraction(
         context,
         {
@@ -644,7 +644,7 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
       expect(result).toEqual({ resolved: false });
     });
 
-    it('Tier 2 with an unparseable pickup date → unresolved (missing), not expired', () => {
+    it('Tier 2 with an unparseable pickup date → unresolved', () => {
       const result = resolveOthersIfOrganicCarbonFraction(
         context,
         {
@@ -659,7 +659,7 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
       expect(result).toEqual({ resolved: false });
     });
 
-    it('Tier 3: no author and no generator value → unresolved (missing)', () => {
+    it('Tier 3: no author and no generator value → unresolved', () => {
       const result = resolveOthersIfOrganicCarbonFraction(
         context,
         undefined,
