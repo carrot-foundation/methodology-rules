@@ -24,7 +24,11 @@ import {
   type RuleInput,
   type RuleOutput,
 } from '@carrot-fndn/shared/rule/types';
-import { DocumentStatus, type NonEmptyString } from '@carrot-fndn/shared/types';
+import {
+  DocumentStatus,
+  type NonEmptyString,
+  stripLicensePlateSeparators,
+} from '@carrot-fndn/shared/types';
 
 import { RESULT_COMMENTS } from './waste-mass-is-unique.constants';
 import { WasteMassIsUniqueProcessorErrors } from './waste-mass-is-unique.errors';
@@ -85,7 +89,7 @@ export class WasteMassIsUniqueProcessor extends ParentDocumentRuleProcessor<Rule
     totalDuplicates,
     validDuplicatesCount,
   }: RuleSubject): EvaluateResultOutput {
-    if (validDuplicatesCount > 1) {
+    if (validDuplicatesCount > 0) {
       return {
         ...WASTE_MASS_IS_UNIQUE_FINDINGS.result(
           'FAILED.VALID_DUPLICATE_FOUND',
@@ -121,15 +125,29 @@ export class WasteMassIsUniqueProcessor extends ParentDocumentRuleProcessor<Rule
       eventsData,
     });
 
-    const cancelledCount = duplicateDocuments.filter(
-      (duplicateDocument) =>
-        duplicateDocument.status === DocumentStatus.CANCELLED.toString(),
+    const activeByID = new Map<string, boolean>();
+
+    for (const { id, status } of duplicateDocuments) {
+      if (id === document.id) {
+        continue;
+      }
+
+      // The queries are independent reads. An active result takes precedence
+      // if they report different statuses for the same ID.
+      activeByID.set(
+        id,
+        activeByID.get(id) === true || status !== DocumentStatus.CANCELLED,
+      );
+    }
+
+    const validDuplicatesCount = [...activeByID.values()].filter(
+      Boolean,
     ).length;
 
     return {
-      cancelledCount,
-      totalDuplicates: duplicateDocuments.length,
-      validDuplicatesCount: duplicateDocuments.length - cancelledCount,
+      cancelledCount: activeByID.size - validDuplicatesCount,
+      totalDuplicates: activeByID.size,
+      validDuplicatesCount,
     };
   }
 
@@ -203,7 +221,10 @@ export class WasteMassIsUniqueProcessor extends ParentDocumentRuleProcessor<Rule
       VEHICLE_LICENSE_PLATE,
     );
 
-    if (!isNonEmptyString(vehicleLicensePlate)) {
+    if (
+      !isNonEmptyString(vehicleLicensePlate) ||
+      stripLicensePlateSeparators(vehicleLicensePlate) === ''
+    ) {
       throw this.errorProcessor.getKnownError(
         WASTE_MASS_IS_UNIQUE_FINDINGS.render(
           'ERROR.MISSING_VEHICLE_LICENSE_PLATE',
