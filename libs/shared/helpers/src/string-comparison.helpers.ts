@@ -560,8 +560,14 @@ const joinSplitKilometerFraction = (value: string, other: string): string => {
 
   const candidate = normalizeKilometerMarkers(joined);
   const target = normalizeKilometerMarkers(other);
+  const joinedNumbers = numbersOutsideKilometerMarkers(joined);
+  // The digit may be a street number: joining must not hide one the other side contradicts.
+  const contradictsOtherNumber = numbersOutsideKilometerMarkers(other).some(
+    (number_) => number_ !== '0' && !joinedNumbers.includes(number_),
+  );
 
   return !candidate.invalid &&
+    !contradictsOtherNumber &&
     candidate.distances.length > 0 &&
     candidate.distances.join(' ') === target.distances.join(' ')
     ? joined

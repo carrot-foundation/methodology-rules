@@ -374,6 +374,11 @@ describe('string-comparison.helpers', () => {
           second: 'RST 100 km 26,50, n° 000, Alfa do Sul, RS',
         },
         {
+          first: 'BR 100 km 26 4, Alfa do Sul, RS',
+          name: 'digit after a whole km that is a street number the other side contradicts',
+          second: 'BR 100 km 26,4, n° 99, Alfa do Sul, RS',
+        },
+        {
           first: 'Rua Lima, 10, Ijau, RS',
           name: 'OCR l/I swap in the city but a different street number',
           second: 'Rua Lima, 11, ljau, RS',
