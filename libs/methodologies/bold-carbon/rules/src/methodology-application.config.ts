@@ -3,5 +3,5 @@ import type { MethodologyApplicationConfig } from '@carrot-fndn/shared/rule/type
 export const methodologyApplicationConfig: MethodologyApplicationConfig = {
   displayName: 'BOLD Carbon (CH₄)',
   methodologyFrameworkVersion: '1.0.2',
-  version: '1.2.1',
+  version: '1.2.2',
 };
