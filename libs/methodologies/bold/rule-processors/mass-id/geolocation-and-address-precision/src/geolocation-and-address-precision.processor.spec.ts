@@ -9,20 +9,26 @@ import {
   listAccreditationDependencies,
   stubDocumentEvent,
 } from '@carrot-fndn/shared/methodologies/bold/testing';
-import { BoldDocumentEventName } from '@carrot-fndn/shared/methodologies/bold/types';
+import {
+  BoldDocumentEventName,
+  MassIDActorType,
+} from '@carrot-fndn/shared/methodologies/bold/types';
 import {
   type RuleInput,
   type RuleOutput,
 } from '@carrot-fndn/shared/rule/types';
 import { stubRuleInput } from '@carrot-fndn/shared/testing';
 
+import { RESULT_COMMENTS } from './geolocation-and-address-precision.constants';
 import { GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS } from './geolocation-and-address-precision.findings';
 import { GeolocationAndAddressPrecisionProcessor } from './geolocation-and-address-precision.processor';
 import {
+  createSameRoleEventTestCase,
   geolocationAndAddressPrecisionErrorTestCases,
   geolocationAndAddressPrecisionReviewRequiredTestCases,
   type GeolocationAndAddressPrecisionTestCase,
   geolocationAndAddressPrecisionTestCases,
+  sameRoleEventOrders,
 } from './geolocation-and-address-precision.test-cases';
 
 describe('GeolocationAndAddressPrecisionProcessor', () => {
@@ -32,7 +38,10 @@ describe('GeolocationAndAddressPrecisionProcessor', () => {
     accreditationDocuments,
     actorParticipants,
     massIDDocumentParameters,
-  }: GeolocationAndAddressPrecisionTestCase): Promise<{
+  }: Pick<
+    GeolocationAndAddressPrecisionTestCase,
+    'accreditationDocuments' | 'actorParticipants' | 'massIDDocumentParameters'
+  >): Promise<{
     ruleInput: RuleInput;
     ruleOutput: RuleOutput;
   }> => {
@@ -111,6 +120,28 @@ describe('GeolocationAndAddressPrecisionProcessor', () => {
   it.each(geolocationAndAddressPrecisionTestCases)(
     'should return $resultStatus when $scenario',
     runTestCase,
+  );
+
+  it.each(sameRoleEventOrders)(
+    'reports the invalid intermediate address with %s',
+    async (order) => {
+      const { ruleOutput } = await processTestCase(
+        createSameRoleEventTestCase(order),
+      );
+
+      expect(ruleOutput.resultStatus).toBe('FAILED');
+      expect(ruleOutput.resultComment).toContain(
+        RESULT_COMMENTS.passed.PASSED_WITHOUT_GPS(MassIDActorType.PROCESSOR, 0),
+      );
+      expect(ruleOutput.resultContent).toEqual({
+        findings: [
+          {
+            code: 'geolocation-and-address-precision.FAILED.INVALID_ADDRESS_DISTANCE',
+            defaultOwner: 'INTEGRATOR',
+          },
+        ],
+      });
+    },
   );
 
   it('should report one finding per non-passing actor message, none dependent on an accreditation', async () => {
