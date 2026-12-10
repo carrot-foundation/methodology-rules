@@ -21,6 +21,7 @@ import {
 import { stubRuleInput } from '@carrot-fndn/shared/testing';
 import { faker } from '@faker-js/faker';
 
+import { RESULT_COMMENTS } from './geolocation-and-address-precision.constants';
 import { GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS } from './geolocation-and-address-precision.findings';
 import { GeolocationAndAddressPrecisionProcessor } from './geolocation-and-address-precision.processor';
 import {
@@ -192,15 +193,33 @@ describe('GeolocationAndAddressPrecisionProcessor', () => {
     expect(ruleOutput.resultContent).toEqual({
       findings: [
         {
-          code: 'geolocation-and-address-precision.REVIEW_REQUIRED.REVIEW_REQUIRED_WITH_ADDRESS_SIMILARITY_NO_EVENT_COORDINATES',
-          defaultOwner: 'TO_CONFIRM',
-        },
-        {
           code: 'geolocation-and-address-precision.FAILED.INVALID_GPS_DISTANCE_NO_EVENT_COORDINATES',
           defaultOwner: 'INTEGRATOR',
         },
       ],
     });
+  });
+
+  it('should pass with the exact textual-similarity comment and no findings when the event has no coordinates', async () => {
+    const { ruleOutput } = await processTestCase(
+      findTestCase(
+        geolocationAndAddressPrecisionTestCases,
+        'the recycler event address is missing coordinates but matches the accredited address textually',
+      ),
+    );
+
+    const similarityPercent = Number(
+      /with (\d+)% similarity/.exec(ruleOutput.resultComment ?? '')?.[1],
+    );
+
+    expect(ruleOutput.resultStatus).toBe('PASSED');
+    expect(ruleOutput.resultComment).toContain(
+      RESULT_COMMENTS.passed.PASSED_WITH_ADDRESS_SIMILARITY_NO_EVENT_COORDINATES(
+        MassIDActorType.RECYCLER,
+        similarityPercent,
+      ),
+    );
+    expect(ruleOutput.resultContent).toBeUndefined();
   });
 
   describe('GeolocationAndAddressPrecisionProcessorErrors', () => {

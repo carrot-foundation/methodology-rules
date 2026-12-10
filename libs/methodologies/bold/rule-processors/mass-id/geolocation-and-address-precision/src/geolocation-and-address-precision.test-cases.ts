@@ -1180,16 +1180,16 @@ export const geolocationAndAddressPrecisionTestCases: GeolocationAndAddressPreci
       resultStatus: 'FAILED',
       scenario: 'the accredited recycler address is missing latitude/longitude',
     },
-    // Case 2 — Event address missing coords, similarity match → REVIEW_REQUIRED
+    // Case 2 — Event address missing coords, similarity match → PASSED
 
     buildSimilarParticipantsTestCase({
       recyclerAccreditationAddress: similarRecyclerAccreditedAddress,
       recyclerEventAddress: similarRecyclerEventAddressWithoutCoordinates,
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
       resultComment: expect.stringMatching(
-        /Compliant Recycler address: event address coordinates were not provided; the address data matches the accredited facility with \d+% similarity \(note: requires review\)\./,
+        /Compliant Recycler address: event address coordinates were not provided; the address data matches the accredited facility with \d+% similarity\./,
       ),
-      resultStatus: 'REVIEW_REQUIRED',
+      resultStatus: 'PASSED',
       scenario:
         'the recycler event address is missing coordinates but matches the accredited address textually',
     }),
@@ -1208,16 +1208,16 @@ export const geolocationAndAddressPrecisionTestCases: GeolocationAndAddressPreci
       scenario:
         'the recycler event address is missing coordinates and country/state mismatches accredited',
     }),
-    // Case 3b — Event address missing coords, same state in another spelling → REVIEW_REQUIRED
+    // Case 3b — Event address missing coords, same state in another spelling → PASSED
 
     buildSimilarParticipantsTestCase({
       recyclerAccreditationAddress: stateCodeRecyclerAccreditedAddress,
       recyclerEventAddress: stateNameRecyclerEventAddressWithoutCoordinates,
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
       resultComment: expect.stringMatching(
-        /Compliant Recycler address: event address coordinates were not provided; the address data matches the accredited facility with \d+% similarity \(note: requires review\)\./,
+        /Compliant Recycler address: event address coordinates were not provided; the address data matches the accredited facility with \d+% similarity\./,
       ),
-      resultStatus: 'REVIEW_REQUIRED',
+      resultStatus: 'PASSED',
       scenario:
         'the recycler event address is missing coordinates and names the accredited state by its name instead of its code',
     }),
