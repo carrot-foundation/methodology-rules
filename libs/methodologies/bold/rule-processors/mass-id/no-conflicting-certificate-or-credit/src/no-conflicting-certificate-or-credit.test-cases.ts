@@ -1,4 +1,7 @@
-import type { RuleTestCase } from '@carrot-fndn/shared/rule/types';
+import type {
+  RuleOutputStatus,
+  RuleTestCase,
+} from '@carrot-fndn/shared/rule/types';
 
 import {
   BoldStubsBuilder,
@@ -22,13 +25,14 @@ import { NoConflictingCertificateOrCreditProcessorErrors } from './no-conflictin
 
 const { RELATED } = BoldDocumentEventName;
 const { CARBON, RECYCLING } = BoldMethodologyName;
-const { METHODOLOGY_SLUG } = BoldAttributeName;
+const { EVALUATION_RESULT, METHODOLOGY_SLUG } = BoldAttributeName;
+const { CANCELLED, CLOSED, OPEN } = DocumentStatus;
 
 const processorError = new NoConflictingCertificateOrCreditProcessorErrors();
 
 const openDocumentField = {
   partialDocument: {
-    status: DocumentStatus.OPEN,
+    status: OPEN,
   },
 };
 
@@ -102,6 +106,61 @@ interface NoConflictingCertificateOrCreditTestCase extends RuleTestCase {
   massIDAuditDocument: BoldDocument;
 }
 
+const sameMethodologyAuditCases: {
+  auditResults: RuleOutputStatus[];
+  auditStatus: DocumentStatus;
+  blocksRetry: boolean;
+  state: string;
+}[] = [
+  {
+    auditResults: ['FAILED'],
+    auditStatus: CLOSED,
+    blocksRetry: false,
+    state: 'closed with a failed result',
+  },
+  {
+    auditResults: [],
+    auditStatus: OPEN,
+    blocksRetry: true,
+    state: 'open without a result',
+  },
+  {
+    auditResults: ['FAILED'],
+    auditStatus: OPEN,
+    blocksRetry: true,
+    state: 'open with a failed result',
+  },
+  {
+    auditResults: ['PASSED'],
+    auditStatus: CANCELLED,
+    blocksRetry: false,
+    state: 'cancelled after a passed result',
+  },
+  {
+    auditResults: ['PASSED'],
+    auditStatus: CLOSED,
+    blocksRetry: true,
+    state: 'closed with a passed result',
+  },
+  {
+    auditResults: [],
+    auditStatus: CLOSED,
+    blocksRetry: true,
+    state: 'closed without a result',
+  },
+  {
+    auditResults: ['PASSED', 'FAILED'],
+    auditStatus: CLOSED,
+    blocksRetry: true,
+    state: 'closed with both passed and failed results',
+  },
+];
+
+const sameMethodologyAuditEvents =
+  duplicatedMassIDAuditDocument.externalEvents?.filter(
+    (event) => event.name !== 'Result: MassID PASSED',
+  ) ?? [];
+
 export const noConflictingCertificateOrCreditTestCases: NoConflictingCertificateOrCreditTestCase[] =
   [
     {
@@ -111,43 +170,39 @@ export const noConflictingCertificateOrCreditTestCases: NoConflictingCertificate
       resultStatus: 'PASSED',
       scenario: 'No credit is linked to the MassID document',
     },
-    {
-      documents: [
-        massIDWithTwoAuditDocuments,
-        simpleMassIDStubs.massIDAuditDocument,
-        duplicatedMassIDAuditDocument,
-      ],
-      massIDAuditDocument: simpleMassIDStubs.massIDAuditDocument,
-      resultComment:
-        processorError.ERROR_MESSAGE.MASS_ID_DOCUMENT_HAS_A_AUDIT_FOR_SAME_METHODOLOGY_NAME(
-          BoldMethodologyName.RECYCLING,
-        ),
-      resultStatus: 'FAILED',
-      scenario:
-        'The MassID has an approved audit document for the same methodology name',
-    },
-    {
-      documents: [
-        massIDWithTwoAuditDocuments,
-        simpleMassIDStubs.massIDAuditDocument,
-        {
-          ...duplicatedMassIDAuditDocument,
-          externalEvents: [
-            ...(duplicatedMassIDAuditDocument.externalEvents?.filter(
-              (event) => !event.name.includes('PASSED'),
-            ) ?? []),
-          ],
-        },
-      ],
-      massIDAuditDocument: simpleMassIDStubs.massIDAuditDocument,
-      resultComment:
-        processorError.ERROR_MESSAGE.MASS_ID_DOCUMENT_HAS_A_AUDIT_FOR_SAME_METHODOLOGY_NAME(
-          BoldMethodologyName.RECYCLING,
-        ),
-      resultStatus: 'FAILED',
-      scenario:
-        'The MassID has an in-progress audit document for the same methodology name',
-    },
+    ...sameMethodologyAuditCases.map(
+      ({
+        auditResults,
+        auditStatus,
+        blocksRetry,
+        state,
+      }): NoConflictingCertificateOrCreditTestCase => ({
+        documents: [
+          massIDWithTwoAuditDocuments,
+          {
+            ...duplicatedMassIDAuditDocument,
+            externalEvents: [
+              ...sameMethodologyAuditEvents,
+              ...auditResults.map((result) =>
+                stubDocumentEventWithMetadataAttributes(
+                  { name: `Result: MassID ${result}` },
+                  [[EVALUATION_RESULT, result]],
+                ),
+              ),
+            ],
+            status: auditStatus,
+          },
+        ],
+        massIDAuditDocument: simpleMassIDStubs.massIDAuditDocument,
+        resultComment: blocksRetry
+          ? processorError.ERROR_MESSAGE.MASS_ID_DOCUMENT_HAS_A_AUDIT_FOR_SAME_METHODOLOGY_NAME(
+              RECYCLING,
+            )
+          : RESULT_COMMENTS.passed.NO_CONFLICTING_CERTIFICATE,
+        resultStatus: blocksRetry ? 'FAILED' : 'PASSED',
+        scenario: `a prior audit for the same methodology is ${state}`,
+      }),
+    ),
     {
       documents: [
         massIDAuditForOtherMethodology,

@@ -6,9 +6,10 @@ import type {
 import { getOrDefault } from '@carrot-fndn/shared/helpers';
 import { eventHasMetadataAttribute } from '@carrot-fndn/shared/methodologies/bold/predicates';
 import { BoldAttributeName } from '@carrot-fndn/shared/methodologies/bold/types';
+import { type RuleOutputStatus } from '@carrot-fndn/shared/rule/types';
 import { DocumentStatus } from '@carrot-fndn/shared/types';
 
-const { CANCELLED } = DocumentStatus;
+const { CANCELLED, OPEN } = DocumentStatus;
 
 export const hasMethodologySlugAttribute = (
   document: BoldDocument,
@@ -22,12 +23,15 @@ export const hasMethodologySlugAttribute = (
     }),
   );
 
-const isMassIDAuditPassed = (document: BoldDocument): boolean =>
+const hasMassIDAuditResult = (
+  document: BoldDocument,
+  result: RuleOutputStatus,
+): boolean =>
   getOrDefault(document.externalEvents, []).some((event) =>
     eventHasMetadataAttribute({
       event,
       metadataName: BoldAttributeName.EVALUATION_RESULT,
-      metadataValues: 'PASSED',
+      metadataValues: result,
     }),
   );
 
@@ -37,22 +41,19 @@ const isDocumentCancelled = (document: BoldDocument): boolean =>
 export const hasNonCancelledDocuments = (documents: BoldDocument[]): boolean =>
   documents.some((document) => !isDocumentCancelled(document));
 
-export const isMassIDAuditInProgress = (document: BoldDocument): boolean =>
+const hasBlockingMassIDAuditState = (document: BoldDocument): boolean =>
   !isDocumentCancelled(document) &&
-  getOrDefault(document.externalEvents, []).some(
-    (event) =>
-      !eventHasMetadataAttribute({
-        event,
-        metadataName: BoldAttributeName.EVALUATION_RESULT,
-      }),
-  );
+  (document.status === OPEN ||
+    // Require explicit failure before allowing a retry on a closed audit.
+    hasMassIDAuditResult(document, 'PASSED') ||
+    !hasMassIDAuditResult(document, 'FAILED'));
 
-export const hasPassedOrInProgressMassIDAuditForTheSameMethodology = (
+export const hasConflictingMassIDAuditForTheSameMethodology = (
   massIDAuditDocuments: BoldDocument[],
   methodologySlug: BoldMethodologySlug,
 ): boolean =>
   massIDAuditDocuments.some(
     (document) =>
       hasMethodologySlugAttribute(document, methodologySlug) &&
-      (isMassIDAuditPassed(document) || isMassIDAuditInProgress(document)),
+      hasBlockingMassIDAuditState(document),
   );
