@@ -330,6 +330,51 @@ describe('string-comparison.helpers', () => {
   describe('isAddressMatch', () => {
     it.each([
       [
+        'Rua Inventada Norte, 10, Cidade, SP',
+        'Avenida Inventada Norte, 10, Cidade, SP',
+      ],
+      [
+        'R. Inventada Norte, 10, Cidade, SP',
+        'Av. Inventada Norte, 10, Cidade, SP',
+      ],
+      [
+        'Travessa Inventada Norte, 10, Cidade, SP',
+        'Alameda Inventada Norte, 10, Cidade, SP',
+      ],
+    ])(
+      'scores different street types on both sides without the type: %s and %s',
+      (first, second) => {
+        const untyped = isAddressMatch(
+          first.replace(/^\S+\s/, ''),
+          second.replace(/^\S+\s/, ''),
+        );
+
+        expect(isAddressMatch(first, second)).toEqual(untyped);
+        expect(isAddressMatch(second, first)).toEqual(untyped);
+        expect(untyped.score).toBe(1);
+      },
+    );
+
+    it('keeps the street type in the score when both sides name the same type', () => {
+      const first = 'Rua Inventada Norte, 10, Cidade, SP';
+      const second = 'Rua Inventada Sul, 10, Cidade, SP';
+
+      expect(isAddressMatch(first, second).score).toBe(
+        diceCoefficient(normalizeAddress(first), normalizeAddress(second)),
+      );
+    });
+
+    it('keeps the highway alignment for a km marker with different highway types', () => {
+      expect(
+        isAddressMatch(
+          'Rodovia Inventada BR-999, Km 42, Cidade, SP',
+          'Estrada Inventada BR-999, Km 42, Cidade, SP',
+        ).isMatch,
+      ).toBe(true);
+    });
+
+    it.each([
+      [
         'road prefix, n° marker, one-sided district and OCR l/I swap in the city',
         'ROD BR 100 KM 200,5, S/N, Ijau, RS',
         'BR 100 km 200,5, n° S/N Bairro Industrial, ljau, RS',

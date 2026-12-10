@@ -340,21 +340,35 @@ const buildAddressDebug = (
   };
 };
 
+const CONTAINED_CITY_MIN_SCORE = 0.6;
+
+const isWholeWordSubset = (
+  words: ReadonlySet<string>,
+  other: ReadonlySet<string>,
+): boolean => [...words].every((word) => other.has(word));
+
 // The whole-address score tolerates one missing word, which can be the city. A parsed city can
-// carry the UF or a district, so the event city's words appearing in it also count.
-const isSameCity = (extractedCity: string, eventCity: string): boolean => {
+// carry the UF or a district, so the event city's words appearing in it also count. A city whose
+// words all sit inside the other's is the same place when the UF agrees and the names are close.
+const isSameCity = (
+  extractedCity: string,
+  eventCity: string,
+  isSameState: boolean,
+): boolean => {
   const extractedTokens = new Set(
     aggressiveNormalize(extractedCity).split(' '),
   );
+  const eventTokens = new Set(aggressiveNormalize(eventCity).split(' '));
 
   return (
     extractedCity.trim() === '' ||
     isNameMatch(extractedCity, eventCity).isMatch ||
     isNameMatch(foldOcrLookalikes(extractedCity), foldOcrLookalikes(eventCity))
       .isMatch ||
-    aggressiveNormalize(eventCity)
-      .split(' ')
-      .every((token) => extractedTokens.has(token))
+    isWholeWordSubset(eventTokens, extractedTokens) ||
+    (isSameState &&
+      isWholeWordSubset(extractedTokens, eventTokens) &&
+      isNameMatch(extractedCity, eventCity).score >= CONTAINED_CITY_MIN_SCORE)
   );
 };
 
@@ -377,7 +391,16 @@ const validateEntityAddress = (
     eventAddressString,
   );
   const extractedCity = entityWithAddress.city.parsed;
-  const sameCity = isSameCity(extractedCity, eventAddress.city);
+  const sameCity = isSameCity(
+    extractedCity,
+    eventAddress.city,
+    hasUsableState(entityWithAddress) &&
+      isSameCountryState(
+        eventAddress.countryCode,
+        entityWithAddress.state.parsed,
+        eventAddress.countryState,
+      ),
+  );
 
   if (isMatch && sameCity) {
     return undefined;
@@ -400,6 +423,9 @@ const validateEntityAddress = (
                 event: eventAddress.city,
                 extracted: extractedCity,
                 field: 'city',
+                similarity: formatScoreAsPercent(
+                  isNameMatch(extractedCity, eventAddress.city).score,
+                ),
               },
             ]),
       ],
