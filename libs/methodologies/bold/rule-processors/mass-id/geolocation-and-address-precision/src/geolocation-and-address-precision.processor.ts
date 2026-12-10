@@ -49,10 +49,10 @@ import { GeolocationAndAddressPrecisionProcessorErrors } from './geolocation-and
 import { GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS } from './geolocation-and-address-precision.findings';
 import {
   evaluateAddressSimilarityResult,
-  findRecyclerAccreditation,
   getAccreditedAddressByParticipantIdAndActorType,
   getEventGpsGeolocation,
   getGpsExceptionsFromRecyclerAccreditation,
+  getParticipantAccreditationDocument,
   hasSameCountryAndState,
   hasVerificationDocument,
   pickGpsComment,
@@ -65,10 +65,10 @@ export interface RuleSubject {
   accreditationDocuments: BoldDocument[];
   massIDAuditDocument: BoldDocument;
   participantsAddressData: Map<MassIDActorType, ParticipantAddressData>;
-  recyclerAccreditationDocument: BoldDocument | undefined;
 }
 
 interface ParticipantAddressData {
+  accreditationDocument: BoldDocument | undefined;
   accreditedAddress: DocumentAddress | undefined;
   actorType: MassIDActorType;
   eventAddress: DocumentAddress;
@@ -193,6 +193,12 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
       }
 
       participantsAddressData.set(actorType, {
+        accreditationDocument: getParticipantAccreditationDocument(
+          massIDAuditDocument,
+          event.participant.id,
+          actorType,
+          accreditationDocuments,
+        ),
         accreditedAddress: getAccreditedAddressByParticipantIdAndActorType(
           massIDAuditDocument,
           event.participant.id,
@@ -244,12 +250,16 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
   private evaluateAddressData(
     actorType: MassIDActorType,
     addressData: ParticipantAddressData,
-    recyclerAccreditationDocument: BoldDocument | undefined,
     massIDAuditDocument: BoldDocument,
     accreditationDocuments: BoldDocument[],
   ): EvaluateResultOutput[] {
-    const { accreditedAddress, eventAddress, eventName, gpsGeolocation } =
-      addressData;
+    const {
+      accreditationDocument,
+      accreditedAddress,
+      eventAddress,
+      eventName,
+      gpsGeolocation,
+    } = addressData;
 
     if (
       this.shouldSkipWasteGeneratorValidation(
@@ -298,7 +308,7 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
         eventAddress,
         eventName,
         gpsGeolocation,
-        recyclerAccreditationDocument,
+        recyclerAccreditationDocument: accreditationDocument,
       });
     }
 
@@ -308,7 +318,7 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
       eventAddress,
       eventName,
       gpsGeolocation,
-      recyclerAccreditationDocument,
+      recyclerAccreditationDocument: accreditationDocument,
     });
   }
 
@@ -376,12 +386,6 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
         failed: (similarityPercent) =>
           GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS.result(
             'FAILED.FAILED_ADDRESS_SIMILARITY',
-            actorType,
-            addressDistance,
-            similarityPercent,
-          ),
-        passed: (similarityPercent) =>
-          RESULT_COMMENTS.passed.PASSED_WITH_ADDRESS_SIMILARITY(
             actorType,
             addressDistance,
             similarityPercent,
@@ -494,7 +498,6 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
     accreditationDocuments,
     massIDAuditDocument,
     participantsAddressData,
-    recyclerAccreditationDocument,
   }: RuleSubject): EvaluateResultOutput {
     const actorResults = new Map<MassIDActorType, EvaluateResultOutput[]>();
 
@@ -502,7 +505,6 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
       const results = this.evaluateAddressData(
         actorType,
         addressData,
-        recyclerAccreditationDocument,
         massIDAuditDocument,
         accreditationDocuments,
       );
@@ -532,11 +534,6 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
       failed: (similarityPercent) =>
         GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS.result(
           'FAILED.FAILED_ADDRESS_SIMILARITY_NO_EVENT_COORDINATES',
-          actorType,
-          similarityPercent,
-        ),
-      passed: (similarityPercent) =>
-        RESULT_COMMENTS.passed.PASSED_WITH_ADDRESS_SIMILARITY_NO_EVENT_COORDINATES(
           actorType,
           similarityPercent,
         ),
@@ -581,6 +578,18 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
       recyclerAccreditationDocument,
     });
 
+    // Captured GPS that places the event at the accredited facility settles what a textual match leaves for review.
+    const isLocationConfirmedByGps =
+      !isNil(gpsGeolocation) &&
+      gpsResults.every((result) => result.resultStatus === 'PASSED');
+
+    if (
+      textualResult.resultStatus === 'REVIEW_REQUIRED' &&
+      isLocationConfirmedByGps
+    ) {
+      return gpsResults;
+    }
+
     return [textualResult, ...gpsResults];
   }
 
@@ -611,10 +620,6 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
     );
     const pickUpAndDropOffEvents = this.extractRequiredEvents(massIDDocument);
 
-    const recyclerAccreditationDocument = findRecyclerAccreditation(
-      documents.accreditationDocuments,
-    );
-
     return {
       accreditationDocuments: documents.accreditationDocuments,
       massIDAuditDocument,
@@ -624,7 +629,6 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
         massIDAuditDocument,
         documents.accreditationDocuments,
       ),
-      recyclerAccreditationDocument,
     };
   }
 

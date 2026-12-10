@@ -607,7 +607,7 @@ export const preventedEmissionsTestCases: PreventedEmissionsTestCase[] = [
       subtype: MassIDOrganicSubtype.OTHERS_IF_ORGANIC,
     } satisfies PreventedEmissionsTestCase;
   })(),
-  // Tier 3 — no author and no generator fraction → FAILED when the review flag is off.
+  // Tier 3 — no author and no generator fraction → FAILED.
   {
     accreditationDocuments: makeAccreditationDocuments([
       [EXCEEDING_EMISSION_COEFFICIENT, exceedingEmissionCoefficient],
@@ -639,11 +639,10 @@ export const preventedEmissionsTestCases: PreventedEmissionsTestCase[] = [
       },
     },
     resultStatus: 'FAILED',
-    scenario:
-      'Others (if organic) with no author/generator fraction fails when the review flag is off',
+    scenario: 'Others (if organic) with no author/generator fraction fails',
     subtype: MassIDOrganicSubtype.OTHERS_IF_ORGANIC,
   },
-  // Tier 2 expired — generator fraction older than 2 years → FAILED when the review flag is off.
+  // Tier 2 expired — generator fraction older than 2 years → FAILED.
   {
     accreditationDocuments: makeAccreditationDocuments(
       [
@@ -686,8 +685,7 @@ export const preventedEmissionsTestCases: PreventedEmissionsTestCase[] = [
       },
     },
     resultStatus: 'FAILED',
-    scenario:
-      'Others (if organic) with an expired generator fraction fails when the review flag is off',
+    scenario: 'Others (if organic) with an expired generator fraction fails',
     subtype: MassIDOrganicSubtype.OTHERS_IF_ORGANIC,
   },
 ];

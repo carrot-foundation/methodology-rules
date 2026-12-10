@@ -1,7 +1,6 @@
 import type { RuleFindingsResult } from '@carrot-fndn/shared/rule/result';
 import type { EvaluateResultOutput } from '@carrot-fndn/shared/rule/standard-data-processor';
 
-import { getEnableReviewRequired } from '@carrot-fndn/shared/env';
 import {
   isAddressMatch,
   isNil,
@@ -13,7 +12,6 @@ import {
   getApprovedExceptions,
   isApprovedExceptionValid,
 } from '@carrot-fndn/shared/methodologies/bold/helpers';
-import { PARTICIPANT_ACCREDITATION_PARTIAL_MATCH } from '@carrot-fndn/shared/methodologies/bold/matchers';
 import {
   eventHasLabel,
   eventNameIsAnyOf,
@@ -24,10 +22,8 @@ import {
   type BoldDocument,
   type BoldDocumentEvent,
   BoldDocumentEventName,
-  BoldDocumentSubtype,
   MassIDActorType,
 } from '@carrot-fndn/shared/methodologies/bold/types';
-import { mapDocumentRelation } from '@carrot-fndn/shared/methodologies/bold/utils';
 import {
   type DocumentAddress,
   type Geolocation,
@@ -47,7 +43,6 @@ import {
 
 export interface SimilarityCommentTemplates {
   failed: (similarityPercent: number) => RuleFindingsResult;
-  passed: (similarityPercent: number) => string;
   reviewRequired: (similarityPercent: number) => RuleFindingsResult;
 }
 
@@ -78,16 +73,9 @@ export const evaluateAddressSimilarityResult = (
     return { ...templates.failed(similarityPercent), resultStatus: 'FAILED' };
   }
 
-  if (getEnableReviewRequired()) {
-    return {
-      ...templates.reviewRequired(similarityPercent),
-      resultStatus: 'REVIEW_REQUIRED',
-    };
-  }
-
   return {
-    resultComment: templates.passed(similarityPercent),
-    resultStatus: 'PASSED',
+    ...templates.reviewRequired(similarityPercent),
+    resultStatus: 'REVIEW_REQUIRED',
   };
 };
 
@@ -95,18 +83,6 @@ export const buildAddressComparisonString = (
   address: DocumentAddress,
 ): string =>
   [address.street, address.number, address.city].filter(Boolean).join(', ');
-
-export const findRecyclerAccreditation = (
-  accreditationDocuments: BoldDocument[],
-): BoldDocument | undefined =>
-  accreditationDocuments.find((document) => {
-    const relation = mapDocumentRelation(document);
-
-    return (
-      PARTICIPANT_ACCREDITATION_PARTIAL_MATCH.matches(relation) &&
-      relation.subtype === BoldDocumentSubtype.RECYCLER
-    );
-  });
 
 export const pickGpsComment = <Comment>(
   addressDistance: number | undefined,
@@ -150,12 +126,12 @@ export const hasVerificationDocument = (
   return !isNil(participantAccreditationDocument);
 };
 
-export const getAccreditedAddressByParticipantIdAndActorType = (
+export const getParticipantAccreditationDocument = (
   massIDAuditDocument: BoldDocument,
   participantId: string,
   actorType: MassIDActorType,
   accreditationDocuments: BoldDocument[],
-): DocumentAddress | undefined => {
+): BoldDocument | undefined => {
   const actorEvent = massIDAuditDocument.externalEvents?.find(
     (event) =>
       isActorEvent(event) &&
@@ -189,7 +165,25 @@ export const getAccreditedAddressByParticipantIdAndActorType = (
     logger.debug(
       `[MassID Audit Document ${massIDAuditDocument.id}] Participant accreditation document not found for accreditation document ID ${accreditationDocumentId}`,
     );
+  }
 
+  return participantAccreditationDocument;
+};
+
+export const getAccreditedAddressByParticipantIdAndActorType = (
+  massIDAuditDocument: BoldDocument,
+  participantId: string,
+  actorType: MassIDActorType,
+  accreditationDocuments: BoldDocument[],
+): DocumentAddress | undefined => {
+  const participantAccreditationDocument = getParticipantAccreditationDocument(
+    massIDAuditDocument,
+    participantId,
+    actorType,
+    accreditationDocuments,
+  );
+
+  if (isNil(participantAccreditationDocument)) {
     return undefined;
   }
 

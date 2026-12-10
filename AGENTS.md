@@ -22,9 +22,9 @@ code as public and production documents, attachments and credentials as confiden
 A Lambda handler created with `wrapRuleIntoLambdaHandler` delegates evaluation to a rule processor.
 Processors load related documents through the shared document loader and `DocumentQueryService`,
 validate the rule subject, and evaluate the rule. Rule statuses include `PASSED`, `FAILED` and
-`REVIEW_REQUIRED`. The shared Lambda wrapper currently maps `REVIEW_REQUIRED` to `FAILED` for
-compatibility with the audit API. It posts the compatible result using Signature Version 4 (SigV4)
-and returns the same result to the Lambda caller. Unbound execution resolves and stages snapshots
+`REVIEW_REQUIRED`; the audit API holds a `REVIEW_REQUIRED` MassID for manual review. The shared
+Lambda wrapper posts the result unchanged using Signature Version 4 (SigV4) and returns the same
+result to the Lambda caller. Unbound execution resolves and stages snapshots
 through the same API so it shares the snapshot and audit boundary with registered execution.
 
 - The shared document loader caches S3 reads within an invocation. Use `DOCUMENT_BUCKET_NAME` for
