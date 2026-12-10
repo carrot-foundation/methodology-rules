@@ -241,6 +241,7 @@ export interface CdfWasteTableConfig {
    */
   tableEndPattern?: RegExp;
   technologyColumn: string;
+  usePageMarkers?: boolean;
 }
 
 const parseCdfWasteRow = (
@@ -295,6 +296,46 @@ const parseCdfWasteRow = (
 
 type TextBlock = TextExtractionResult['blocks'][number];
 
+const normalizeCdfTableBlocks = (
+  blocks: readonly TextBlock[],
+  usePageMarkers: boolean,
+): TextBlock[] => {
+  const firstMarker = usePageMarkers
+    ? blocks.findIndex((block) => block.blockType === 'PAGE')
+    : -1;
+
+  if (firstMarker === -1) {
+    return normalizeMultiPageBlocks(blocks);
+  }
+
+  // Positioned lines before the first marker belong to an implicit first page.
+  let pageOffset = blocks
+    .slice(0, firstMarker)
+    .some(
+      (block) => block.blockType === 'LINE' && block.boundingBox !== undefined,
+    )
+    ? 0
+    : -1;
+
+  return blocks.map((block) => {
+    if (block.blockType === 'PAGE') {
+      pageOffset += 1;
+
+      return block;
+    }
+
+    return pageOffset > 0 && block.boundingBox
+      ? {
+          ...block,
+          boundingBox: {
+            ...block.boundingBox,
+            top: block.boundingBox.top + pageOffset,
+          },
+        }
+      : block;
+  });
+};
+
 const findTableEndY = (
   blocks: readonly TextBlock[],
   pattern: RegExp,
@@ -319,7 +360,10 @@ export const extractCdfWasteEntries = (
   extractionResult: TextExtractionResult,
   config: CdfWasteTableConfig,
 ): undefined | WasteEntry[] => {
-  const blocks = normalizeMultiPageBlocks(extractionResult.blocks);
+  const blocks = normalizeCdfTableBlocks(
+    extractionResult.blocks,
+    config.usePageMarkers ?? false,
+  );
   const detected = detectTableColumns(blocks, config.headerDefs);
 
   if (!detected) {

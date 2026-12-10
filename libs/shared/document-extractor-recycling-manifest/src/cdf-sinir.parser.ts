@@ -68,6 +68,7 @@ const CDF_SINIR_CONFIG: CdfParseConfig = {
     ],
     tableEndPattern: /^Observacoes$/i,
     technologyColumn: 'treatment',
+    usePageMarkers: true,
   },
 };
 
