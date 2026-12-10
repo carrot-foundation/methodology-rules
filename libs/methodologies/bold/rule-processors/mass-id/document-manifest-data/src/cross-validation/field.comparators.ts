@@ -10,6 +10,7 @@ import { isBrazilianStateCode } from '@carrot-fndn/shared/document-extractor';
 import {
   aggressiveNormalize,
   dateDifferenceInDays,
+  foldOcrLookalikes,
   isAddressMatch,
   isNameMatch,
   isSameCountryState,
@@ -349,6 +350,8 @@ const isSameCity = (extractedCity: string, eventCity: string): boolean => {
   return (
     extractedCity.trim() === '' ||
     isNameMatch(extractedCity, eventCity).isMatch ||
+    isNameMatch(foldOcrLookalikes(extractedCity), foldOcrLookalikes(eventCity))
+      .isMatch ||
     aggressiveNormalize(eventCity)
       .split(' ')
       .every((token) => extractedTokens.has(token))
