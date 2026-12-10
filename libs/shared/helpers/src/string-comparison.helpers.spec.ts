@@ -329,6 +329,76 @@ describe('string-comparison.helpers', () => {
 
   describe('isAddressMatch', () => {
     it.each([
+      [
+        'road prefix, n° marker, one-sided district and OCR l/I swap in the city',
+        'ROD BR 100 KM 200,5, S/N, Ijau, RS',
+        'BR 100 km 200,5, n° S/N Bairro Industrial, ljau, RS',
+      ],
+      [
+        'road prefix, split km digits and placeholder number',
+        'Est RST 100  KM26 4, Alfa do Sul, RS',
+        'RST 100 km 26,40, n° 000, Alfa do Sul, RS',
+      ],
+    ])(
+      'matches the same place written differently: %s',
+      (_name, first, second) => {
+        expect(isAddressMatch(first, second).isMatch).toBe(true);
+        expect(isAddressMatch(second, first).isMatch).toBe(true);
+      },
+    );
+
+    it.each([
+      [
+        'same city, different street and number',
+        'Rua Alfa do Rio Verde, 335, Itaúna, RS',
+        'Rua A, n° 45, Itaúna, RS',
+      ],
+      [
+        'same city, different street type, name and number',
+        'Av. Joao Exemplo, 171, Itaúna, RS',
+        'Rua Pedro Modelo n° 2516, Itaúna, RS',
+      ],
+      [
+        'same highway, different km',
+        'ROD BR 100 KM 200,5, S/N, Itaúna, RS',
+        'BR 100 km 201,5, n° S/N Bairro Industrial, Itaúna, RS',
+      ],
+      [
+        'same highway and km, different city',
+        'ROD BR 100 KM 200,5, S/N, Itaúna, RS',
+        'BR 100 km 200,5, n° S/N Bairro Industrial, Itapeva, RS',
+      ],
+      [
+        'split km digits that disagree with the other side',
+        'Est RST 100 KM26 4, Alfa do Sul, RS',
+        'RST 100 km 26,50, n° 000, Alfa do Sul, RS',
+      ],
+      [
+        'digit after a whole km that is a street number the other side contradicts',
+        'BR 100 km 26 4, Alfa do Sul, RS',
+        'BR 100 km 26,4, n° 99, Alfa do Sul, RS',
+      ],
+      [
+        'street number equal to the highway code that the joined digit would hide',
+        'BR 100 km 26 4, Alfa do Sul, RS',
+        'BR 100 km 26,4, n° 100, Alfa do Sul, RS',
+      ],
+      [
+        'OCR l/I swap in the city but a different street number',
+        'Rua Lima, 10, Ijau, RS',
+        'Rua Lima, 11, ljau, RS',
+      ],
+      [
+        'different highway code, same km',
+        'Est RST 100 KM26 4, Alfa do Sul, RS',
+        'RST 101 km 26,40, n° 000, Alfa do Sul, RS',
+      ],
+    ])('keeps a different place mismatched: %s', (_name, first, second) => {
+      expect(isAddressMatch(first, second).isMatch).toBe(false);
+      expect(isAddressMatch(second, first).isMatch).toBe(false);
+    });
+
+    it.each([
       { expected: true, first: 'Km 42,3', second: 'KM 42+300' },
       { expected: true, first: 'Km 42.03', second: 'km42+030' },
       { expected: true, first: 'Km 42,003', second: 'Km 42+3' },
