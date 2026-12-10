@@ -107,6 +107,11 @@ const extractTimestamp = (
   return parseDate(dateTimeMatch[1], dateTimeMatch[2]);
 };
 
+const BRAZILIAN_WEIGHT_TOKEN = /^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d+)?$/;
+
+const parseWeightToken = (token: string): number | undefined =>
+  BRAZILIAN_WEIGHT_TOKEN.test(token) ? parseBrazilianNumber(token) : undefined;
+
 const extractWeightWithTimestamp = (
   text: string,
   weightPattern: RegExp,
@@ -118,7 +123,7 @@ const extractWeightWithTimestamp = (
     return undefined;
   }
 
-  const numericValue = parseBrazilianNumber(weightMatch[1]);
+  const numericValue = parseWeightToken(weightMatch[1]);
 
   if (numericValue === undefined) {
     return undefined;
@@ -146,7 +151,7 @@ const extractNetWeight = (
     return undefined;
   }
 
-  const numericValue = parseBrazilianNumber(match[1]);
+  const numericValue = parseWeightToken(match[1]);
 
   if (numericValue === undefined) {
     return undefined;
