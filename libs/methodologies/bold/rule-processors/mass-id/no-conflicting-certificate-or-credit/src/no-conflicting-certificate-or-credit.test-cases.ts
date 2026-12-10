@@ -23,7 +23,7 @@ import { faker } from '@faker-js/faker';
 import { RESULT_COMMENTS } from './no-conflicting-certificate-or-credit.constants';
 import { NoConflictingCertificateOrCreditProcessorErrors } from './no-conflicting-certificate-or-credit.processor.errors';
 
-const { RELATED } = BoldDocumentEventName;
+const { ACTOR, RELATED, RULE_EXECUTION } = BoldDocumentEventName;
 const { CARBON, RECYCLING } = BoldMethodologyName;
 const { EVALUATION_RESULT, METHODOLOGY_SLUG } = BoldAttributeName;
 const { CANCELLED, CLOSED, OPEN } = DocumentStatus;
@@ -107,59 +107,78 @@ interface NoConflictingCertificateOrCreditTestCase extends RuleTestCase {
 }
 
 const sameMethodologyAuditCases: {
-  auditResults: RuleOutputStatus[];
   auditStatus: DocumentStatus;
   blocksRetry: boolean;
+  resultEvents: RuleOutputStatus[][];
+  ruleResults?: RuleOutputStatus[];
   state: string;
 }[] = [
   {
-    auditResults: ['FAILED'],
     auditStatus: CLOSED,
     blocksRetry: false,
-    state: 'closed with a failed result',
+    resultEvents: [['FAILED']],
+    ruleResults: ['PASSED', 'FAILED'],
+    state: 'closed with a failed audit result and a passed rule result',
   },
   {
-    auditResults: [],
     auditStatus: OPEN,
     blocksRetry: true,
+    resultEvents: [],
     state: 'open without a result',
   },
   {
-    auditResults: ['FAILED'],
     auditStatus: OPEN,
     blocksRetry: true,
+    resultEvents: [['FAILED']],
     state: 'open with a failed result',
   },
   {
-    auditResults: ['PASSED'],
     auditStatus: CANCELLED,
     blocksRetry: false,
-    state: 'cancelled after a passed result',
+    resultEvents: [],
+    state: 'cancelled without a result',
   },
   {
-    auditResults: ['PASSED'],
+    auditStatus: CANCELLED,
+    blocksRetry: true,
+    resultEvents: [['PASSED']],
+    state: 'cancelled after a passed audit result',
+  },
+  {
     auditStatus: CLOSED,
     blocksRetry: true,
+    resultEvents: [['PASSED']],
     state: 'closed with a passed result',
   },
   {
-    auditResults: [],
     auditStatus: CLOSED,
     blocksRetry: true,
-    state: 'closed without a result',
+    resultEvents: [],
+    ruleResults: ['FAILED'],
+    state: 'closed with a failed rule result and no audit result',
   },
   {
-    auditResults: ['PASSED', 'FAILED'],
     auditStatus: CLOSED,
     blocksRetry: true,
+    resultEvents: [['PASSED'], ['FAILED']],
     state: 'closed with both passed and failed results',
+  },
+  {
+    auditStatus: CLOSED,
+    blocksRetry: true,
+    resultEvents: [['FAILED', 'PASSED']],
+    state: 'closed with failed and passed results on the same event',
   },
 ];
 
 const sameMethodologyAuditEvents =
-  duplicatedMassIDAuditDocument.externalEvents?.filter(
-    (event) => event.name !== 'Result: MassID PASSED',
-  ) ?? [];
+  duplicatedMassIDAuditDocument.externalEvents
+    ?.filter((event) => event.name !== 'Result: MassID PASSED')
+    .map((event) =>
+      event.name === `${RECYCLING} Methodology`
+        ? { ...event, label: 'Network', name: ACTOR }
+        : event,
+    ) ?? [];
 
 export const noConflictingCertificateOrCreditTestCases: NoConflictingCertificateOrCreditTestCase[] =
   [
@@ -172,9 +191,10 @@ export const noConflictingCertificateOrCreditTestCases: NoConflictingCertificate
     },
     ...sameMethodologyAuditCases.map(
       ({
-        auditResults,
         auditStatus,
         blocksRetry,
+        resultEvents,
+        ruleResults = [],
         state,
       }): NoConflictingCertificateOrCreditTestCase => ({
         documents: [
@@ -183,10 +203,19 @@ export const noConflictingCertificateOrCreditTestCases: NoConflictingCertificate
             ...duplicatedMassIDAuditDocument,
             externalEvents: [
               ...sameMethodologyAuditEvents,
-              ...auditResults.map((result) =>
+              ...ruleResults.map((result) =>
                 stubDocumentEventWithMetadataAttributes(
-                  { name: `Result: MassID ${result}` },
+                  { name: RULE_EXECUTION },
                   [[EVALUATION_RESULT, result]],
+                ),
+              ),
+              ...resultEvents.map((results) =>
+                stubDocumentEventWithMetadataAttributes(
+                  {
+                    label: `Result: ${results.join(' / ')}`,
+                    name: 'RULES RESULT',
+                  },
+                  results.map((result) => [EVALUATION_RESULT, result]),
                 ),
               ),
             ],

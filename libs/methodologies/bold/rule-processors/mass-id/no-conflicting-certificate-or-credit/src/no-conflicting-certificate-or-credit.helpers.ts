@@ -27,12 +27,14 @@ const hasMassIDAuditResult = (
   document: BoldDocument,
   result: RuleOutputStatus,
 ): boolean =>
-  getOrDefault(document.externalEvents, []).some((event) =>
-    eventHasMetadataAttribute({
-      event,
-      metadataName: BoldAttributeName.EVALUATION_RESULT,
-      metadataValues: result,
-    }),
+  getOrDefault(document.externalEvents, []).some(
+    (event) =>
+      // Individual RULE EXECUTION events also carry an Evaluation Result.
+      event.name === 'RULES RESULT' &&
+      getOrDefault(event.metadata?.attributes, []).some(
+        ({ name, value }) =>
+          name === BoldAttributeName.EVALUATION_RESULT && value === result,
+      ),
   );
 
 const isDocumentCancelled = (document: BoldDocument): boolean =>
@@ -41,12 +43,20 @@ const isDocumentCancelled = (document: BoldDocument): boolean =>
 export const hasNonCancelledDocuments = (documents: BoldDocument[]): boolean =>
   documents.some((document) => !isDocumentCancelled(document));
 
-const hasBlockingMassIDAuditState = (document: BoldDocument): boolean =>
-  !isDocumentCancelled(document) &&
-  (document.status === OPEN ||
-    // Require explicit failure before allowing a retry on a closed audit.
-    hasMassIDAuditResult(document, 'PASSED') ||
-    !hasMassIDAuditResult(document, 'FAILED'));
+const hasBlockingMassIDAuditState = (document: BoldDocument): boolean => {
+  const hasPassedAuditResult = hasMassIDAuditResult(document, 'PASSED');
+
+  if (isDocumentCancelled(document)) {
+    return hasPassedAuditResult;
+  }
+
+  // Require explicit failure before allowing a retry on a closed audit.
+  return (
+    document.status === OPEN ||
+    hasPassedAuditResult ||
+    !hasMassIDAuditResult(document, 'FAILED')
+  );
+};
 
 export const hasConflictingMassIDAuditForTheSameMethodology = (
   massIDAuditDocuments: BoldDocument[],
