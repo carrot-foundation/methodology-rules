@@ -328,70 +328,70 @@ describe('string-comparison.helpers', () => {
   });
 
   describe('isAddressMatch', () => {
-    describe('same place written differently', () => {
-      it.each([
-        {
-          first: 'ROD BR 100 KM 200,5, S/N, Ijau, RS',
-          name: 'road prefix, n° marker, one-sided district and OCR l/I swap in the city',
-          second: 'BR 100 km 200,5, n° S/N Bairro Industrial, ljau, RS',
-        },
-        {
-          first: 'Est RST 100  KM26 4, Alfa do Sul, RS',
-          name: 'road prefix, split km digits and placeholder number',
-          second: 'RST 100 km 26,40, n° 000, Alfa do Sul, RS',
-        },
-      ])('matches: $name', ({ first, second }) => {
-        expect(isAddressMatch(first, second).isMatch).toBe(true);
-        expect(isAddressMatch(second, first).isMatch).toBe(true);
-      });
-    });
-
-    describe('different places still mismatch', () => {
-      it.each([
-        {
-          first: 'Rua Alfa do Rio Verde, 335, Itaúna, RS',
-          name: 'same city, different street and number',
-          second: 'Rua A, n° 45, Itaúna, RS',
-        },
-        {
-          first: 'Av. Joao Exemplo, 171, Itaúna, RS',
-          name: 'same city, different street type, name and number',
-          second: 'Rua Pedro Modelo n° 2516, Itaúna, RS',
-        },
-        {
-          first: 'ROD BR 100 KM 200,5, S/N, Itaúna, RS',
-          name: 'same highway, different km',
-          second: 'BR 100 km 201,5, n° S/N Bairro Industrial, Itaúna, RS',
-        },
-        {
-          first: 'ROD BR 100 KM 200,5, S/N, Itaúna, RS',
-          name: 'same highway and km, different city',
-          second: 'BR 100 km 200,5, n° S/N Bairro Industrial, Itapeva, RS',
-        },
-        {
-          first: 'Est RST 100 KM26 4, Alfa do Sul, RS',
-          name: 'split km digits that disagree with the other side',
-          second: 'RST 100 km 26,50, n° 000, Alfa do Sul, RS',
-        },
-        {
-          first: 'BR 100 km 26 4, Alfa do Sul, RS',
-          name: 'digit after a whole km that is a street number the other side contradicts',
-          second: 'BR 100 km 26,4, n° 99, Alfa do Sul, RS',
-        },
-        {
-          first: 'Rua Lima, 10, Ijau, RS',
-          name: 'OCR l/I swap in the city but a different street number',
-          second: 'Rua Lima, 11, ljau, RS',
-        },
-        {
-          first: 'Est RST 100 KM26 4, Alfa do Sul, RS',
-          name: 'different highway code, same km',
-          second: 'RST 101 km 26,40, n° 000, Alfa do Sul, RS',
-        },
-      ])('mismatches: $name', ({ first, second }) => {
-        expect(isAddressMatch(first, second).isMatch).toBe(false);
-        expect(isAddressMatch(second, first).isMatch).toBe(false);
-      });
+    it.each([
+      {
+        expected: true,
+        first: 'ROD BR 100 KM 200,5, S/N, Ijau, RS',
+        name: 'road prefix, n° marker, one-sided district and OCR l/I swap in the city',
+        second: 'BR 100 km 200,5, n° S/N Bairro Industrial, ljau, RS',
+      },
+      {
+        expected: true,
+        first: 'Est RST 100  KM26 4, Alfa do Sul, RS',
+        name: 'road prefix, split km digits and placeholder number',
+        second: 'RST 100 km 26,40, n° 000, Alfa do Sul, RS',
+      },
+      {
+        expected: false,
+        first: 'Rua Alfa do Rio Verde, 335, Itaúna, RS',
+        name: 'same city, different street and number',
+        second: 'Rua A, n° 45, Itaúna, RS',
+      },
+      {
+        expected: false,
+        first: 'Av. Joao Exemplo, 171, Itaúna, RS',
+        name: 'same city, different street type, name and number',
+        second: 'Rua Pedro Modelo n° 2516, Itaúna, RS',
+      },
+      {
+        expected: false,
+        first: 'ROD BR 100 KM 200,5, S/N, Itaúna, RS',
+        name: 'same highway, different km',
+        second: 'BR 100 km 201,5, n° S/N Bairro Industrial, Itaúna, RS',
+      },
+      {
+        expected: false,
+        first: 'ROD BR 100 KM 200,5, S/N, Itaúna, RS',
+        name: 'same highway and km, different city',
+        second: 'BR 100 km 200,5, n° S/N Bairro Industrial, Itapeva, RS',
+      },
+      {
+        expected: false,
+        first: 'Est RST 100 KM26 4, Alfa do Sul, RS',
+        name: 'split km digits that disagree with the other side',
+        second: 'RST 100 km 26,50, n° 000, Alfa do Sul, RS',
+      },
+      {
+        expected: false,
+        first: 'BR 100 km 26 4, Alfa do Sul, RS',
+        name: 'digit after a whole km that is a street number the other side contradicts',
+        second: 'BR 100 km 26,4, n° 99, Alfa do Sul, RS',
+      },
+      {
+        expected: false,
+        first: 'Rua Lima, 10, Ijau, RS',
+        name: 'OCR l/I swap in the city but a different street number',
+        second: 'Rua Lima, 11, ljau, RS',
+      },
+      {
+        expected: false,
+        first: 'Est RST 100 KM26 4, Alfa do Sul, RS',
+        name: 'different highway code, same km',
+        second: 'RST 101 km 26,40, n° 000, Alfa do Sul, RS',
+      },
+    ])('$name (expected match: $expected)', ({ expected, first, second }) => {
+      expect(isAddressMatch(first, second).isMatch).toBe(expected);
+      expect(isAddressMatch(second, first).isMatch).toBe(expected);
     });
 
     it.each([
