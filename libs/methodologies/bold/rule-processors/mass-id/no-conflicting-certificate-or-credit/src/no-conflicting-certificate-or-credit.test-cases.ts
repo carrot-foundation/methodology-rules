@@ -20,7 +20,10 @@ import { mapDocumentRelation } from '@carrot-fndn/shared/methodologies/bold/util
 import { DocumentStatus } from '@carrot-fndn/shared/types';
 import { faker } from '@faker-js/faker';
 
-import { RESULT_COMMENTS } from './no-conflicting-certificate-or-credit.constants';
+import {
+  RESULT_COMMENTS,
+  RULES_RESULT_EVENT_NAME,
+} from './no-conflicting-certificate-or-credit.constants';
 import { NoConflictingCertificateOrCreditProcessorErrors } from './no-conflicting-certificate-or-credit.processor.errors';
 
 const { ACTOR, RELATED, RULE_EXECUTION } = BoldDocumentEventName;
@@ -128,9 +131,28 @@ const sameMethodologyAuditCases: {
   },
   {
     auditStatus: OPEN,
-    blocksRetry: true,
+    blocksRetry: false,
     resultEvents: [['FAILED']],
     state: 'open with a failed result',
+  },
+  {
+    auditStatus: OPEN,
+    blocksRetry: false,
+    resultEvents: [['FAILED']],
+    ruleResults: ['PASSED'],
+    state: 'open with a failed audit result and a passed rule result',
+  },
+  {
+    auditStatus: OPEN,
+    blocksRetry: true,
+    resultEvents: [['PASSED']],
+    state: 'open with a passed audit result',
+  },
+  {
+    auditStatus: OPEN,
+    blocksRetry: true,
+    resultEvents: [['REVIEW_REQUIRED']],
+    state: 'open with an audit result requiring review',
   },
   {
     auditStatus: CANCELLED,
@@ -213,7 +235,7 @@ export const noConflictingCertificateOrCreditTestCases: NoConflictingCertificate
                 stubDocumentEventWithMetadataAttributes(
                   {
                     label: `Result: ${results.join(' / ')}`,
-                    name: 'RULES RESULT',
+                    name: RULES_RESULT_EVENT_NAME,
                   },
                   results.map((result) => [EVALUATION_RESULT, result]),
                 ),

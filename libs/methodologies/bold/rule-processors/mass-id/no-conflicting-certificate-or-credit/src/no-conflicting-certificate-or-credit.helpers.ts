@@ -9,7 +9,9 @@ import { BoldAttributeName } from '@carrot-fndn/shared/methodologies/bold/types'
 import { type RuleOutputStatus } from '@carrot-fndn/shared/rule/types';
 import { DocumentStatus } from '@carrot-fndn/shared/types';
 
-const { CANCELLED, OPEN } = DocumentStatus;
+import { RULES_RESULT_EVENT_NAME } from './no-conflicting-certificate-or-credit.constants';
+
+const { CANCELLED } = DocumentStatus;
 
 export const hasMethodologySlugAttribute = (
   document: BoldDocument,
@@ -30,7 +32,7 @@ const hasMassIDAuditResult = (
   getOrDefault(document.externalEvents, []).some(
     (event) =>
       // Individual RULE EXECUTION events also carry an Evaluation Result.
-      event.name === 'RULES RESULT' &&
+      event.name === RULES_RESULT_EVENT_NAME &&
       getOrDefault(event.metadata?.attributes, []).some(
         ({ name, value }) =>
           name === BoldAttributeName.EVALUATION_RESULT && value === result,
@@ -50,12 +52,8 @@ const hasBlockingMassIDAuditState = (document: BoldDocument): boolean => {
     return hasPassedAuditResult;
   }
 
-  // Require explicit failure before allowing a retry on a closed audit.
-  return (
-    document.status === OPEN ||
-    hasPassedAuditResult ||
-    !hasMassIDAuditResult(document, 'FAILED')
-  );
+  // Completed audits can still be OPEN, so require an explicit failed result.
+  return hasPassedAuditResult || !hasMassIDAuditResult(document, 'FAILED');
 };
 
 export const hasConflictingMassIDAuditForTheSameMethodology = (
