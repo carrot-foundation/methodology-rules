@@ -379,6 +379,11 @@ describe('string-comparison.helpers', () => {
         'BR 100 km 26,4, n° 99, Alfa do Sul, RS',
       ],
       [
+        'street number equal to the highway code that the joined digit would hide',
+        'BR 100 km 26 4, Alfa do Sul, RS',
+        'BR 100 km 26,4, n° 100, Alfa do Sul, RS',
+      ],
+      [
         'OCR l/I swap in the city but a different street number',
         'Rua Lima, 10, Ijau, RS',
         'Rua Lima, 11, ljau, RS',
