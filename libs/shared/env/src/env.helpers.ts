@@ -19,17 +19,6 @@ export const getOptionalEnv = (
   // eslint-disable-next-line security/detect-object-injection
 ): string | undefined => process.env[key] ?? defaultValue;
 
-export const getBooleanEnv = (key: string, defaultValue = false): boolean => {
-  // eslint-disable-next-line security/detect-object-injection
-  const value = process.env[key];
-
-  if (value === undefined) {
-    return defaultValue;
-  }
-
-  return value.trim().toLowerCase() === 'true';
-};
-
 // Required env vars
 export const getArtifactChecksum = (): string =>
   getRequiredEnv('ARTIFACT_CHECKSUM');
@@ -48,7 +37,5 @@ export const getSourceCodeVersion = (): string =>
 // Optional env vars
 export const getDocumentAttachmentBucketName = (): string | undefined =>
   getOptionalEnv('DOCUMENT_ATTACHMENT_BUCKET_NAME');
-export const getEnableReviewRequired = (): boolean =>
-  getBooleanEnv('ENABLE_REVIEW_REQUIRED');
 export const getSentryDsn = (): string | undefined =>
   getOptionalEnv('SENTRY_DSN');

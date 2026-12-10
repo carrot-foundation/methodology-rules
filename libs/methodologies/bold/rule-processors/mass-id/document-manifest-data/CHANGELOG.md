@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 (2026-12-10)
+
+- fix(shared): match addresses despite split km digits and OCR I/l swaps
+
 ## 1.1.0 (2026-12-09)
 
 - Improve BOLD rule checks and make release retries predictable (#545)

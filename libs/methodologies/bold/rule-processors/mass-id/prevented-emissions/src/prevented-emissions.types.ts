@@ -36,7 +36,6 @@ export type OthersIfOrganicCarbonResolution =
       source: 'author';
     }
   | {
-      reason: 'expired' | 'missing';
       resolved: false;
     };
 

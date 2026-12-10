@@ -136,33 +136,5 @@ export const PREVENTED_EMISSIONS_FINDINGS = defineRuleFindings(
         'Oriente o reciclador a providenciar o laudo de fração de carbono do gerador.',
       title: 'Fração de carbono indisponível',
     },
-    'REVIEW_REQUIRED.OTHERS_IF_ORGANIC_AWAITING_LAUDO': {
-      category: 'METHODOLOGY_REQUIREMENT',
-      defaultOwner: 'RECYCLER',
-      description:
-        'Não há fração de carbono disponível para o código "Others (if organic)"; o cálculo aguarda o laudo.',
-      evidence: [
-        crossValidationEvidence<CarbonFractionCodeEvidence>(
-          'localWasteClassificationId',
-        ),
-      ],
-      guidance:
-        'Oriente o reciclador a enviar o laudo de fração de carbono do gerador.',
-      title: 'Fração de carbono aguardando laudo',
-    },
-    'REVIEW_REQUIRED.OTHERS_IF_ORGANIC_EXPIRED_FRACTION': {
-      category: 'METHODOLOGY_REQUIREMENT',
-      defaultOwner: 'RECYCLER',
-      description:
-        'A fração de carbono registrada para o gerador venceu: o laudo tem validade de 2 anos a partir da análise.',
-      evidence: [
-        crossValidationEvidence<CarbonFractionCodeEvidence>(
-          'localWasteClassificationId',
-        ),
-      ],
-      guidance:
-        'Oriente o reciclador a enviar um novo laudo de fração de carbono do gerador.',
-      title: 'Fração de carbono vencida',
-    },
   },
 );

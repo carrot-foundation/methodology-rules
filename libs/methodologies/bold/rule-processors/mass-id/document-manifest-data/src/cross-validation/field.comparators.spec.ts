@@ -674,6 +674,100 @@ describe('cross-validation field comparators', () => {
     );
 
     it.each([
+      {
+        city: 'ljau',
+        eventCity: 'Ijau',
+        eventNumber: 'S/N',
+        eventStreet: 'ROD BR 100 KM 200,5',
+        extractedAddress: 'BR 100 km 200,5, n° S/N Bairro Industrial',
+        label: 'road prefix, district on one side and OCR l/I swap in the city',
+      },
+      {
+        city: 'Alfa do Sul',
+        eventCity: 'Alfa do Sul',
+        eventNumber: '',
+        eventStreet: 'Est RST 100  KM26 4',
+        extractedAddress: 'RST 100 km 26,40, n° 000',
+        label: 'road prefix, split km digits and placeholder number',
+      },
+    ])(
+      'should match the generator address written differently ($label)',
+      ({ city, eventCity, eventNumber, eventStreet, extractedAddress }) => {
+        const result = compareEntity(
+          stubMtrEntityWithHighAddress(
+            'Fictional Generator',
+            '11.111.111/0001-11',
+            extractedAddress,
+            city,
+            'RS',
+          ),
+          ['Fictional Generator'],
+          '11.111.111/0001-11',
+          entityReasonsWithAddress,
+          stubEventAddress({
+            city: eventCity,
+            countryState: 'RS',
+            number: eventNumber,
+            street: eventStreet,
+          }),
+        );
+
+        expect(hasAddressMismatch(result)).toBe(false);
+      },
+    );
+
+    it.each([
+      {
+        city: 'Ijau',
+        eventStreet: 'Rua Alfa do Rio Verde',
+        extractedAddress: 'Rua A, n° 45',
+        number: '335',
+      },
+      {
+        city: 'Ijau',
+        eventStreet: 'Av. Joao Exemplo',
+        extractedAddress: 'Rua Pedro Modelo n° 2516',
+        number: '171',
+      },
+      {
+        city: 'Ijau',
+        eventStreet: 'ROD BR 100 KM 200,5',
+        extractedAddress: 'BR 100 km 201,5, n° S/N Bairro Industrial',
+        number: 'S/N',
+      },
+      {
+        city: 'Ijal',
+        eventStreet: 'ROD BR 100 KM 200,5',
+        extractedAddress: 'BR 100 km 200,5, n° S/N Bairro Industrial',
+        number: 'S/N',
+      },
+    ])(
+      'should still flag a different generator address ($extractedAddress in $city)',
+      ({ city, eventStreet, extractedAddress, number }) => {
+        const result = compareEntity(
+          stubMtrEntityWithHighAddress(
+            'Fictional Generator',
+            '11.111.111/0001-11',
+            extractedAddress,
+            city,
+            'RS',
+          ),
+          ['Fictional Generator'],
+          '11.111.111/0001-11',
+          entityReasonsWithAddress,
+          stubEventAddress({
+            city: 'Ijau',
+            countryState: 'RS',
+            number,
+            street: eventStreet,
+          }),
+        );
+
+        expect(result.validation.length).toBeGreaterThan(0);
+      },
+    );
+
+    it.each([
       { label: 'blank state', state: '' },
       { label: 'stray non-UF token', state: 'Id' },
     ])(

@@ -20,5 +20,5 @@ export const ruleDefinition = {
   input: PARTICIPANT_ACCREDITATION_DOCUMENT_QUERY_CRITERIA,
   name: 'Document Manifest Data',
   slug: 'document-manifest-data',
-  version: '1.1.0',
+  version: '1.1.1',
 } as const satisfies BaseRuleDefinition<DocumentQueryCriteria>;

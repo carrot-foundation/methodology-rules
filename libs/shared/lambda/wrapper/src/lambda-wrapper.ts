@@ -20,12 +20,6 @@ const mapEventToRuleInput = (event: MethodologyRuleEvent): RuleInput =>
 const mapRuleOutputToLambdaResult = (ruleOutput: RuleOutput): unknown =>
   ruleOutput;
 
-// TODO: remove once Smaug supports REVIEW_REQUIRED
-const toUpstreamCompatibleOutput = (ruleOutput: RuleOutput): RuleOutput =>
-  ruleOutput.resultStatus === 'REVIEW_REQUIRED'
-    ? { ...ruleOutput, resultStatus: 'FAILED' }
-    : ruleOutput;
-
 const setRuleSentryTags = ({
   documentId,
   documentKeyPrefix,
@@ -81,7 +75,7 @@ export const wrapRuleIntoLambdaHandler = (
       const evaluatedOutput = await rule.process(ruleInput);
       const finishedAt = new Date().toISOString();
       const ruleOutput: RuleOutput = {
-        ...toUpstreamCompatibleOutput(evaluatedOutput),
+        ...evaluatedOutput,
         timing: { attemptId, finishedAt, startedAt },
       };
 

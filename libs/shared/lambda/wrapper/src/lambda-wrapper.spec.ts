@@ -93,11 +93,11 @@ describe('wrapRuleIntoLambdaHandler', () => {
     );
   });
 
-  it('should convert REVIEW_REQUIRED to FAILED before reporting and returning', async () => {
+  it('should report and return REVIEW_REQUIRED unchanged', async () => {
     const resultContent = {
       findings: [
         {
-          code: 'example-rule.FAILED.MASS_MISMATCH',
+          code: 'example-rule.REVIEW_REQUIRED.MASS_MISMATCH',
           defaultOwner: 'INTEGRATOR',
         },
       ],
@@ -119,10 +119,7 @@ describe('wrapRuleIntoLambdaHandler', () => {
     const wrapper = wrapRuleIntoLambdaHandler(new Wrapped());
     const result = await wrapper(stubRuleInput(), stubContext(), () => {});
 
-    expect(result).toMatchObject({
-      ...response,
-      resultStatus: 'FAILED' as const,
-    });
+    expect(result).toMatchObject(response);
 
     const request = fetchSpy.mock.calls[0]?.[1];
 
@@ -141,7 +138,7 @@ describe('wrapRuleIntoLambdaHandler', () => {
       }),
     );
     expect(JSON.parse(request.body)).toMatchObject({
-      output: { content: resultContent, status: 'FAILED' },
+      output: { content: resultContent, status: 'REVIEW_REQUIRED' },
       taskToken: response.responseToken,
     });
   });

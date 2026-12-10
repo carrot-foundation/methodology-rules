@@ -151,7 +151,7 @@ describe('PreventedEmissionsProcessor E2E', () => {
     );
   });
 
-  describe('Others (if organic) terminal state and the review-required flag', () => {
+  describe('Others (if organic) without a carbon fraction', () => {
     const wasteCode = '20 01 99';
 
     const runTier3Lambda = async (): Promise<RuleOutput> => {
@@ -231,38 +231,13 @@ describe('PreventedEmissionsProcessor E2E', () => {
       )) as RuleOutput;
     };
 
-    afterEach(() => {
-      vi.unstubAllEnvs();
-    });
-
-    it('reports FAILED with the no-fraction comment when the flag is off', async () => {
+    it('reports FAILED with the no-fraction comment', async () => {
       const response = await runTier3Lambda();
 
       expect(response.resultStatus).toBe('FAILED');
       expect(response.resultComment).toBe(
         RESULT_COMMENTS.failed.OTHERS_IF_ORGANIC_NO_CARBON_FRACTION(wasteCode),
       );
-    });
-
-    it('reports FAILED (downgraded) with the awaiting-laudo comment when the flag is on', async () => {
-      vi.stubEnv('ENABLE_REVIEW_REQUIRED', 'true');
-
-      const response = await runTier3Lambda();
-
-      // The lambda wrapper downgrades REVIEW_REQUIRED to FAILED for Smaug;
-      // the differing comment proves the review-required path was taken.
-      expect(response.resultStatus).toBe('FAILED');
-      expect(response.resultComment).toBe(
-        RESULT_COMMENTS.reviewRequired.OTHERS_IF_ORGANIC_AWAITING_LAUDO(
-          wasteCode,
-        ),
-      );
-      expect(response.resultContent?.['findings']).toEqual([
-        {
-          code: 'prevented-emissions.REVIEW_REQUIRED.OTHERS_IF_ORGANIC_AWAITING_LAUDO',
-          defaultOwner: 'RECYCLER',
-        },
-      ]);
     });
   });
 });
