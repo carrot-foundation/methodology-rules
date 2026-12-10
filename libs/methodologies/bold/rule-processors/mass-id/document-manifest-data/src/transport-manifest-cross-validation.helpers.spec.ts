@@ -7,6 +7,7 @@ import type { BoldDocumentEvent } from '@carrot-fndn/shared/methodologies/bold/t
 
 import { createExtractedEntityWithAddress } from '@carrot-fndn/shared/document-extractor';
 import { createExtractedWasteTypeEntry } from '@carrot-fndn/shared/document-extractor-transport-manifest';
+import { stubDocumentEvent } from '@carrot-fndn/shared/methodologies/bold/testing';
 
 import type { MtrCrossValidation } from './document-manifest-data.result-content.types';
 
@@ -116,6 +117,27 @@ describe('transport-manifest-cross-validation.helpers', () => {
       wasteGeneratorEvent: undefined,
       weighingEvents: [],
     };
+
+    it.each(['AC', 'BR-AC'])(
+      'matches the issue date near midnight in %s',
+      (countryState) => {
+        const result = validateMtrExtractedData(createExtractionResult({}), {
+          ...baseEventData,
+          issueDateAttribute: {
+            isPublic: false,
+            name: 'Issue Date',
+            value: '2024-01-02T03:30:00Z',
+          },
+          recyclerEvent: stubDocumentEvent({
+            address: { countryCode: 'BR', countryState },
+          }),
+        });
+
+        expect(
+          (result.crossValidation as MtrCrossValidation).issueDate.isMatch,
+        ).toBe(true);
+      },
+    );
 
     it('should skip cross-validation when no field was read with high confidence', () => {
       const lowField = { confidence: 'low' as const, parsed: '' as never };

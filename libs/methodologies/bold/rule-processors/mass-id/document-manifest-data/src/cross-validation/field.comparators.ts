@@ -10,6 +10,7 @@ import { isBrazilianStateCode } from '@carrot-fndn/shared/document-extractor';
 import {
   aggressiveNormalize,
   dateDifferenceInDays,
+  getTimezoneFromAddress,
   isAddressMatch,
   isNameMatch,
   isSameCountryState,
@@ -231,7 +232,8 @@ export const compareDateField = (
 export const compareIssueDate = (
   field: ExtractedField<string> | undefined,
   eventIssueDate: string | undefined,
-  timezone: string,
+  countryCode: string | undefined,
+  recyclerAddress: DocumentAddress | undefined,
 ): ComparisonOutput<FieldComparison> =>
   compareDateField(field, eventIssueDate, {
     acceptedWindow: { max: 0, min: 0 },
@@ -244,7 +246,13 @@ export const compareIssueDate = (
         extractedIssueDate: extracted,
       }),
     reviewWindow: { max: 0, min: 0 },
-    timezone,
+    timezone: getTimezoneFromAddress(
+      countryCode ?? 'BR',
+      (recyclerAddress?.countryState ?? '')
+        .trim()
+        .toUpperCase()
+        .replace(/^BR-/u, '') || undefined,
+    ),
   });
 
 const buildEntityNotExtractedReasons = (
