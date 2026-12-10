@@ -8,6 +8,21 @@ import { CdfSinirParser } from './cdf-sinir.parser';
 
 const high = (parsed: string) => ({ confidence: 'high', parsed });
 
+const syntheticWasteRow = (top: number, code: string, quantity: string) => [
+  {
+    boundingBox: { height: 0.02, left: 0.05, top, width: 0.25 },
+    text: `${code} Residuo sintetico`,
+  },
+  {
+    boundingBox: { height: 0.02, left: 0.678, top, width: 0.04 },
+    text: quantity,
+  },
+  {
+    boundingBox: { height: 0.02, left: 0.752, top, width: 0.06 },
+    text: 'kg',
+  },
+];
+
 describe('CdfSinirParser', () => {
   const parser = new CdfSinirParser();
 
@@ -679,6 +694,34 @@ describe('CdfSinirParser', () => {
       expect(second?.description).toBe('Lamas de lavagem');
       expect(second?.quantity).toBe(3.5);
     });
+
+    it.each([
+      { firstTop: 0.32, markers: 'both pages' },
+      { firstTop: 0.32, markers: 'second page only' },
+      { firstTop: 0.8, markers: 'neither page' },
+    ])(
+      'should retain both page rows with PAGE markers on $markers',
+      ({ firstTop, markers }) => {
+        const page = [{ blockType: 'PAGE', text: '' }];
+        const result = parser.parse(
+          stubTextExtractionResultWithBlocks('CDF nº 1/2025', [
+            ...(markers === 'both pages' ? page : []),
+            ...sinirWasteHeaderBlocks,
+            ...syntheticWasteRow(firstTop, '040108', '100'),
+            ...(markers === 'neither page' ? [] : page),
+            ...syntheticWasteRow(0.1, '020301', '200'),
+          ]),
+        );
+
+        expect(result.data.wasteEntries).toMatchObject({
+          confidence: 'high',
+          parsed: [
+            { code: '040108', quantity: 100, unit: 'kg' },
+            { code: '020301', quantity: 200, unit: 'kg' },
+          ],
+        });
+      },
+    );
 
     it('should skip rows with non-code residuo text in bounding-box table', () => {
       const rawText = [
