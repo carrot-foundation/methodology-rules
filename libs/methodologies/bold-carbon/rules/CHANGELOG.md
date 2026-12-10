@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0 (2026-12-10)
+
+### Rule updates
+
+- geolocation-and-address-precision: 1.1.0 → 1.2.0 (minor)
+- prevented-emissions: 1.1.1 → 1.2.0 (minor)
+
 ## 1.1.1 (2026-12-09)
 
 ### Rule updates

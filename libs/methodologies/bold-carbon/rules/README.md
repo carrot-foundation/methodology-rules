@@ -2,7 +2,7 @@
 
 > Methodology Verification Application
 
-[![MvA: v1.1.1](https://img.shields.io/badge/MvA-v1.1.1-blue)](./CHANGELOG.md)
+[![MvA: v1.2.0](https://img.shields.io/badge/MvA-v1.2.0-blue)](./CHANGELOG.md)
 [![MvF: v1.0.2](https://img.shields.io/badge/MvF-v1.0.2-green)](./CHANGELOG.md)
 
 **[Changelog](./CHANGELOG.md)**
@@ -19,7 +19,7 @@
 | 4   | [Participant Accreditations & Verifications Requirements](../../../../apps/methodologies/bold-carbon/rule-processors/mass-id/participant-accreditations-and-verifications-requirements/README.md) | 1.1.0   |
 | 5   | [MassID Qualifications](../../../../apps/methodologies/bold-carbon/rule-processors/mass-id/mass-id-qualifications/README.md)                                                                      | 1.1.0   |
 | 6   | [Local Waste Classification](../../../../apps/methodologies/bold-carbon/rule-processors/mass-id/regional-waste-classification/README.md)                                                          | 1.1.0   |
-| 7   | [Geolocation Precision](../../../../apps/methodologies/bold-carbon/rule-processors/mass-id/geolocation-and-address-precision/README.md)                                                           | 1.1.0   |
+| 7   | [Geolocation Precision](../../../../apps/methodologies/bold-carbon/rule-processors/mass-id/geolocation-and-address-precision/README.md)                                                           | 1.2.0   |
 | 8   | [Waste Origin Identification](../../../../apps/methodologies/bold-carbon/rule-processors/mass-id/waste-origin-identification/README.md)                                                           | 1.1.0   |
 | 9   | [Hauler Identification](../../../../apps/methodologies/bold-carbon/rule-processors/mass-id/hauler-identification/README.md)                                                                       | 1.1.0   |
 | 10  | [Vehicle Identification](../../../../apps/methodologies/bold-carbon/rule-processors/mass-id/vehicle-identification/README.md)                                                                     | 1.1.0   |
@@ -32,7 +32,7 @@
 | 17  | [Mass Sorting](../../../../apps/methodologies/bold-carbon/rule-processors/mass-id/mass-id-sorting/README.md)                                                                                      | 1.1.0   |
 | 18  | [Composting Cycle Timeframe](../../../../apps/methodologies/bold-carbon/rule-processors/mass-id/composting-cycle-timeframe/README.md)                                                             | 1.1.0   |
 | 19  | [Document Manifest Data](../../../../apps/methodologies/bold-carbon/rule-processors/mass-id/recycling-manifest-data/README.md)                                                                    | 1.1.0   |
-| 20  | [Prevented Emissions](../../../../apps/methodologies/bold-carbon/rule-processors/mass-id/prevented-emissions/README.md)                                                                           | 1.1.1   |
+| 20  | [Prevented Emissions](../../../../apps/methodologies/bold-carbon/rule-processors/mass-id/prevented-emissions/README.md)                                                                           | 1.2.0   |
 
 ## License
 

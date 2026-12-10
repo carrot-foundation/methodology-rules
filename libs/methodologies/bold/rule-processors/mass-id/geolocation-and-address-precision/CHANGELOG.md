@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 (2026-12-10)
+
+- fix(rule): read GPS exceptions from the recycler's linked accreditation
+- feat(rule): report REVIEW_REQUIRED to the audit API
+
 ## 1.1.0 (2026-12-09)
 
 - fix(rule): compare the address state in normalized form
