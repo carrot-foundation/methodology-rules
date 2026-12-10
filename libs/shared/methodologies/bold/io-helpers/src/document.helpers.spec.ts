@@ -1,3 +1,4 @@
+import { NoSuchKey } from '@aws-sdk/client-s3';
 import {
   type DocumentEntity,
   type DocumentLoaderService,
@@ -5,7 +6,9 @@ import {
 import { stubDocumentEntity } from '@carrot-fndn/shared/document/loader/stubs';
 import { stubDocument } from '@carrot-fndn/shared/methodologies/bold/testing';
 import { type BoldDocument } from '@carrot-fndn/shared/methodologies/bold/types';
+import { InvalidS3ObjectJsonError } from '@carrot-fndn/shared/s3-bucket';
 import { faker } from '@faker-js/faker';
+import { ZodError } from 'zod';
 
 import { loadDocument } from './document.helpers';
 
@@ -56,17 +59,49 @@ describe('Document Helpers', () => {
       expect(result).toEqual(document);
     });
 
-    it('should return undefined when document loading throws an error', async () => {
-      const key = faker.string.uuid();
+    it.each([
+      new Error('Storage request timed out'),
+      new Error('Storage read failed', {
+        cause: new SyntaxError('Unable to decode storage response'),
+      }),
+      'Unexpected document storage error',
+    ])(
+      'should propagate unexpected document loader errors (%s)',
+      async (error) => {
+        vi.spyOn(loaderService, 'load').mockRejectedValueOnce(error);
 
+        await expect(loadDocument(loaderService, 'test-document')).rejects.toBe(
+          error,
+        );
+      },
+    );
+
+    it('should recognize a malformed document error from the loader directly', async () => {
       vi.spyOn(loaderService, 'load').mockRejectedValueOnce(
-        new Error('Not found document for Parent Document Key'),
+        new InvalidS3ObjectJsonError(new SyntaxError('Malformed JSON')),
       );
 
-      const result = await loadDocument(loaderService, key);
-
-      expect(result).toBe(undefined);
+      await expect(
+        loadDocument(loaderService, 'test-document'),
+      ).resolves.toBeUndefined();
     });
+
+    it.each([
+      new NoSuchKey({ $metadata: {}, message: 'Document key does not exist' }),
+      new InvalidS3ObjectJsonError(new SyntaxError('Malformed JSON')),
+      new ZodError([]),
+    ])(
+      'should return undefined when the document is missing or malformed (%s)',
+      async (cause) => {
+        vi.spyOn(loaderService, 'load').mockRejectedValueOnce(
+          new Error('Unable to load document', { cause }),
+        );
+
+        await expect(
+          loadDocument(loaderService, 'test-document'),
+        ).resolves.toBeUndefined();
+      },
+    );
 
     it('should accept null address fields and normalize them to undefined', async () => {
       const key = faker.string.uuid();

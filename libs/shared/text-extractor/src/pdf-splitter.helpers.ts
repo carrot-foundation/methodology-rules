@@ -1,11 +1,23 @@
 import { logger } from '@carrot-fndn/shared/helpers';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, type PDFPage } from 'pdf-lib';
+
+import { UnreadableDocumentError } from './text-extraction.errors';
 
 export const splitPdfPages = async (
   pdfBytes: Uint8Array,
 ): Promise<Uint8Array[]> => {
-  const sourceDocument = await PDFDocument.load(pdfBytes);
-  const pageCount = sourceDocument.getPageCount();
+  let sourceDocument: PDFDocument;
+  let pageCount: number;
+
+  try {
+    sourceDocument = await PDFDocument.load(pdfBytes);
+    pageCount = sourceDocument.getPageCount();
+  } catch (error) {
+    throw new UnreadableDocumentError(
+      'Unable to read PDF for text extraction',
+      { cause: error },
+    );
+  }
 
   logger.info(`Splitting PDF into ${pageCount} individual pages`);
 
@@ -13,9 +25,17 @@ export const splitPdfPages = async (
 
   for (let index = 0; index < pageCount; index++) {
     const singlePageDocument = await PDFDocument.create();
-    const [copiedPage] = await singlePageDocument.copyPages(sourceDocument, [
-      index,
-    ]);
+    let copiedPage: PDFPage | undefined;
+
+    try {
+      [copiedPage] = await singlePageDocument.copyPages(sourceDocument, [
+        index,
+      ]);
+    } catch (error) {
+      throw new UnreadableDocumentError('Unable to copy source PDF page', {
+        cause: error,
+      });
+    }
 
     /* v8 ignore next -- defensive: copyPages always returns requested pages */
     if (!copiedPage) {

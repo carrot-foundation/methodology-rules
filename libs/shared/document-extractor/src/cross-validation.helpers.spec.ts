@@ -295,11 +295,12 @@ describe('crossValidateAttachments', () => {
     );
   });
 
-  it('should fail when extraction errors occur', async () => {
-    const extractor = createMockExtractor(
-      undefined,
-      new Error('Extraction failed'),
-    );
+  it('should record a finding when OCR cannot read the document', async () => {
+    const error = new Error('Extraction failed');
+
+    error.name = 'BadDocumentException';
+
+    const extractor = createMockExtractor(undefined, error);
     const config = createConfig();
     const inputs: CrossValidationInput<TestEventData>[] = [
       {
@@ -320,6 +321,24 @@ describe('crossValidateAttachments', () => {
           'Document extraction failed for attachment att-1: Extraction failed',
       },
     ]);
+  });
+
+  it('should propagate OCR throttling instead of recording a finding', async () => {
+    const error = new Error('OCR request throttled');
+
+    error.name = 'ThrottlingException';
+
+    const extractor = createMockExtractor(undefined, error);
+    const inputs: CrossValidationInput<TestEventData>[] = [
+      {
+        attachmentInfo: createAttachmentInfo('att-1'),
+        eventData: createEventData('CDF', 'expected'),
+      },
+    ];
+
+    await expect(
+      crossValidateAttachments(inputs, createConfig(), extractor),
+    ).rejects.toBe(error);
   });
 
   it('should fail with a layout not recognized reason when no layout matches the document', async () => {
@@ -345,7 +364,7 @@ describe('crossValidateAttachments', () => {
     ]);
   });
 
-  it('should fail with unknown error for non-Error exceptions', async () => {
+  it('should propagate non-Error exceptions', async () => {
     const extractor = createMockExtractor();
 
     vi.mocked(
@@ -359,9 +378,9 @@ describe('crossValidateAttachments', () => {
       },
     ];
 
-    const result = await crossValidateAttachments(inputs, config, extractor);
-
-    expect(result.failMessages[0]).toContain('Unknown error');
+    await expect(
+      crossValidateAttachments(inputs, config, extractor),
+    ).rejects.toBe('string error');
   });
 
   it('should record the low-confidence fields of every attachment once in crossValidation', async () => {
@@ -650,9 +669,13 @@ describe('crossValidateAttachments', () => {
     expect(result.failMessages).toEqual(['Tax ID mismatch']);
   });
 
-  it('should continue processing after extraction error', async () => {
+  it('should continue processing after an unreadable document', async () => {
     const extractionOutput = createExtractionOutput();
     const extractor = createMockExtractor(extractionOutput);
+    const error = new Error('First extraction failed');
+
+    error.name = 'BadDocumentException';
+
     let callCount = 0;
 
     vi.mocked(
@@ -661,7 +684,7 @@ describe('crossValidateAttachments', () => {
       callCount++;
 
       if (callCount === 1) {
-        return Promise.reject(new Error('First extraction failed'));
+        return Promise.reject(error);
       }
 
       return Promise.resolve(extractionOutput);

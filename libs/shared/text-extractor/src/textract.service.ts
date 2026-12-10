@@ -15,6 +15,10 @@ import type {
 import { splitPdfPages } from './pdf-splitter.helpers';
 import { downloadS3Object } from './s3-object.helpers';
 import {
+  getUnreadableDocumentError,
+  UnreadableDocumentError,
+} from './text-extraction.errors';
+import {
   assertTextExtractionInput,
   assertTextExtractionResultRawText,
 } from './text-extractor.validators';
@@ -85,7 +89,7 @@ export class TextractService {
       const response = await this.textractClient.send(command);
 
       if (!response.Blocks) {
-        throw new Error('No blocks returned from Textract');
+        throw new UnreadableDocumentError('No blocks returned from Textract');
       }
 
       const rawText = this.extractRawText(response.Blocks);
@@ -138,7 +142,7 @@ export class TextractService {
       const response = await this.textractClient.send(command);
 
       if (!response.Blocks) {
-        throw new Error('No blocks returned from Textract');
+        throw new UnreadableDocumentError('No blocks returned from Textract');
       }
 
       const rawText = this.extractRawText(response.Blocks);
@@ -183,7 +187,9 @@ export class TextractService {
       .trim();
 
     if (text.length === 0) {
-      throw new Error('No LINE blocks returned from Textract');
+      throw new UnreadableDocumentError(
+        'No LINE blocks returned from Textract',
+      );
     }
 
     return assertTextExtractionResultRawText(text);
@@ -194,7 +200,7 @@ export class TextractService {
   ): Promise<TextExtractionResult> {
     const pages = await splitPdfPages(pdfBytes);
 
-    const pageResults = await Promise.all(
+    const pageResults = await Promise.allSettled(
       pages.map(async (pageBytes, index) => {
         logger.debug(`Extracting text from page ${index + 1}/${pages.length}`);
 
@@ -208,7 +214,29 @@ export class TextractService {
       }),
     );
 
-    const allBlocks = pageResults.flat();
+    const successfulPages: Block[][] = [];
+    let unreadablePageError: Error | undefined;
+
+    for (const result of pageResults) {
+      if (result.status === 'fulfilled') {
+        successfulPages.push(result.value);
+      } else {
+        const error: unknown = result.reason;
+        const unreadableError = getUnreadableDocumentError(error);
+
+        if (!unreadableError) {
+          throw error;
+        }
+
+        unreadablePageError ??= unreadableError;
+      }
+    }
+
+    if (unreadablePageError) {
+      throw unreadablePageError;
+    }
+
+    const allBlocks = successfulPages.flat();
 
     logger.info(
       `Extracted ${allBlocks.length} blocks from ${pages.length} pages using parallel sync`,
