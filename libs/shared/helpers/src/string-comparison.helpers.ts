@@ -532,6 +532,21 @@ const dropUnmatchedStreetType = (
   }
 };
 
+// Swapping "rua" for "avenida" is a clerical slip: when both sides lead with different street types, neither counts.
+const dropConflictingStreetTypes = (
+  tokensA: string[],
+  tokensB: string[],
+): void => {
+  if (
+    tokensA[0] !== tokensB[0] &&
+    STREET_TYPES.has(tokensA[0]!) &&
+    STREET_TYPES.has(tokensB[0]!)
+  ) {
+    tokensA.shift();
+    tokensB.shift();
+  }
+};
+
 // With a km marker on either side, a leading "rua", "estrada" or "rodovia" names the same road.
 const alignHighwayStreetTypes = (
   tokensA: string[],
@@ -640,6 +655,7 @@ const matchAddresses = (
     streetSegmentTokens(a),
     streetSegmentTokens(b),
   );
+  dropConflictingStreetTypes(tokensA, tokensB);
 
   const normalizedA = tokensA.join(' ');
   const normalizedB = tokensB.join(' ');
