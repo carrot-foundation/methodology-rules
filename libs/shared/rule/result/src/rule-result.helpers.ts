@@ -15,6 +15,7 @@ import {
 import {
   formatHttpStatus,
   isNonEmptyArray,
+  isObject,
   logger,
 } from '@carrot-fndn/shared/helpers';
 import {
@@ -37,12 +38,14 @@ const BASE_REPORT_RETRY_DELAY_MS = 1000;
 const REPORT_TIME_MARGIN_MS = 5000;
 // leaves room for the failure log and Sentry's 2 s flush before the Lambda deadline
 const REPORT_ABORT_RESERVE_MS = 3000;
-const MIN_REPORT_ATTEMPT_MS = REPORT_TIME_MARGIN_MS - REPORT_ABORT_RESERVE_MS;
+// Allow for slow responses observed when the audit API is under load.
+const MIN_REPORT_ATTEMPT_MS = 8000;
 
 interface ReportFailure {
   error: unknown;
   retryable: boolean;
   status?: number;
+  timedOut?: boolean;
 }
 
 export const mapRuleOutputToPostProcessInput = (
@@ -106,6 +109,7 @@ export const signRequest = async (
 
 const sendRuleResults = async (
   ruleOutput: RuleOutput,
+  hasTimedOut: boolean,
   getAttemptBudgetMs: () => number,
 ): Promise<ReportFailure | undefined> => {
   const request = await signRequest({
@@ -113,7 +117,13 @@ const sendRuleResults = async (
     method: 'POST',
     url: new URL(ruleOutput.responseUrl),
   });
-  const signal = AbortSignal.timeout(getAttemptBudgetMs());
+  const attemptBudgetMs = getAttemptBudgetMs();
+
+  if (attemptBudgetMs === 0) {
+    throw new Error('No time remains to report rule results');
+  }
+
+  const signal = AbortSignal.timeout(attemptBudgetMs);
 
   try {
     const response = await fetch(ruleOutput.responseUrl, {
@@ -125,7 +135,28 @@ const sendRuleResults = async (
       return undefined;
     }
 
-    await response.body?.cancel();
+    if (response.status === 409 && hasTimedOut) {
+      const responseText = await response.text();
+      let body: unknown;
+
+      try {
+        body = JSON.parse(responseText);
+      } catch {
+        // An unreadable JSON payload still falls through to the HTTP error.
+      }
+
+      if (isObject(body) && body['error'] === 'EXECUTION_TERMINAL') {
+        // The API cannot accept a result once the execution is terminal.
+        logger.warn(
+          { status: response.status },
+          'Rule results callback found a terminal execution after an earlier attempt timed out',
+        );
+
+        return undefined;
+      }
+    } else {
+      await response.body?.cancel();
+    }
 
     return {
       error: new Error(
@@ -135,11 +166,12 @@ const sendRuleResults = async (
       status: response.status,
     };
   } catch (error) {
+    const timedOut = signal.aborted && error === signal.reason;
+
     return {
       error,
-      retryable:
-        error instanceof TypeError ||
-        (signal.aborted && error === signal.reason),
+      retryable: error instanceof TypeError || timedOut,
+      timedOut,
     };
   }
 };
@@ -149,6 +181,7 @@ export const reportRuleResults = async (
   context: Pick<Context, 'getRemainingTimeInMillis'>,
 ): Promise<void> => {
   RuleOutputSchema.parse(ruleOutput);
+  let hasTimedOut = false;
 
   try {
     for (let attempt = 1; ; attempt += 1) {
@@ -157,23 +190,27 @@ export const reportRuleResults = async (
         attemptsLeft > 1
           ? randomInt(BASE_REPORT_RETRY_DELAY_MS * 2 ** (attempt - 1))
           : 0;
-      const failure = await sendRuleResults(ruleOutput, () => {
+      const failure = await sendRuleResults(ruleOutput, hasTimedOut, () => {
         const remainingMs = context.getRemainingTimeInMillis();
         const callbackTimeMs = Math.max(
           0,
           remainingMs - REPORT_ABORT_RESERVE_MS,
         );
-        const retryWindowMs = remainingMs - REPORT_TIME_MARGIN_MS - delayMs;
+        const timeAfterBackoffMs = callbackTimeMs - delayMs;
 
-        // Only reserve a retry when this attempt can use the same minimum transport
-        // window that the retry gate guarantees for the next attempt.
-        if (attemptsLeft === 1 || retryWindowMs < MIN_REPORT_ATTEMPT_MS) {
+        // Give a slow response longer after a timeout. Reserve a retry only
+        // when two viable attempts can fit.
+        if (
+          hasTimedOut ||
+          attemptsLeft === 1 ||
+          timeAfterBackoffMs < 2 * MIN_REPORT_ATTEMPT_MS
+        ) {
           return callbackTimeMs;
         }
 
         return Math.max(
           MIN_REPORT_ATTEMPT_MS,
-          Math.ceil(retryWindowMs / attemptsLeft),
+          Math.ceil(timeAfterBackoffMs / attemptsLeft),
         );
       });
 
@@ -188,6 +225,8 @@ export const reportRuleResults = async (
       ) {
         throw failure.error;
       }
+
+      hasTimedOut ||= failure.timedOut === true;
 
       logger.warn(
         { attempt, delayMs, err: failure.error, status: failure.status },

@@ -501,9 +501,9 @@ describe('reportRuleResults', () => {
         });
 
       it.each([
-        [12_000, 999],
-        [7500, 500],
-        [7501, 500],
+        [28_000, 999],
+        [19_500, 500],
+        [19_501, 500],
       ])(
         'should retry a stalled first callback with %i ms remaining and %i ms backoff',
         async (remainingMs, backoffMs) => {
@@ -528,22 +528,57 @@ describe('reportRuleResults', () => {
       );
 
       it.each([
-        { backoffMs: 0, remainingMs: 5500, responseMs: 500, signingDelayMs: 0 },
         {
+          attempts: 1,
+          backoffMs: 0,
+          remainingMs: 5500,
+          responseMs: 500,
+          signingDelayMs: 0,
+        },
+        {
+          attempts: 1,
+          backoffMs: 0,
+          remainingMs: 12_000,
+          responseMs: 7600,
+          signingDelayMs: 0,
+        },
+        {
+          attempts: 1,
+          backoffMs: 999,
+          remainingMs: 28_000,
+          responseMs: 7600,
+          signingDelayMs: 0,
+        },
+        {
+          attempts: 2,
+          backoffMs: 999,
+          remainingMs: 30_000,
+          responseMs: 11_000,
+          signingDelayMs: 0,
+        },
+        {
+          attempts: 1,
           backoffMs: 999,
           remainingMs: 6001,
           responseMs: 20,
           signingDelayMs: 0,
         },
         {
+          attempts: 1,
           backoffMs: 999,
           remainingMs: 9000,
           responseMs: 20,
           signingDelayMs: 2200,
         },
       ])(
-        'should accept a $responseMs ms first callback with $remainingMs ms remaining and $signingDelayMs ms signing',
-        async ({ backoffMs, remainingMs, responseMs, signingDelayMs }) => {
+        'should accept a $responseMs ms callback response in $attempts attempts with $remainingMs ms remaining and $signingDelayMs ms signing',
+        async ({
+          attempts,
+          backoffMs,
+          remainingMs,
+          responseMs,
+          signingDelayMs,
+        }) => {
           deadline = Date.now() + remainingMs;
           vi.mocked(randomInt).mockImplementationOnce(() => backoffMs);
           vi.mocked(provideSmaugApiCredentials).mockReturnValueOnce(
@@ -577,28 +612,122 @@ describe('reportRuleResults', () => {
             vi.advanceTimersByTimeAsync(remainingMs),
           ]);
 
-          expect(fetchSpy).toHaveBeenCalledOnce();
+          expect(fetchSpy).toHaveBeenCalledTimes(attempts);
         },
       );
 
-      it('should preserve the deadline reserve when every attempt stalls', async () => {
-        deadline = Date.now() + 60_000;
+      it.each([
+        { code: 'EXECUTION_TERMINAL', expectedSuccess: true },
+        { code: 'EXECUTION_BINDING_MISMATCH', expectedSuccess: false },
+        { code: 'non-JSON response', expectedSuccess: false },
+      ])(
+        'should handle a $code conflict after a callback times out',
+        async ({ code, expectedSuccess }) => {
+          deadline = Date.now() + 28_000;
+          vi.mocked(randomInt).mockImplementationOnce(() => 999);
+          const fetchSpy = vi
+            .spyOn(globalThis, 'fetch')
+            .mockImplementationOnce(stallUntilAborted)
+            .mockResolvedValueOnce(
+              new Response(
+                code === 'non-JSON response'
+                  ? code
+                  : JSON.stringify({ error: code }),
+                { status: 409 },
+              ),
+            );
+          const report = reportRuleResults(stubReportableRuleOutput(), {
+            getRemainingTimeInMillis: () => deadline - Date.now(),
+          });
+          const [result] = await Promise.allSettled([
+            report,
+            vi.advanceTimersByTimeAsync(28_000),
+          ]);
+
+          expect(result).toEqual(
+            expectedSuccess
+              ? { status: 'fulfilled', value: undefined }
+              : {
+                  reason: expect.objectContaining({
+                    message: 'Failed to report rule results: status 409',
+                  }),
+                  status: 'rejected',
+                },
+          );
+          expect(fetchSpy).toHaveBeenCalledTimes(2);
+          expect(vi.mocked(logger.warn).mock.calls[1]).toEqual(
+            expectedSuccess
+              ? [
+                  { status: 409 },
+                  'Rule results callback found a terminal execution after an earlier attempt timed out',
+                ]
+              : undefined,
+          );
+        },
+      );
+
+      it('should retry a network failure reading a conflict after a timeout', async () => {
+        deadline = Date.now() + 28_000;
+        vi.mocked(randomInt).mockImplementationOnce(() => 999);
+        const error = new TypeError('Callback response stream failed');
+        const body = new ReadableStream({
+          start: (controller) => controller.error(error),
+        });
         const fetchSpy = vi
           .spyOn(globalThis, 'fetch')
-          .mockImplementation(stallUntilAborted);
-
+          .mockImplementationOnce(stallUntilAborted)
+          .mockResolvedValueOnce(new Response(body, { status: 409 }))
+          .mockResolvedValueOnce(new Response());
         const report = reportRuleResults(stubReportableRuleOutput(), {
           getRemainingTimeInMillis: () => deadline - Date.now(),
         });
 
         await Promise.all([
-          expect(report).rejects.toHaveProperty('name', 'TimeoutError'),
-          vi.advanceTimersByTimeAsync(60_000),
+          expect(report).resolves.toBeUndefined(),
+          vi.advanceTimersByTimeAsync(28_000),
         ]);
 
-        expect(fetchSpy).toHaveBeenCalledTimes(4);
-        expect(remainingOnAbort).toBe(3000);
+        expect(fetchSpy).toHaveBeenCalledTimes(3);
+        expect(logger.warn).toHaveBeenCalledWith(
+          expect.objectContaining({ attempt: 2, err: error }),
+          'Retrying rule results report',
+        );
       });
+
+      it.each([
+        { attempts: 1, remainingMs: 21_499, signingDelayMs: 2000 },
+        { attempts: 2, remainingMs: 60_000, signingDelayMs: 0 },
+      ])(
+        'should preserve the deadline reserve with $attempts stalled attempts and $signingDelayMs ms signing',
+        async ({ attempts, remainingMs, signingDelayMs }) => {
+          deadline = Date.now() + remainingMs;
+          vi.mocked(randomInt).mockImplementationOnce(() => 500);
+          vi.mocked(provideSmaugApiCredentials).mockReturnValueOnce(
+            () =>
+              new Promise((resolve) => {
+                setTimeout(
+                  () => resolve(provideStubSmaugCredentials()),
+                  signingDelayMs,
+                );
+              }),
+          );
+          const fetchSpy = vi
+            .spyOn(globalThis, 'fetch')
+            .mockImplementation(stallUntilAborted);
+
+          const report = reportRuleResults(stubReportableRuleOutput(), {
+            getRemainingTimeInMillis: () => deadline - Date.now(),
+          });
+
+          await Promise.all([
+            expect(report).rejects.toHaveProperty('name', 'TimeoutError'),
+            vi.advanceTimersByTimeAsync(remainingMs),
+          ]);
+
+          expect(fetchSpy).toHaveBeenCalledTimes(attempts);
+          expect(remainingOnAbort).toBe(3000);
+        },
+      );
     });
 
     it.each([408, 425, 429, 500, 502, 503, 504])(
@@ -642,17 +771,47 @@ describe('reportRuleResults', () => {
       );
     });
 
-    it.each([400, 401, 403, 404])('should not retry on %i', async (status) => {
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-        new Response(undefined, { status }),
-      );
+    it('should reject a terminal conflict after a retry without a timeout', async () => {
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(new Response(undefined, { status: 503 }))
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ error: 'EXECUTION_TERMINAL' }), {
+            status: 409,
+          }),
+        );
+      const report = reportRuleResults(stubReportableRuleOutput(), ampleTime);
 
-      await expect(
-        reportRuleResults(stubReportableRuleOutput(), ampleTime),
-      ).rejects.toThrow(`Failed to report rule results: status ${status}`);
-      expect(fetch).toHaveBeenCalledTimes(1);
-      expect(logger.warn).not.toHaveBeenCalled();
+      await Promise.all([
+        expect(report).rejects.toThrow(
+          'Failed to report rule results: status 409',
+        ),
+        vi.runAllTimersAsync(),
+      ]);
+
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ attempt: 1, status: 503 }),
+        'Retrying rule results report',
+      );
     });
+
+    it.each([400, 401, 403, 404, 409])(
+      'should not retry on %i',
+      async (status) => {
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+          new Response(JSON.stringify({ error: 'EXECUTION_TERMINAL' }), {
+            status,
+          }),
+        );
+
+        await expect(
+          reportRuleResults(stubReportableRuleOutput(), ampleTime),
+        ).rejects.toThrow(`Failed to report rule results: status ${status}`);
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(logger.warn).not.toHaveBeenCalled();
+      },
+    );
 
     it('should give up after the attempt cap and throw the last error', async () => {
       vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
@@ -718,10 +877,9 @@ describe('reportRuleResults', () => {
       );
     });
 
-    it('should schedule a zero-delay abort when the deadline reserve is already spent', async () => {
-      const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
-
-      vi.spyOn(globalThis, 'fetch')
+    it('should skip the callback when signing leaves no transport budget', async () => {
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
         .mockResolvedValueOnce(new Response(undefined, { status: 503 }))
         .mockResolvedValueOnce(new Response());
 
@@ -733,10 +891,14 @@ describe('reportRuleResults', () => {
           .mockReturnValue(1000),
       });
 
-      await vi.runAllTimersAsync();
-      await report;
+      await Promise.all([
+        expect(report).rejects.toThrow(
+          'No time remains to report rule results',
+        ),
+        vi.runAllTimersAsync(),
+      ]);
 
-      expect(timeoutSpy).toHaveBeenCalledWith(0);
+      expect(fetchSpy).toHaveBeenCalledOnce();
     });
 
     it('should sign the request again on every attempt', async () => {
