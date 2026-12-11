@@ -162,7 +162,15 @@ describe('extract command', () => {
 
         await saveCachedResult(fixture.cacheDirectory, key, ocr);
       } else {
-        fixture.extractText.mockResolvedValueOnce(ocr);
+        const replacement = await stubPdfWithLines(
+          [...lines, 'Data de Emissao: 16/03/2024'].map((text) => ({ text })),
+        );
+
+        fixture.extractText.mockImplementationOnce(async () => {
+          await writeFile(filePath, replacement);
+
+          return ocr;
+        });
       }
 
       fixture.extractS3Text.mockResolvedValueOnce(ocr);
@@ -203,19 +211,27 @@ describe('extract command', () => {
   ])(
     'keeps the configured S3 extractor when the CLI cache is $cache',
     async ({ cache, reads, writes }) => {
+      registerParser('transportManifest', 'mtr-sinfat', MtrSinfatParser);
+      const readTextLayer = vi
+        .spyOn(pdfTextLayerExtractor, 'extractText')
+        .mockRejectedValue(new Error('unexpected S3 PDF read'));
+
       fixture.extractS3Text.mockResolvedValueOnce(s3Text);
 
       await handleExtract(['s3://example-bucket/source.pdf'], {
         ...options,
         cache,
+        documentType: 'transportManifest',
+        layout: 'mtr-sinfat',
       });
 
-      expect(process.exitCode).toBeUndefined();
+      expect(process.exitCode).toBe(2);
       expect(fixture.extractS3Text).toHaveBeenCalledWith({
         s3Bucket: 'example-bucket',
         s3Key: 'source.pdf',
       });
       expect(fixture.extractText).not.toHaveBeenCalled();
+      expect(readTextLayer).not.toHaveBeenCalled();
       expect(loadCachedResult).toHaveBeenCalledTimes(reads);
       expect(
         vi.mocked(saveCachedResult).mock.calls.map(([, hash, result]) => ({
@@ -250,7 +266,10 @@ describe('extract command', () => {
     );
 
     expect(process.exitCode).toBeUndefined();
-    expect(fixture.extractText).toHaveBeenCalledWith({ filePath });
+    expect(fixture.extractText).toHaveBeenCalledWith(
+      { filePath },
+      Buffer.from('fresh'),
+    );
     expect(loadCachedResult).not.toHaveBeenCalled();
     expect(saveCachedResult).not.toHaveBeenCalled();
   });

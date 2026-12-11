@@ -35,6 +35,16 @@ import { promptForDocumentType, promptForFilePath } from './extract.prompts';
 const LOGS_DIR = path.resolve(__dirname, '../../logs');
 const CACHE_DIR = path.resolve(__dirname, '../../data/cache');
 
+const createCliDocumentExtractor = (localFileBytes: Uint8Array | undefined) =>
+  createDocumentExtractor(
+    textExtractor,
+    // Only local inputs have a byte snapshot to bind OCR and text-layer reads.
+    localFileBytes && {
+      extractText: (input) =>
+        pdfTextLayerExtractor.extractText(input, localFileBytes),
+    },
+  );
+
 interface ExtractOptions {
   cache?: boolean | undefined;
   concurrency: number;
@@ -262,13 +272,6 @@ export const handleExtract = async (
 
   const { concurrency } = options;
   const cacheEnabled = options.cache !== false;
-  const cliTextExtractor = {
-    extractText: (input: Parameters<typeof textExtractor.extractText>[0]) => {
-      const extractor = input.s3Bucket ? textExtractor : uncachedTextExtractor;
-
-      return extractor.extractText(input);
-    },
-  };
   const isBatch = resolvedPaths.length > 1;
 
   const processSingleFile = async (filePath: string): Promise<FileSuccess> => {
@@ -277,10 +280,9 @@ export const handleExtract = async (
       ? { s3Bucket: s3Uri.bucket, s3Key: s3Uri.key }
       : { filePath };
 
-    const localFileBytes =
-      cacheEnabled && !s3Uri ? await readFile(filePath) : undefined;
+    const localFileBytes = s3Uri ? undefined : await readFile(filePath);
     let cacheKey: string | undefined;
-    if (localFileBytes) {
+    if (cacheEnabled && localFileBytes) {
       cacheKey = await computeLocalFileCacheKey(localFileBytes);
     } else if (cacheEnabled && s3Uri) {
       cacheKey = computeStringHash(`s3://${s3Uri.bucket}/${s3Uri.key}`);
@@ -307,11 +309,7 @@ export const handleExtract = async (
           )
         : undefined);
 
-    const documentExtractor = createDocumentExtractor(cliTextExtractor, {
-      // Match the PDF text layer to the same snapshot used for cached OCR.
-      extractText: (input) =>
-        pdfTextLayerExtractor.extractText(input, localFileBytes),
-    });
+    const documentExtractor = createCliDocumentExtractor(localFileBytes);
     const result = await documentExtractor.extract(textExtractionInput, {
       documentType,
       layouts,
