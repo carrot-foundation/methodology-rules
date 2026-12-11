@@ -14,57 +14,26 @@ export class AwsHttpService {
     url: Uri,
     dto: DTO,
   ): Promise<Response> {
-    return this.request<Response, DTO>('POST', url, dto);
-  }
-
-  private async request<Response, DTO extends Body = AnyObject>(
-    method: 'POST' | 'PUT',
-    url: Uri,
-    dto: DTO,
-  ): Promise<Response> {
     try {
-      const { headers, ...signedRequest } = await this.signRequest({
-        dto,
-        method,
-        url,
-      });
+      const { headers, ...signedRequest } = await signRequest(
+        { body: dto, method: 'POST', url: new URL(url) },
+        getAwsRegion(),
+      );
 
       const { data } = await this.httpService.request<Response>({
         data: signedRequest.body as unknown,
         headers,
-        method,
+        method: 'POST',
         url,
       });
 
       return data;
     } catch (error) {
       if (error instanceof Error) {
-        throw new TypeError(
-          `AWS HTTP ${method} request failed: ${error.message}`,
-        );
+        throw new TypeError(`AWS HTTP POST request failed: ${error.message}`);
       }
 
       throw error;
     }
-  }
-
-  private async signRequest({
-    dto,
-    method,
-    url,
-  }: {
-    dto: Body;
-    method: 'GET' | 'POST' | 'PUT';
-    url: Uri;
-  }) {
-    return signRequest(
-      {
-        body: method === 'GET' ? undefined : dto,
-        method,
-        query: method === 'GET' ? dto : undefined,
-        url: new URL(url),
-      },
-      getAwsRegion(),
-    );
   }
 }
