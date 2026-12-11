@@ -81,8 +81,12 @@ jobs:
       - name: Derive appropriate SHAs for Nx affected
         uses: nrwl/nx-set-shas@76907e7e5d3cd17ddb5e2b123389f054bffcdd03 # v4.0.4
 
-      - name: Test affected project output handling
-        run: node --test scripts/tests/resolve-affected-projects.test.cjs scripts/tests/upload-processor-coverage.test.cjs
+      - name: Test affected project output handling and waste catalog updater
+        run: >-
+          node --test
+          scripts/tests/resolve-affected-projects.test.cjs
+          scripts/tests/upload-processor-coverage.test.cjs
+          tools/update-waste-classification.test.cjs
 
       - id: affected
         run: node scripts/resolve-affected-projects.cjs --base "$NX_BASE" --head "$NX_HEAD" --github-output
