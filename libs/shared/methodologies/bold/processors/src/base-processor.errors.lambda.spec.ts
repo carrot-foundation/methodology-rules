@@ -56,7 +56,7 @@ describe('Lambda processor exception reporting', () => {
     events.length = 0;
     vi.clearAllMocks();
     vi.stubEnv('NODE_ENV', 'production');
-    vi.stubEnv('SENTRY_DSN', 'https://test@example.invalid/1');
+    vi.stubEnv('SENTRY_DSN', 'https://0@o0.ingest.sentry.io/0');
     vi.spyOn(Sentry.AWSLambda, 'init').mockImplementation((options) => {
       initialize({
         ...options,
