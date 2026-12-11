@@ -92,7 +92,6 @@ interface KilometerMarkers {
   hasCompactStretch: boolean;
   invalid: boolean;
   isRange: boolean;
-  isWholeKilometer: boolean;
   kilometers: string[];
   value: string;
 }
@@ -102,7 +101,6 @@ const normalizeKilometerMarkers = (address: string): KilometerMarkers => {
   const distances: string[] = [];
   const kilometerParts: string[] = [];
   const invalidMarkers: string[] = [];
-  let hasFraction = false;
   const normalized = value.replaceAll(
     KILOMETER_MARKER_PATTERN,
     (marker: string, notation: string, offset: number): string => {
@@ -141,7 +139,6 @@ const normalizeKilometerMarkers = (address: string): KilometerMarkers => {
 
       distances.push(stripLeadingZeros(kilometers + meters));
       kilometerParts.push(kilometers);
-      hasFraction ||= distance[3] !== undefined;
 
       const suffix = notation.slice(trimmedNotation.length);
 
@@ -166,7 +163,6 @@ const normalizeKilometerMarkers = (address: string): KilometerMarkers => {
     hasCompactStretch,
     invalid: invalidMarkers.length > 0 || (distinctDistances > 1 && !isRange),
     isRange,
-    isWholeKilometer: !hasFraction,
     kilometers: deduplicateConsecutiveTokens(kilometerParts),
     value: normalized,
   };
@@ -190,7 +186,7 @@ const sortedDistances = (markers: KilometerMarkers): string =>
     .toSorted((x, y) => x - y)
     .join(' ');
 
-// A whole marker ("km 42") is a less precise reading of the same km with decimals ("km 42,3"); a stretch has exact ends.
+// Only the integer km is compared: the fraction ("km 42,3", "km 42,03", "km 42+300") is too specific to tell two readings of one place apart; a stretch has exact ends.
 const kilometerMarkersMatch = (
   a: KilometerMarkers,
   b: KilometerMarkers,
@@ -212,11 +208,7 @@ const kilometerMarkersMatch = (
     );
   }
 
-  return (
-    a.distances.join(' ') === b.distances.join(' ') ||
-    ((a.isWholeKilometer || b.isWholeKilometer) &&
-      a.kilometers.join(' ') === b.kilometers.join(' '))
-  );
+  return a.kilometers.join(' ') === b.kilometers.join(' ');
 };
 
 // "S/N", "S/Nº", "S/SN" and "SN" all say the address has no number, so they carry no address information.

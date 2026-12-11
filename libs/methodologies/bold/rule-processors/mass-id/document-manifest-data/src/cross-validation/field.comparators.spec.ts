@@ -628,9 +628,10 @@ describe('cross-validation field comparators', () => {
 
     it.each([
       { expectedReview: false, extractedMarker: '42+300' },
-      { expectedReview: true, extractedMarker: '42+400' },
+      { expectedReview: false, extractedMarker: '42+400' },
+      { expectedReview: true, extractedMarker: '43+300' },
     ])(
-      'should preserve receiver address review only for a different distance ($extractedMarker)',
+      'should preserve receiver address review only for a different kilometer ($extractedMarker)',
       ({ expectedReview, extractedMarker }) => {
         const entity = stubMtrEntityWithHighAddress(
           'Fictional Receiver',
