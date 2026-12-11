@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3 (2026-12-11)
+
+- fix(rule): stop empty rule result details from breaking related-document reads
+
 ## 1.1.2 (2026-12-11)
 
 - fix(rule): ignore differing street types and show city similarity in address review
