@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.4 (2026-12-11)
+
+- fix(rule): accept an accredited highway address that differs only in format
+
 ## 1.1.3 (2026-12-11)
 
 - fix(rule): stop empty rule result details from breaking related-document reads

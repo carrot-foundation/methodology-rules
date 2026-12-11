@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.4 (2026-12-11)
+
+### Rule updates
+
+- geolocation-and-address-precision: 1.2.2 → 1.2.3 (patch)
+- transport-manifest-data: 1.1.3 → 1.1.4 (patch)
+- recycling-manifest-data: 1.1.3 → 1.1.4 (patch)
+
 ## 1.3.3 (2026-12-11)
 
 ### Rule updates

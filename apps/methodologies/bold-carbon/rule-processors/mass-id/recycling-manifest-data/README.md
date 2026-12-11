@@ -7,7 +7,7 @@ Methodology: **BOLD Carbon**
 [![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/carrot-foundation/methodology-rules/check-and-deploy.yaml)](https://github.com/carrot-foundation/methodology-rules/actions)
 [![Coverage](https://img.shields.io/codecov/c/github/carrot-foundation/methodology-rules/main?flag=mass-id--document-manifest-data)](https://codecov.io/gh/carrot-foundation/methodology-rules?flags[0]=mass-id--document-manifest-data)
 [![License: LGPL-3.0](https://img.shields.io/badge/License-LGPL%20v3-blue.svg)](https://github.com/carrot-foundation/methodology-rules/blob/main/LICENSE)
-[![Version: 1.1.3](https://img.shields.io/badge/Version-1.1.3-blue)](../../../../../../libs/methodologies/bold/rule-processors/mass-id/document-manifest-data/CHANGELOG.md)
+[![Version: 1.1.4](https://img.shields.io/badge/Version-1.1.4-blue)](../../../../../../libs/methodologies/bold/rule-processors/mass-id/document-manifest-data/CHANGELOG.md)
 
 **[Changelog](../../../../../../libs/methodologies/bold/rule-processors/mass-id/document-manifest-data/CHANGELOG.md)**
 
