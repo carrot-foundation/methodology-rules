@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.2 (2026-12-11)
+
+### Rule updates
+
+- no-conflicting-recycled-id-or-credit: 1.1.0 → 1.1.1 (patch)
+
 ## 1.3.1 (2026-12-11)
 
 ### Rule updates
