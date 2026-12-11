@@ -6,7 +6,6 @@ import {
   Option,
 } from '@commander-js/extra-typings';
 
-import { logRunError } from '../utils/run-error-output';
 import { handleRunBatch } from './run-batch.handler';
 import { handleRun } from './run.handler';
 
@@ -117,13 +116,6 @@ export const runCommand = new Command('run')
         });
       }
     } catch (error) {
-      if (!options.inputFile) {
-        logRunError(
-          error instanceof Error ? error.message : String(error),
-          options.json,
-        );
-      }
-
       handleCommandError(error, { verbose: options.debug });
     }
   });

@@ -120,7 +120,7 @@ The `run` command uses the same exit codes for a single document and for a batch
 | Rule failed               | `Status: ✗ FAILED`                              | `resultStatus: "FAILED"`                                         | `1`       |
 | Document processing error | `Outcome: NOT_EVALUATED` with the error message | An object with `outcome: "NOT_EVALUATED"` and an `error` message | `1`       |
 
-In batch mode, any failed rule or processing error makes the entire command exit `1`. Evaluated items wrap the rule output in `result`, so their status is at `result.resultStatus`. Each item carries `auditDocumentId`, `auditedDocumentId`, and `methodologyExecutionId` in JSON. The text error line includes the methodology execution ID in brackets. Batch setup and output-writing errors also exit `1` and are logged at command level.
+In batch mode, any failed rule or processing error makes the entire command exit `1`. Evaluated items wrap the rule output in `result`, so their status is at `result.resultStatus`. Each item carries `auditDocumentId`, `auditedDocumentId`, and `methodologyExecutionId` in JSON. The text error line includes the methodology execution ID in brackets. Command setup and batch output-writing errors also exit `1` and are logged at command level.
 
 Batch mode writes the following files under `tools/rule-runner-cli/logs/` when there are entries to include.
 

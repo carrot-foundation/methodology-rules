@@ -8,18 +8,20 @@ interface DocumentIdentifiers {
 }
 
 export const logRunError = (
-  error: string,
+  error: unknown,
   json: boolean,
   document?: DocumentIdentifiers,
 ): void => {
   const outcome = 'NOT_EVALUATED';
+  const message = error instanceof Error ? error.message : String(error);
 
   if (json) {
-    logger.error(formatAsJson({ ...document, error, outcome }));
+    logger.error(formatAsJson({ ...document, error: message, outcome }));
 
     return;
   }
 
   const identifier = document ? ` [${document.methodologyExecutionId}]` : '';
-  logger.error(`Outcome: ${outcome}${identifier}: ${error}`);
+
+  logger.error(`Outcome: ${outcome}${identifier}: ${message}`);
 };

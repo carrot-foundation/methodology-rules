@@ -142,16 +142,18 @@ describe('handleRunBatch', () => {
   });
 });
 
+const singleDocumentArguments = [
+  '--audit-document-id',
+  entry.auditDocumentId,
+  '--audited-document-id',
+  entry.auditedDocumentId,
+  '--methodology-execution-id',
+  entry.methodologyExecutionId,
+];
+
 const cases = [
   {
-    arguments_: [
-      '--audit-document-id',
-      entry.auditDocumentId,
-      '--audited-document-id',
-      entry.auditedDocumentId,
-      '--methodology-execution-id',
-      entry.methodologyExecutionId,
-    ],
+    arguments_: singleDocumentArguments,
     document: {},
     identifier: '',
     mode: 'single',
@@ -166,16 +168,20 @@ const cases = [
 
 const processingError = 'synthetic processing error';
 
-const runWithProcessingError = async (arguments_: string[]) => {
-  processRule.mockRejectedValue(new Error(processingError));
-  const logError = vi.spyOn(logger, 'error').mockImplementation(() => {});
-
+const parseRun = async (arguments_: string[]): Promise<void> => {
   runCommand.setOptionValue('inputFile', undefined);
   runCommand.setOptionValue('json', false);
 
   await runCommand.parseAsync(['test-rule', '--no-cache', ...arguments_], {
     from: 'user',
   });
+};
+
+const runWithProcessingError = async (arguments_: string[]) => {
+  processRule.mockRejectedValue(new Error(processingError));
+  const logError = vi.spyOn(logger, 'error').mockImplementation(() => {});
+
+  await parseRun(arguments_);
 
   return logError;
 };
@@ -234,4 +240,16 @@ describe('run exit codes', () => {
       });
     },
   );
+
+  it('reports a single-document processor setup error without an outcome', async () => {
+    const error = 'synthetic setup error';
+    const logError = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    vi.mocked(loadProcessor).mockRejectedValueOnce(new Error(error));
+
+    await parseRun([...singleDocumentArguments, '--json']);
+
+    expect(processRule).not.toHaveBeenCalled();
+    expect(process.exitCode).toBe(1);
+    expect(logError.mock.calls).toEqual([[error, 'Error']]);
+  });
 });
