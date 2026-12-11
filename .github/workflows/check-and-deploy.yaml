@@ -26,13 +26,14 @@ jobs:
     secrets:
       lorien-read-token: ${{ secrets.LORIEN_READ_TOKEN }}
 
-  # Keep script test failures independent of the Deploy job prerequisites.
   release-script-tests:
     name: Release and packaging script tests
     runs-on: ubuntu-latest
+    timeout-minutes: 5
 
     steps:
-      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+      - id: checkout
+        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
         with:
           persist-credentials: false
 
@@ -43,6 +44,12 @@ jobs:
           node --test
           scripts/tests/release-integrity.test.cjs
           scripts/tests/lambda-artifacts.test.cjs
+
+      - uses: ./.github/actions/send-slack-message
+        if: ${{ failure() && github.ref_name == 'main' && steps.checkout.outcome == 'success' }}
+        with:
+          slack_webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          message: 'Release and packaging script tests failed. Deploy skipped. :suffering_cat:'
 
   affected:
     name: Get affected
@@ -116,8 +123,11 @@ jobs:
 
   deploy:
     name: Deploy
-    needs: [affected, backend-check]
-    if: ${{ github.ref_name == 'main' && needs.affected.outputs.upload-lambda == 'true' && (needs.backend-check.result == 'success' || needs.backend-check.result == 'skipped') }}
+    needs: [affected, backend-check, release-script-tests]
+    if: >-
+      ${{ github.ref_name == 'main' && needs.affected.outputs.upload-lambda == 'true' &&
+          (needs.backend-check.result == 'success' || needs.backend-check.result == 'skipped') &&
+          needs.release-script-tests.result == 'success' }}
     permissions:
       actions: read
       contents: read
