@@ -416,7 +416,7 @@ describe('string-comparison.helpers', () => {
       );
     });
 
-    it('scores a different city below the geolocation threshold once the highway type is dropped', () => {
+    it('leaves a different city on the same highway and km to the score gate once the highway type is dropped', () => {
       const typed = 'ROD BR 100 KM 200,5, S/N, Itaúna, RS';
       const untyped = 'BR 100 km 200,5, n° S/N Bairro Industrial, Itapeva, RS';
 

@@ -508,12 +508,7 @@ const hasHighwayCode = (
   tokens: string[],
   [prefix, digits]: [string, string],
 ): boolean =>
-  tokens.some(
-    (t, index) =>
-      t === prefix &&
-      tokens[index + 1] !== undefined &&
-      stripLeadingZeros(tokens[index + 1]!) === stripLeadingZeros(digits),
-  );
+  tokens.some((t, index) => t === prefix && tokens[index + 1] === digits);
 
 // A highway code ("BR-123") anchors a typed rodovia or estrada that has no 3-letter name word.
 const hasHighwayAnchor = (

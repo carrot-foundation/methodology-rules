@@ -642,6 +642,24 @@ describe('GeolocationAndAddressPrecisionHelpers', () => {
       ).toBe('PASSED');
     });
 
+    it('treats an accredited zero street number as no number', () => {
+      const event = stubAddress({
+        city: 'Vila Inventada',
+        number: '105',
+        street: 'Rua Inventada',
+      });
+      const accredited = stubAddress({
+        city: 'Vila Inventada',
+        number: '0',
+        street: 'Rua Inventada',
+      });
+
+      expect(
+        evaluateAddressSimilarityResult(event, accredited, templates)
+          .resultStatus,
+      ).toBe('PASSED');
+    });
+
     it('fails when the accredited address has a different non-zero street number', () => {
       const event = stubAddress({
         city: 'Vila Inventada',
