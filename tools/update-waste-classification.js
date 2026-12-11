@@ -20,7 +20,7 @@ const { parse } = require('csv-parse');
 // Define the target file path
 const TARGET_FILE = path.resolve(
   __dirname,
-  '../libs/methodologies/bold/rule-processors/mass-id/src/local-waste-classification/local-waste-classification.constants.ts',
+  '../libs/shared/methodologies/bold/utils/src/waste-classification.constants.ts',
 );
 
 // Get command line arguments
@@ -197,11 +197,15 @@ function extractWasteClassificationFromCSV(csvFilePath) {
 
 // Function to update the constants file with new data
 function updateConstantsFile(currentFile, newData) {
-  // Extract existing data and constants
-  const constDeclarationEndIndex = currentFile.indexOf(
-    'export const WASTE_CLASSIFICATION_IDS',
+  const declaration = 'export const WASTE_CLASSIFICATION_CODES';
+  const catalog = currentFile.match(
+    /^export const WASTE_CLASSIFICATION_CODES = \{\r?\n(?:[ \t][^\r\n]*\r?\n|\r?\n)*^\} as const;/m,
   );
-  const constDeclarations = currentFile.substring(0, constDeclarationEndIndex);
+  if (!catalog) {
+    throw new Error(`Could not locate the ${declaration} catalog declaration.`);
+  }
+  const constDeclarations = currentFile.slice(0, catalog.index);
+  const catalogEnd = catalog.index + catalog[0].length;
 
   // Extract constant definitions
   const constantMap = {};
@@ -225,10 +229,6 @@ function updateConstantsFile(currentFile, newData) {
     return `"${description}"`;
   }
 
-  // Create new content with the existing constants and new data
-  let updatedContent = constDeclarations;
-  updatedContent += 'export const WASTE_CLASSIFICATION_IDS = ';
-
   // Begin building the structured output
   let formattedOutput = '{\n  BR: {\n';
 
@@ -246,40 +246,33 @@ function updateConstantsFile(currentFile, newData) {
     formattedOutput += `    },\n`;
   }
 
-  formattedOutput += '  }\n} as const;';
+  formattedOutput += '  },\n} as const;';
 
-  updatedContent += formattedOutput;
-
-  return updatedContent;
+  return `${constDeclarations}${declaration} = ${formattedOutput}${currentFile.slice(catalogEnd)}`;
 }
 
 // Function to show diff between old and new content
 function showDiff(oldContent, newContent) {
   try {
     // Extract the waste code definitions
-    const oldCodesPattern =
-      /'(\d\d \d\d \d\d)':\s*{[^}]*CDM_CODE:\s*"([^"]+)"[^}]*description:\s*([^,}]+)/g;
-    const newCodesPattern =
-      /'(\d\d \d\d \d\d)':\s*{[^}]*CDM_CODE:\s*"([^"]+)"[^}]*description:\s*([^,}]+)/g;
+    const codePattern =
+      /'(\d\d \d\d \d\d)':\s*\{\s*CDM_CODE:\s*(['"])([^'"]+)\2,(?:\s*\/\/[^\r\n]*)*\s*description:\s*([^\r\n]+?)[ \t]*,?\r?\n[ \t]*\}/g;
 
     const oldCodes = {};
     const newCodes = {};
 
     // Extract old codes
-    let match;
-    while ((match = oldCodesPattern.exec(oldContent)) !== null) {
-      const code = match[1];
-      const cdmCode = match[2];
-      const description = match[3].trim();
-      oldCodes[code] = { cdmCode, description };
+    for (const [, code, , cdmCode, description] of oldContent.matchAll(
+      codePattern,
+    )) {
+      oldCodes[code] = { cdmCode, description: description.trim() };
     }
 
     // Extract new codes
-    while ((match = newCodesPattern.exec(newContent)) !== null) {
-      const code = match[1];
-      const cdmCode = match[2];
-      const description = match[3].trim();
-      newCodes[code] = { cdmCode, description };
+    for (const [, code, , cdmCode, description] of newContent.matchAll(
+      codePattern,
+    )) {
+      newCodes[code] = { cdmCode, description: description.trim() };
     }
 
     // Count changes
