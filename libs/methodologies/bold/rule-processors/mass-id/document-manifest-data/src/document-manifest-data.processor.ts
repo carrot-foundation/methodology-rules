@@ -195,7 +195,13 @@ export class DocumentManifestDataProcessor extends RuleStandardDataProcessor<
       weighingEvents: ruleSubject.weighingEvents,
     });
 
-    const { extractionMetadata } = crossValidationResult;
+    const { crossValidation, crossValidationByAttachment, extractionMetadata } =
+      crossValidationResult;
+    const resultContent = {
+      crossValidation,
+      ...(crossValidationByAttachment && { crossValidationByAttachment }),
+      extractionMetadata,
+    };
 
     if (crossValidationResult.failMessages.length > 0) {
       const { failReasons, reviewReasons } = crossValidationResult;
@@ -206,8 +212,7 @@ export class DocumentManifestDataProcessor extends RuleStandardDataProcessor<
             ? `${crossValidationResult.failMessages.join(' ')} Review required: ${reviewReasons.map((r) => r.description).join('; ')}`
             : crossValidationResult.failMessages.join(' '),
         resultContent: {
-          crossValidation: crossValidationResult.crossValidation,
-          extractionMetadata,
+          ...resultContent,
           failReasons,
           ...(reviewReasons.length > 0 && { reviewReasons }),
         },
@@ -227,8 +232,7 @@ export class DocumentManifestDataProcessor extends RuleStandardDataProcessor<
       return {
         resultComment: `${resultComment} Review required: ${crossValidationResult.reviewReasons.map((r) => r.description).join('; ')}`,
         resultContent: {
-          crossValidation: crossValidationResult.crossValidation,
-          extractionMetadata,
+          ...resultContent,
           reviewReasons: crossValidationResult.reviewReasons,
         },
         resultFindings: crossValidationResult.reviewReasons.map((reason) =>
@@ -240,10 +244,7 @@ export class DocumentManifestDataProcessor extends RuleStandardDataProcessor<
 
     return {
       resultComment,
-      resultContent: {
-        crossValidation: crossValidationResult.crossValidation,
-        extractionMetadata,
-      },
+      resultContent,
       resultFindings: crossValidationResult.observations.map((reason) =>
         toCrossValidationFinding(reason),
       ),

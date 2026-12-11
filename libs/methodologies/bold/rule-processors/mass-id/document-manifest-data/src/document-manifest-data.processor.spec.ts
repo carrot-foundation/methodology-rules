@@ -133,14 +133,22 @@ describe('DocumentManifestDataProcessor', () => {
     ).toThrow('Invalid documentManifestType "INVALID"');
   });
 
-  const processTestCase = async ({
-    crossValidationFailReasons: failReasons = [],
-    crossValidationObservations: observations = [],
-    crossValidationPassMessages: passMessages = [],
-    crossValidationReviewReasons: reviewReasons = [],
-    documentManifestType,
-    events,
-  }: DocumentManifestDataTestCase): Promise<{
+  const processTestCase = async (
+    {
+      crossValidationFailReasons: failReasons = [],
+      crossValidationObservations: observations = [],
+      crossValidationPassMessages: passMessages = [],
+      crossValidationReviewReasons: reviewReasons = [],
+      documentManifestType,
+      events,
+    }: DocumentManifestDataTestCase,
+    comparisons: Partial<
+      Pick<
+        Awaited<ReturnType<typeof crossValidateWithTextract>>,
+        'crossValidation' | 'crossValidationByAttachment'
+      >
+    > = {},
+  ): Promise<{
     ruleInput: ReturnType<typeof stubRuleInput>;
     ruleOutput: RuleOutput;
   }> => {
@@ -153,6 +161,7 @@ describe('DocumentManifestDataProcessor', () => {
       passMessages,
       reviewReasons,
       reviewRequired: reviewReasons.length > 0,
+      ...comparisons,
     });
 
     const ruleInput = stubRuleInput();
@@ -264,6 +273,27 @@ describe('DocumentManifestDataProcessor', () => {
       ),
     ]);
   });
+
+  it.each(crossValidationTestCases)(
+    'keeps per-attachment comparisons in the stored result when $scenario',
+    async (testCase) => {
+      const crossValidation = {
+        documentNumber: { event: 'synthetic-second', extracted: 'second' },
+      };
+      const crossValidationByAttachment = {
+        'att-1': {
+          documentNumber: { event: 'synthetic-first', extracted: 'first' },
+        },
+        'att-2': crossValidation,
+      };
+      const comparisons = { crossValidation, crossValidationByAttachment };
+
+      const { ruleOutput } = await processTestCase(testCase, comparisons);
+
+      expect(ruleOutput.resultStatus).toBe(testCase.resultStatus);
+      expect(ruleOutput.resultContent).toMatchObject(comparisons);
+    },
+  );
 
   it.each([
     {
