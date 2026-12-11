@@ -25,6 +25,7 @@ import {
 import { parseConfig } from '../utils/config-parser';
 import { loadProcessor } from '../utils/processor-loader';
 import { buildRuleInput } from '../utils/rule-input.builder';
+import { logRunError } from '../utils/run-error-output';
 
 interface EntryRuleResult extends RuleResultEntry {
   entry: InputEntry;
@@ -182,7 +183,7 @@ export const handleRunBatch = async (
       );
     },
     onItemFailure: (entry, error) => {
-      logger.error(`Error [${entry.methodologyExecutionId}]: ${error}`);
+      logRunError(error, options.json, entry);
     },
     onItemSuccess: (entry, { elapsedMs, output }) => {
       if (output.resultStatus === 'PASSED') {

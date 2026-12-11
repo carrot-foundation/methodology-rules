@@ -1,3 +1,4 @@
+import type { RuleOutput } from '@carrot-fndn/shared/rule/types';
 import type { InboundDocument } from '@carrot-fndn/shared/types';
 
 import { formatAsJson } from '@carrot-fndn/shared/cli';
@@ -11,6 +12,7 @@ import { formatAsHuman } from '../formatters/human.formatter';
 import { parseConfig } from '../utils/config-parser';
 import { loadProcessor } from '../utils/processor-loader';
 import { buildRuleInput } from '../utils/rule-input.builder';
+import { logRunError } from '../utils/run-error-output';
 
 type SingleRunOptions = Omit<
   RunOptions,
@@ -113,12 +115,25 @@ export const handleRun = async (
   }
 
   const startTime = Date.now();
-  const result = await processor.process(ruleInput);
+  let result: RuleOutput;
+
+  try {
+    result = await processor.process(ruleInput);
+  } catch (error) {
+    logRunError(error, options.json);
+
+    throw error;
+  }
+
   const elapsedMs = Date.now() - startTime;
 
   if (options.json) {
     logger.info(formatAsJson(result));
   } else {
     logger.info(formatAsHuman(result, { debug: options.debug, elapsedMs }));
+  }
+
+  if (result.resultStatus === 'FAILED') {
+    process.exitCode = 1;
   }
 };
