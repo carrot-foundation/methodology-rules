@@ -65,7 +65,7 @@ JQ_QUERY='
   (((.resultContent.extractionMetadata // {}) | to_entries | if length > 0 then .[0].value else {} end) | .layoutId // "") as $layoutId |
   [.resultContent.failReasons | coded_reasons] as $failures |
   [.resultContent.reviewReasons | coded_reasons] as $reviews |
-  .resultStatus as $status |
+  ((.resultStatus | strings | ascii_upcase) // "") as $status |
   (
     ($failures[] | reason_row("FAILED"; $docId; $recyclerName; $generatorName; $docType; $layoutId; $s3Uri)),
     ($reviews[] | reason_row("REVIEW_REQUIRED"; $docId; $recyclerName; $generatorName; $docType; $layoutId; $s3Uri)),

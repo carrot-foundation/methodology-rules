@@ -24,6 +24,15 @@ describe('export-tsv.sh', () => {
     {
       content: {
         findings: [
+          { code: 'synthetic.RESULT.FAILURE', defaultOwner: 'CARROT' },
+        ],
+      },
+      rows: [['FAILED', 'synthetic.RESULT.FAILURE', '', '']],
+      status: 'failed',
+    },
+    {
+      content: {
+        findings: [
           { code: 'synthetic.RESULT.REVIEW', defaultOwner: 'CARROT' },
           {
             code: 'privacy-flags.REVIEW_REQUIRED.ACTOR_IS_PUBLIC',
@@ -46,7 +55,7 @@ describe('export-tsv.sh', () => {
         ],
         ['REVIEW_REQUIRED', 'synthetic.RESULT.REVIEW', '', ''],
       ],
-      status: 'REVIEW_REQUIRED',
+      status: 'review_required',
     },
     {
       content: {

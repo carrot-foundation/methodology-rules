@@ -72,7 +72,7 @@ export const buildReasonCodeBreakdown = (
     const reviews = readCodes(resultContent?.['reviewReasons']);
     const codes = field === 'failReasons' ? failures : reviews;
 
-    if (resultStatus === findingStatus) {
+    if (resultStatus.toUpperCase() === findingStatus) {
       const legacyCodes = new Set(
         [...failures, ...reviews].flatMap((code) => legacyFindingCodes(code)),
       );

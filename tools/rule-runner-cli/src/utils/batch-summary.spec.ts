@@ -22,7 +22,7 @@ describe('buildReasonCodeBreakdown', () => {
       { code: 'synthetic.RESULT.FAILURE', defaultOwner: 'CARROT' },
     ];
     const results = [
-      { resultContent: { findings }, resultStatus: 'FAILED' },
+      { resultContent: { findings }, resultStatus: 'failed' },
       { resultContent: { findings }, resultStatus: 'FAILED' },
       { resultContent: { findings }, resultStatus: 'PASSED' },
     ];
@@ -93,7 +93,7 @@ describe('buildReasonCodeBreakdown', () => {
             { code: 'PRIVACY_ACTOR_PRESERVE_SENSITIVE_DATA' },
           ],
         },
-        resultStatus: 'REVIEW_REQUIRED',
+        resultStatus: 'review_required',
       },
     ];
 
