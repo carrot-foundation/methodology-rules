@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 (2026-12-11)
+
+### Rule updates
+
+- waste-mass-is-unique: 1.1.0 → 1.2.0 (minor)
+- prevented-emissions: 1.2.0 → 1.3.0 (minor)
+
 ## 1.2.3 (2026-12-11)
 
 ### Rule updates

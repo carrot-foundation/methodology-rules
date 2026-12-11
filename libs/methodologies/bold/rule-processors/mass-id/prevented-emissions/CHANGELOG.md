@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0 (2026-12-11)
+
+- feat(shared): tag findings with a report section in the finding catalog
+
 ## 1.2.0 (2026-12-10)
 
 - feat(rule): report REVIEW_REQUIRED to the audit API
