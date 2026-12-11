@@ -251,29 +251,29 @@ function updateConstantsFile(currentFile, newData) {
   return `${constDeclarations}${declaration} = ${formattedOutput}${currentFile.slice(catalogEnd)}`;
 }
 
+function readCatalogCodes(content) {
+  const codes = {};
+  const parts = content.split(/^    '(\d\d \d\d \d\d)': \{\r?$/m);
+  for (let index = 1; index < parts.length; index += 2) {
+    const code = parts[index];
+    const [entry] = parts[index + 1].split(/^    },\r?$/m, 1);
+    const cdmCode = entry.match(/^      CDM_CODE: ['"]([^'"\r\n]+)['"],/m)?.[1];
+    const description = entry
+      .match(/^      description: ?(?:\r?\n        )?([^\r\n]+)/m)?.[1]
+      ?.trim()
+      .replace(/,$/, '');
+    if (cdmCode && description) {
+      codes[code] = { cdmCode, description };
+    }
+  }
+  return codes;
+}
+
 // Function to show diff between old and new content
 function showDiff(oldContent, newContent) {
   try {
-    // Extract the waste code definitions
-    const codePattern =
-      /'(\d\d \d\d \d\d)':\s*\{\s*CDM_CODE:\s*(['"])([^'"]+)\2,(?:\s*\/\/[^\r\n]*)*\s*description:\s*([^\r\n]+?)[ \t]*,?\r?\n[ \t]*\}/g;
-
-    const oldCodes = {};
-    const newCodes = {};
-
-    // Extract old codes
-    for (const [, code, , cdmCode, description] of oldContent.matchAll(
-      codePattern,
-    )) {
-      oldCodes[code] = { cdmCode, description: description.trim() };
-    }
-
-    // Extract new codes
-    for (const [, code, , cdmCode, description] of newContent.matchAll(
-      codePattern,
-    )) {
-      newCodes[code] = { cdmCode, description: description.trim() };
-    }
+    const oldCodes = readCatalogCodes(oldContent);
+    const newCodes = readCatalogCodes(newContent);
 
     // Count changes
     let addedLines = 0;
