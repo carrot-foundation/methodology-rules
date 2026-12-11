@@ -1,5 +1,7 @@
 import { differenceInDays, format, parse, parseISO } from 'date-fns';
 
+import { isSameCountryState } from './country-state.helpers';
+
 /**
  * Aggressively normalizes a string for comparison purposes.
  * Strips accents/diacritics, lowercases, removes punctuation, collapses whitespace.
@@ -31,8 +33,15 @@ const BRAZILIAN_ADDRESS_ABBREVIATIONS = new Map<string, string>([
   ['trav', 'travessa'],
 ]);
 
-const expandAddressAbbreviations = (tokens: string[]): string[] =>
-  tokens.map((t) => BRAZILIAN_ADDRESS_ABBREVIATIONS.get(t) ?? t);
+const expandAddressAbbreviations = (
+  tokens: string[],
+  preserveInitials: boolean,
+): string[] =>
+  tokens.map((token) =>
+    preserveInitials && token.length === 1
+      ? token
+      : (BRAZILIAN_ADDRESS_ABBREVIATIONS.get(token) ?? token),
+  );
 
 const findRepeatedRunLength = (
   result: string[],
@@ -215,28 +224,30 @@ const kilometerMarkersMatch = (
 const NO_NUMBER_MARKER_PATTERN =
   /(?<![\p{L}\p{N}])(?:s\s*\/\s*s?n|sn)[º°]?(?![\p{L}\p{N}])/giu;
 
-/**
- * Normalizes an address string for comparison.
- * Applies aggressiveNormalize, then expands Brazilian street abbreviations
- * and deduplicates consecutive identical tokens (OCR noise).
- */
-export const normalizeAddress = (value: string): string => {
+const addressTokens = (value: string): string[] => {
   const withDigitSpaces = normalizeKilometerMarkers(value)
     .value.replaceAll(NO_NUMBER_MARKER_PATTERN, ' ')
     .replaceAll(/(?<=\d)[^\d\sa-zA-Z]+(?=\d)/g, ' ');
   const normalized = aggressiveNormalize(withDigitSpaces);
 
-  if (normalized === '') {
-    return '';
-  }
-
-  const expanded = expandAddressAbbreviations(normalized.split(' '));
-  const deduped = deduplicateConsecutiveTokens(expanded);
-
-  return deduped
-    .map((t) => (isNumericToken(t) ? stripLeadingZeros(t) : t))
-    .join(' ');
+  return normalized === '' ? [] : normalized.split(' ');
 };
+
+const normalizeAddressTokens = (
+  tokens: string[],
+  preserveInitials = false,
+): string[] =>
+  deduplicateConsecutiveTokens(
+    expandAddressAbbreviations(tokens, preserveInitials),
+  ).map((token) => (isNumericToken(token) ? stripLeadingZeros(token) : token));
+
+/**
+ * Normalizes an address string for comparison.
+ * Applies aggressiveNormalize, then expands Brazilian street abbreviations
+ * and deduplicates consecutive identical tokens (OCR noise).
+ */
+export const normalizeAddress = (value: string): string =>
+  normalizeAddressTokens(addressTokens(value)).join(' ');
 
 /**
  * Computes the Sorensen-Dice coefficient between two strings.
@@ -546,6 +557,256 @@ const canDropStreetType = (
 const streetSegmentTokens = (value: string): string[] =>
   normalizeAddress(value.split(',')[0]!).split(' ');
 
+const STREET_TYPES_FOR_NAME: ReadonlySet<string> = new Set([
+  ...STREET_TYPES,
+  'beco',
+  'ladeira',
+  'largo',
+  'passagem',
+  'tv',
+  'via',
+  'viela',
+]);
+
+const STREET_NAME_CONNECTORS: ReadonlySet<string> = new Set([
+  ...NAME_CONNECTORS,
+  'da',
+  'de',
+  'do',
+]);
+
+const STREET_TITLE_ABBREVIATIONS = new Map([
+  ['dr', 'doutor'],
+  ['dra', 'doutora'],
+  ['eng', 'engenheiro'],
+]);
+
+interface StreetNameSegment {
+  flat: boolean;
+  remainder: string;
+  standaloneType: string | undefined;
+  tokens: string[];
+}
+
+const withoutTrailingNumber = (tokens: string[]): string[] =>
+  tokens.length > 1 && isNumericToken(tokens.at(-1)!)
+    ? tokens.slice(0, -1)
+    : tokens;
+
+const withoutTrailingStateCode = (tokens: string[]): string[] => {
+  if (tokens.length < 2) {
+    return tokens;
+  }
+
+  const suffix = tokens.at(-1)!;
+  const beforeSuffix = tokens.slice(0, -1);
+
+  // A state-like suffix can be the name itself, for example a word after "da".
+  // Only a recognized Brazilian state code matches its ISO-prefixed form.
+  return beforeSuffix.some((token) => !STREET_NAME_CONNECTORS.has(token)) &&
+    isSameCountryState('BR', suffix, `BR-${suffix}`)
+    ? beforeSuffix
+    : tokens;
+};
+
+const beforeKilometerMarker = (tokens: string[]): string[] => {
+  const marker = tokens.findIndex(
+    (token, index) =>
+      token === 'km' &&
+      (isNumericToken(tokens.at(index + 1) ?? '') ||
+        (index > 0 && isNumericToken(tokens.at(index - 1)!))),
+  );
+
+  return marker === -1
+    ? tokens
+    : withoutTrailingNumber(tokens.slice(0, marker));
+};
+
+const normalizeStreetNameTokens = (tokens: string[]): string[] =>
+  normalizeAddressTokens(
+    tokens.map((token) => STREET_TITLE_ABBREVIATIONS.get(token) ?? token),
+    true,
+  );
+
+const streetNameOf = (address: string): StreetNameSegment => {
+  const [street = '', next = ''] = address.split(',', 2);
+  const [segment = ''] = street.split(NO_NUMBER_MARKER_PATTERN, 1);
+  const tokens = addressTokens(segment);
+  const [first = ''] = tokens;
+  // A leading R. is a type. After the type, R. can be a name initial.
+  const firstWord = BRAZILIAN_ADDRESS_ABBREVIATIONS.get(first) ?? first;
+  const leadingTypes = STREET_TYPES_FOR_NAME.has(firstWord) ? 1 : 0;
+  const name = normalizeStreetNameTokens(tokens.slice(leadingTypes));
+  const beforeMarker = beforeKilometerMarker(name);
+  const flat = segment === address && beforeMarker === name;
+  const nextSegment = next.trimStart();
+  const hasSeparateNumber =
+    /^\d/.test(nextSegment.replace(/^n(?:[°º.]|o\b)/i, '').trimStart()) ||
+    nextSegment.search(NO_NUMBER_MARKER_PATTERN) === 0;
+  let streetTokens = beforeMarker;
+
+  // The numeric check already handles the number in a leading highway code.
+  if (
+    BRAZILIAN_HIGHWAY_PREFIXES.has(name[0]?.toUpperCase() ?? '') &&
+    isNumericToken(name[1] ?? '')
+  ) {
+    streetTokens = name.slice(0, 1);
+  } else if (!flat && !hasSeparateNumber) {
+    // An inline house number can end the street segment. Keep digits inside a name.
+    streetTokens = withoutTrailingNumber(beforeMarker);
+  }
+
+  return {
+    flat,
+    remainder: normalizeStreetNameTokens(
+      addressTokens(address).slice(leadingTypes),
+    )
+      .slice(streetTokens.length)
+      .join(' '),
+    standaloneType:
+      tokens.length === 1 && leadingTypes === 1 ? firstWord : undefined,
+    tokens: streetTokens,
+  };
+};
+
+// A comma can move locality or complement words between the name and the rest of the address.
+const nameIncludesAddressRemainder = (
+  longer: StreetNameSegment,
+  shorter: StreetNameSegment,
+): boolean => {
+  if (
+    longer.tokens.length <= shorter.tokens.length ||
+    !shorter.tokens.every((token, index) => token === longer.tokens.at(index))
+  ) {
+    return false;
+  }
+
+  const extraTokens = longer.tokens.slice(shorter.tokens.length);
+  const [number = '', ...locality] = shorter.remainder.split(' ');
+  const [inlineNumber = ''] = extraTokens;
+
+  // The shorter address delimits the house number. Use the same OCR tolerance as the numeric check.
+  if (
+    longer.flat &&
+    isNumericToken(number) &&
+    isNumericToken(inlineNumber) &&
+    numericTokensMatch([number], [inlineNumber])
+  ) {
+    extraTokens[0] = number;
+  }
+
+  const extra = extraTokens.join(' ');
+  const remainder = ` ${shorter.remainder} `;
+
+  if (remainder.includes(` ${extra} `)) {
+    return true;
+  }
+
+  if (!longer.flat) {
+    return false;
+  }
+
+  // Flat OCR can add a state or put a district between the house number and city.
+  return (
+    ` ${extra} `.startsWith(remainder) ||
+    (isNumericToken(number) &&
+      extra.startsWith(`${number} bairro `) &&
+      ` ${extra} `.includes(
+        ` ${withoutTrailingStateCode(locality).join(' ')} `,
+      ))
+  );
+};
+
+const matchStreetInitials = (first: string[], second: string[]): boolean =>
+  first.length === second.length &&
+  first.some(
+    (token, index) => token.length > 1 && token === second.at(index),
+  ) &&
+  first.every((token, index) => {
+    const otherToken = second.at(index)!;
+
+    return (
+      token === otherToken ||
+      (token.length === 1 && isTokenMatch(token, otherToken)) ||
+      (otherToken.length === 1 && isTokenMatch(otherToken, token))
+    );
+  });
+
+const streetNamesMatch = (
+  a: string,
+  b: string,
+  comparedKilometers: boolean,
+  sameNormalizedAddress: boolean,
+  threshold: number,
+): boolean => {
+  const first = streetNameOf(a);
+  const second = streetNameOf(b);
+
+  if (first.tokens.length === 0 || second.tokens.length === 0) {
+    // A word used as a type can also be the entire name, as in "Ladeira".
+    const firstName = first.standaloneType ?? first.tokens.join(' ');
+    const secondName = second.standaloneType ?? second.tokens.join(' ');
+
+    return (
+      (comparedKilometers && first.tokens.length === second.tokens.length) ||
+      (firstName !== '' && firstName === secondName)
+    );
+  }
+
+  if (
+    sameNormalizedAddress ||
+    nameIncludesAddressRemainder(first, second) ||
+    nameIncludesAddressRemainder(second, first)
+  ) {
+    return true;
+  }
+
+  let tokensA = first.tokens;
+  let tokensB = second.tokens;
+
+  if (first.flat && second.flat) {
+    // Flat addresses can end with the same locality, with no marker before it.
+    tokensA = withoutTrailingStateCode(tokensA);
+    tokensB = withoutTrailingStateCode(tokensB);
+
+    // On a name-only line, keep the full-word anchors needed to match initials.
+    if (
+      tokensA === first.tokens &&
+      tokensB === second.tokens &&
+      !tokensA.some((token) => isNumericToken(token)) &&
+      !tokensB.some((token) => isNumericToken(token)) &&
+      matchStreetInitials(tokensA, tokensB)
+    ) {
+      return true;
+    }
+
+    let tail = 0;
+
+    while (
+      tokensA.length - tail > 1 &&
+      tokensB.length - tail > 1 &&
+      tokensA.at(-1 - tail) === tokensB.at(-1 - tail)
+    ) {
+      tail++;
+    }
+
+    if (tail > 1) {
+      tokensA = withoutTrailingNumber(tokensA.slice(0, -tail));
+      tokensB = withoutTrailingNumber(tokensB.slice(0, -tail));
+    }
+  }
+
+  const wordsA = tokensA.filter((token) => !STREET_NAME_CONNECTORS.has(token));
+  const wordsB = tokensB.filter((token) => !STREET_NAME_CONNECTORS.has(token));
+
+  return (
+    wordsA.length > 0 &&
+    wordsB.length > 0 &&
+    (diceCoefficient(wordsA.join(' '), wordsB.join(' ')) >= threshold ||
+      matchStreetInitials(wordsA, wordsB))
+  );
+};
+
 // A document often omits the street type: drop it when the other side names no type and starts the same street name.
 const dropUnmatchedStreetType = (
   tokensA: string[],
@@ -592,6 +853,31 @@ const alignHighwayStreetTypes = (
 
 const SPLIT_KILOMETER_FRACTION_PATTERN =
   /(?<![\p{L}_])(km\.?\s*\d+)\s+(\d{1,3})(?![\p{L}\p{N}])/giu;
+
+const withoutHighwayCodes = (value: string): string =>
+  value.replaceAll(HIGHWAY_CODE_PATTERN, (code: string, prefix: string) =>
+    BRAZILIAN_HIGHWAY_PREFIXES.has(prefix.toUpperCase()) ? ' ' : code,
+  );
+
+const isHighwayCodeOptional = (streetType: string, other: string): boolean =>
+  HIGHWAY_CODE_STREET_TYPES.has(streetType) &&
+  numbersOutsideKilometerMarkers(other).length === 0;
+
+const addressNumericTokens = (
+  value: string,
+  comparedKilometers: boolean,
+  ignoreHighwayCode: boolean,
+): string[] => {
+  const source = comparedKilometers
+    ? withoutKilometerDistances(value)
+    : joinMeterOffsets(value);
+
+  return extractNumericTokens(
+    normalizeAddress(
+      ignoreHighwayCode ? withoutHighwayCodes(source) : source,
+    ).split(' '),
+  );
+};
 
 // OCR can drop the comma of "km 26,4" and print "km 26 4"; it is read as a fraction only when the other side's marker says so.
 const joinSplitKilometerFraction = (value: string, other: string): string => {
@@ -672,6 +958,8 @@ const matchAddresses = (
     ).split(' ');
   const tokensA = tokensOf(a);
   const tokensB = tokensOf(b);
+  const ignoreHighwayCodeA = isHighwayCodeOptional(tokensA[0]!, b);
+  const ignoreHighwayCodeB = isHighwayCodeOptional(tokensB[0]!, a);
 
   if (hasKilometerMarker) {
     alignHighwayStreetTypes(tokensA, tokensB);
@@ -696,32 +984,24 @@ const matchAddresses = (
 
   // Markers on both sides were compared above; their digits must not stand in for street numbers.
   // On a rodovia or estrada, a highway code ("SP-65") is not a street number when the other side has none besides its km marker.
-  const numericTokensOf = (value: string, other: string): string[] => {
-    let numbersSource = comparedKilometers
-      ? withoutKilometerDistances(value)
-      : joinMeterOffsets(value);
-
-    const [streetType] = normalizeAddress(value).split(' ');
-
-    if (
-      HIGHWAY_CODE_STREET_TYPES.has(streetType!) &&
-      numbersOutsideKilometerMarkers(other).length === 0
-    ) {
-      numbersSource = numbersSource.replaceAll(
-        HIGHWAY_CODE_PATTERN,
-        (code: string, prefix: string): string =>
-          BRAZILIAN_HIGHWAY_PREFIXES.has(prefix.toUpperCase()) ? ' ' : code,
-      );
-    }
-
-    return extractNumericTokens(normalizeAddress(numbersSource).split(' '));
-  };
-  const numsA = numericTokensOf(a, b);
-  const numsB = numericTokensOf(b, a);
+  const numsA = addressNumericTokens(a, comparedKilometers, ignoreHighwayCodeA);
+  const numsB = addressNumericTokens(b, comparedKilometers, ignoreHighwayCodeB);
   const [shorterNums, longerNums] =
     numsA.length <= numsB.length ? [numsA, numsB] : [numsB, numsA];
 
   if (shorterNums.length > 0 && !numericTokensMatch(shorterNums, longerNums)) {
+    return { isMatch: false, score };
+  }
+
+  if (
+    !streetNamesMatch(
+      ignoreHighwayCodeA ? withoutHighwayCodes(a) : a,
+      ignoreHighwayCodeB ? withoutHighwayCodes(b) : b,
+      comparedKilometers,
+      normalizedA === normalizedB,
+      threshold,
+    )
+  ) {
     return { isMatch: false, score };
   }
 
@@ -742,7 +1022,9 @@ const matchAddresses = (
 /**
  * Checks whether two addresses match using address-specific normalization
  * (abbreviation expansion + OCR dedup) followed by Dice coefficient and
- * token subset matching. Numeric tokens (street numbers) must match exactly.
+ * token subset matching. A match also needs street-name agreement and
+ * compatible numeric tokens (street numbers and kilometer markers).
+ * The returned score measures the whole address even when a separate check rejects it.
  * A pair that fails is retried once with OCR I/l look-alikes folded, so the
  * swap is tolerated only when every other part still matches.
  */

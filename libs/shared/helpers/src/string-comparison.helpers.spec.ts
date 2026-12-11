@@ -328,6 +328,200 @@ describe('string-comparison.helpers', () => {
   });
 
   describe('isAddressMatch', () => {
+    it('rejects different street names when only the streets are available', () => {
+      expect(isAddressMatch('Rua Zunva', 'Rua Kepno').isMatch).toBe(false);
+    });
+
+    it.each([
+      [
+        'Rua Zunva, 123, Cidade Fictícia, SP',
+        'Avenida Kepno, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua Zunva, 123, Cidade Fictícia, SP',
+        'Rua Kepno, 123, Cidade Fictícia, SP',
+      ],
+      ['Rua Zunva 123, Cidade Fictícia, SP', 'Kepno 123, Cidade Fictícia, SP'],
+      ['Rua Zunva 123 Cidade Fictícia SP', 'Rua Kepno 123 Cidade Fictícia SP'],
+      [
+        'Rua Zunva 123 Cidade Fictícia do Vale SP',
+        'Rua Kepno 123 Cidade Fictícia do Vale',
+      ],
+      ['Rua Zunva Cidade Fictícia SP', 'Rua Kepno Cidade Fictícia SP'],
+      [
+        'Rua Zunva Km 90 Cidade Fictícia SP',
+        'Avenida Kepno Km 90 Cidade Fictícia SP',
+      ],
+      [
+        'Rua Linha 5 Zunva, 123, Cidade Fictícia, SP',
+        'Rua Linha 5 Kepno, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Estrada Linha 5 Zunva, Cidade Fictícia, SP',
+        'Estrada Linha 5 Kepno, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua Linha 5 Zunva 123 Cidade Fictícia SP',
+        'Rua Linha 5 Kepno 123 Cidade Fictícia SP',
+      ],
+      [
+        'Rua Linha 5 Zunva Cidade Fictícia SP',
+        'Rua Linha 5 Kepno Cidade Fictícia SP',
+      ],
+      ['Rua, 123, Cidade Fictícia, SP', 'Avenida, 123, Cidade Fictícia, SP'],
+      [
+        'Ladeira Zunva, 123, Cidade Fictícia, SP',
+        'Passagem Kepno, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua Ladeira Zunva, 123, Cidade Fictícia, SP',
+        'Rua Zunva, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua Zunva, 123, Cidade Fictícia, SP',
+        'Rua Zunva Kepno, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua Zunva, 123, Cidade Fictícia, SP',
+        'Rua Kepno, 123, Distrito Industrial das Águas, Cidade Fictícia, SP',
+      ],
+    ])(
+      'rejects different street names despite a shared number and locality: %s and %s',
+      (first, second) => {
+        expect(isAddressMatch(first, second).isMatch).toBe(false);
+        expect(isAddressMatch(second, first).isMatch).toBe(false);
+      },
+    );
+
+    it('matches the same short street name across street types and number formatting', () => {
+      const first = 'Rua Zunva 123, Cidade Fictícia, SP';
+      const second = 'Avenida Zunva, 123, Cidade Fictícia, SP';
+
+      expect(isAddressMatch(first, second).isMatch).toBe(true);
+      expect(isAddressMatch(second, first).isMatch).toBe(true);
+    });
+
+    it('does not use differing lone street types as evidence of the same name', () => {
+      const first = 'Rua, 123, Cidade Fictícia, SP';
+      const second = 'Avenida, 123, Cidade Fictícia, SP';
+
+      expect(isAddressMatch(first, second).isMatch).toBe(false);
+      expect(isAddressMatch(second, first).isMatch).toBe(false);
+    });
+
+    it.each([
+      ['Rua Zunva', 'Avenida Zunva'],
+      ['Praça da Rô', 'Praça da Rô'],
+      [
+        'Rua Zunva Bairro Norte, Cidade Fictícia, SP',
+        'Rua Zunva, Bairro Norte, Cidade Fictícia, SP',
+      ],
+      [
+        'Rodovia Zunva SP-99, Cidade Fictícia, SP',
+        'Rodovia Zunva, Km 90, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua Zunva, 123, Cidade Fictícia, SP',
+        'Via Zunva, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Ladeira Zunva, 123, Cidade Fictícia, SP',
+        'Zunva, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Passagem Zunva, 123, Cidade Fictícia, SP',
+        'Zunva, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua Ladeira, 123, Cidade Fictícia, SP',
+        'R. Ladeira, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Ladeira, 123, Cidade Fictícia, SP',
+        'Ladeira, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua Ladeira, 123, Cidade Fictícia, SP',
+        'Ladeira, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua Ladeira Zunva, 123, Cidade Fictícia, SP',
+        'Ladeira Zunva, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Rodovia Via Zunva, Km 90, Cidade Fictícia, SP',
+        'Via Zunva, Km 90, Cidade Fictícia, SP',
+      ],
+      [
+        'Tv. Zunva, 123, Cidade Fictícia, SP',
+        'Travessa Zunva, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua J. Zunva, 123, Cidade Fictícia, SP',
+        'Rua João Zunva, 123, Cidade Fictícia, SP',
+      ],
+      ['Rua J. Zunva', 'Rua João Zunva'],
+      ['Rua Zunvanna Norte', 'Rua Zunvana Norte'],
+      [
+        'R. R. Zunva, 123, Cidade Fictícia, SP',
+        'Rua Roberto Zunva, 123, Cidade Fictícia, SP',
+      ],
+      ['Rua J. Paulo Zunva', 'Rua João Paulo Zunva'],
+      ['Rua Zunva 210210', 'Rua Zunva, 210'],
+      ['Rua Zunva 210', 'Rua Zunva, 210'],
+      [
+        'Rua Dr. Zunva, 123, Cidade Fictícia, SP',
+        'Rua Doutor Zunva, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua Dra. Zunva, 123, Cidade Fictícia, SP',
+        'Rua Doutora Zunva, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua Eng. João Zunva, 123, Cidade Fictícia, SP',
+        'Rua Engenheiro João Zunva, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua das Zunvas, 123, Cidade Fictícia, SP',
+        'Rua Zunvas, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Rodovia BR-999, Km 90, Cidade Fictícia, SP',
+        'Rodovia, Km 90, Cidade Fictícia, SP',
+      ],
+      [
+        'Estrada, Km 90, Cidade Fictícia, SP',
+        'Rodovia, Km 90, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua Zunva Bairro Norte, 123, Cidade Fictícia, SP',
+        'Rua Zunva, Bairro Norte, 123, Cidade Fictícia',
+      ],
+      ['Rua Zunva Cidade Fictícia SP', 'Rua Zunva, 123, Cidade Fictícia, SP'],
+      ['Rua Zunva 123 Cidade Fictícia SP', 'Rua Zunva, 123, Cidade Fictícia'],
+      [
+        'Rua Zunva 123 Bairro Norte Cidade Fictícia',
+        'Rua Zunva, 123, Cidade Fictícia',
+      ],
+      [
+        'Rua Zunva 123 Bairro Norte Cidade Fictícia',
+        'Rua Zunva, 123, Cidade Fictícia, SP',
+      ],
+    ])('accepts equivalent street names in %s and %s', (first, second) => {
+      expect(isAddressMatch(first, second).isMatch).toBe(true);
+      expect(isAddressMatch(second, first).isMatch).toBe(true);
+    });
+
+    it('reports the whole-address score when the street names do not match', () => {
+      const { isMatch, score } = isAddressMatch(
+        'Rua Zunva, 123, Cidade Fictícia, SP',
+        'Avenida Kepno, 123, Cidade Fictícia, SP',
+      );
+
+      expect(isMatch).toBe(false);
+      expect(score).toBeGreaterThanOrEqual(DEFAULT_NAME_MATCH_THRESHOLD);
+    });
+
     it.each([
       [
         'Rua Inventada Norte, 10, Cidade, SP',
