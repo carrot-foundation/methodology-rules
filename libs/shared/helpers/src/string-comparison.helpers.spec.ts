@@ -391,6 +391,7 @@ describe('string-comparison.helpers', () => {
 
     it.each([
       ['Rua Zunva', 'Avenida Zunva'],
+      ['Praça da Rô', 'Praça da Rô'],
       [
         'Rua Zunva Bairro Norte, Cidade Fictícia, SP',
         'Rua Zunva, Bairro Norte, Cidade Fictícia, SP',

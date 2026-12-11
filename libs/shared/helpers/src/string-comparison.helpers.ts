@@ -581,10 +581,13 @@ const withoutTrailingStateCode = (tokens: string[]): string[] => {
   }
 
   const suffix = tokens.at(-1)!;
+  const beforeSuffix = tokens.slice(0, -1);
 
+  // A state-like suffix can be the name itself, for example a word after "da".
   // Only a recognized Brazilian state code matches its ISO-prefixed form.
-  return isSameCountryState('BR', suffix, `BR-${suffix}`)
-    ? tokens.slice(0, -1)
+  return beforeSuffix.some((token) => !STREET_NAME_CONNECTORS.has(token)) &&
+    isSameCountryState('BR', suffix, `BR-${suffix}`)
+    ? beforeSuffix
     : tokens;
 };
 
