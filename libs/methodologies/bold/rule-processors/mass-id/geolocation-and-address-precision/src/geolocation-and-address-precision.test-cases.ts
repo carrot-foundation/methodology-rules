@@ -585,6 +585,64 @@ const manifestValidAccreditationDocuments = new Map([
     ),
   ],
 ]);
+
+export const sameRoleEventOrders = ['drop-off first', 'pick-up first'] as const;
+
+export const createSameRoleEventTestCase = (
+  order: (typeof sameRoleEventOrders)[number],
+) => {
+  const { PROCESSOR } = MassIDActorType;
+  const processor = stubParticipant({
+    id: 'synthetic-intermediate-processor',
+    type: PROCESSOR,
+  });
+  const processorAddress = stubAddress({ latitude: -10, longitude: -40 });
+  const intermediateDropOff = createMassIDEvent(
+    DROP_OFF,
+    stubAddress({ latitude: -11, longitude: -40 }),
+    processor,
+  );
+  const intermediatePickUp = createMassIDEvent(
+    PICK_UP,
+    processorAddress,
+    processor,
+  );
+
+  return {
+    accreditationDocuments: new Map([
+      ...manifestValidAccreditationDocuments,
+      [
+        PROCESSOR,
+        createAccreditationDocumentWithAddress(processorAddress, processor),
+      ],
+    ]),
+    actorParticipants: new Map([
+      ...manifestActorParticipants,
+      [PROCESSOR, processor],
+    ]),
+    massIDDocumentParameters: {
+      externalEventsMap: { [DROP_OFF]: undefined, [PICK_UP]: undefined },
+      partialDocument: {
+        externalEvents: [
+          createMassIDEvent(
+            PICK_UP,
+            manifestWasteGeneratorAddress,
+            manifestWasteGeneratorParticipant,
+          ),
+          ...(order === 'drop-off first'
+            ? [intermediateDropOff, intermediatePickUp]
+            : [intermediatePickUp, intermediateDropOff]),
+          createMassIDEvent(
+            DROP_OFF,
+            manifestRecyclerAddress,
+            manifestRecyclerParticipant,
+          ),
+        ],
+      },
+    },
+  };
+};
+
 const manifestRecyclerActorEvent = stubDocumentEvent({
   address: manifestRecyclerAddress,
   label: RECYCLER,
