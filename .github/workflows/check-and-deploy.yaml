@@ -26,6 +26,24 @@ jobs:
     secrets:
       lorien-read-token: ${{ secrets.LORIEN_READ_TOKEN }}
 
+  # Keep script test failures independent of the Deploy job prerequisites.
+  release-script-tests:
+    name: Release and packaging script tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/install-node-dependencies
+
+      - name: Test release integrity and Lambda packaging
+        run: >-
+          node --test
+          scripts/tests/release-integrity.test.cjs
+          scripts/tests/lambda-artifacts.test.cjs
+
   affected:
     name: Get affected
     runs-on: ubuntu-latest
