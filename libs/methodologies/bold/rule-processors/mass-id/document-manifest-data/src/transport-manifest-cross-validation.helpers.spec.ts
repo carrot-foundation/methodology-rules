@@ -7,6 +7,7 @@ import type { BoldDocumentEvent } from '@carrot-fndn/shared/methodologies/bold/t
 
 import { createExtractedEntityWithAddress } from '@carrot-fndn/shared/document-extractor';
 import { createExtractedWasteTypeEntry } from '@carrot-fndn/shared/document-extractor-transport-manifest';
+import { stubDocumentEvent } from '@carrot-fndn/shared/methodologies/bold/testing';
 
 import type { MtrCrossValidation } from './document-manifest-data.result-content.types';
 
@@ -116,6 +117,67 @@ describe('transport-manifest-cross-validation.helpers', () => {
       wasteGeneratorEvent: undefined,
       weighingEvents: [],
     };
+
+    it.each([
+      ['AC', '2024-01-02T03:30:00Z'],
+      ['BR-AC', '2024-01-02T03:30:00Z'],
+      ['AC', '2024-01-02T03:00:00.000001Z'],
+    ])(
+      'matches the issue date near midnight in %s for %s',
+      (countryState, value) => {
+        const result = validateMtrExtractedData(createExtractionResult({}), {
+          ...baseEventData,
+          issueDateAttribute: {
+            isPublic: false,
+            name: 'Issue Date',
+            value,
+          },
+          recyclerEvent: stubDocumentEvent({
+            address: { countryCode: 'BR', countryState },
+          }),
+        });
+
+        expect(
+          (result.crossValidation as MtrCrossValidation).issueDate.isMatch,
+        ).toBe(true);
+      },
+    );
+
+    it.each([
+      '2024-01-02T03:00:00Z',
+      '2024-01-02T03:00:00.000Z',
+      '2024-01-02T03:00:00.000000Z',
+      '2024-01-01T22:00:00-05:00',
+      '2024-01-02T00:00-03:00',
+      '2024-01-02T03:00:00z',
+      '2024-01-02',
+      '2024-01-02 00:00:00',
+    ])('preserves the declared date %s for a recycler in Acre', (value) => {
+      const result = validateMtrExtractedData(
+        createExtractionResult({
+          issueDate: {
+            confidence: 'high',
+            parsed: '2024-01-02',
+            rawMatch: '02/01/2024',
+          },
+        }),
+        {
+          ...baseEventData,
+          issueDateAttribute: { isPublic: false, name: 'Issue Date', value },
+          recyclerEvent: stubDocumentEvent({
+            address: { countryCode: 'BR', countryState: 'AC' },
+          }),
+        },
+      );
+
+      expect(
+        (result.crossValidation as MtrCrossValidation).issueDate,
+      ).toMatchObject({
+        event: value,
+        eventLocalDate: '2024-01-02',
+        isMatch: true,
+      });
+    });
 
     it('should skip cross-validation when no field was read with high confidence', () => {
       const lowField = { confidence: 'low' as const, parsed: '' as never };

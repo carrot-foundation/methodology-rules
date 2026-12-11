@@ -65,9 +65,6 @@ export const validateMtrExtractedData = (
   }
 
   const eventIssueDate = eventData.issueDateAttribute?.value?.toString();
-  const recyclerTimezone = getTimezoneFromAddress(
-    eventData.recyclerCountryCode ?? 'BR',
-  );
 
   const eventPlateValue = eventData.pickUpEvent
     ? getEventAttributeValue(eventData.pickUpEvent, VEHICLE_LICENSE_PLATE)
@@ -100,7 +97,8 @@ export const validateMtrExtractedData = (
   const issueDate = compareIssueDate(
     extractedData.issueDate,
     eventIssueDate,
-    recyclerTimezone,
+    eventData.recyclerCountryCode,
+    eventData.recyclerEvent?.address,
   );
 
   const vehiclePlate = compareStringField(

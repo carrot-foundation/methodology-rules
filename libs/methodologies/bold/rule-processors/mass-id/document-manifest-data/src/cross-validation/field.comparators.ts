@@ -11,6 +11,7 @@ import {
   aggressiveNormalize,
   dateDifferenceInDays,
   foldOcrLookalikes,
+  getTimezoneFromAddress,
   isAddressMatch,
   isNameMatch,
   isSameCountryState,
@@ -229,10 +230,25 @@ export const compareDateField = (
   return { debug, validation: [{ reviewReason: reasonWithComparedFields }] };
 };
 
+const ZONED_WHOLE_MINUTE =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?:(?::00)?|:00\.0+)(?:[Zz]|[+-]\d{2}:?\d{2})$/u;
+
+const isBrasiliaMidnight = (value: string): boolean => {
+  // Date truncates sub-millisecond precision. Require an exact minute before parsing.
+  if (!ZONED_WHOLE_MINUTE.test(value)) {
+    return false;
+  }
+
+  const instant = new Date(value);
+
+  return instant.getUTCHours() === 3 && instant.getUTCMinutes() === 0;
+};
+
 export const compareIssueDate = (
   field: ExtractedField<string> | undefined,
   eventIssueDate: string | undefined,
-  timezone: string,
+  countryCode: string | undefined,
+  recyclerAddress: DocumentAddress | undefined,
 ): ComparisonOutput<FieldComparison> =>
   compareDateField(field, eventIssueDate, {
     acceptedWindow: { max: 0, min: 0 },
@@ -245,7 +261,20 @@ export const compareIssueDate = (
         extractedIssueDate: extracted,
       }),
     reviewWindow: { max: 0, min: 0 },
-    timezone,
+    // Some integrations encode a calendar date as midnight at UTC−03:00.
+    // Its UTC date already carries the declared day.
+    timezone:
+      (countryCode ?? 'BR') === 'BR' &&
+      eventIssueDate !== undefined &&
+      isBrasiliaMidnight(eventIssueDate)
+        ? 'UTC'
+        : getTimezoneFromAddress(
+            countryCode ?? 'BR',
+            (recyclerAddress?.countryState ?? '')
+              .trim()
+              .toUpperCase()
+              .replace(/^BR-/u, '') || undefined,
+          ),
   });
 
 const buildEntityNotExtractedReasons = (

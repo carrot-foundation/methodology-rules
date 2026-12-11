@@ -11,6 +11,7 @@ import {
   CdfSinfatParser,
   CdfSinirParser,
 } from '@carrot-fndn/shared/document-extractor-recycling-manifest';
+import { stubDocumentEvent } from '@carrot-fndn/shared/methodologies/bold/testing';
 import { stubTextExtractionResult } from '@carrot-fndn/shared/text-extractor';
 import { ApprovedExceptionSchema } from '@carrot-fndn/shared/types';
 
@@ -645,6 +646,27 @@ describe('recycling-manifest-cross-validation.helpers', () => {
       ]);
       expect(result.reviewReasons ?? []).toHaveLength(0);
     });
+
+    it.each(['AC', 'BR-AC'])(
+      'matches the issue date near midnight in %s',
+      (countryState) => {
+        const result = validateCdfExtractedData(createExtractionResult({}), {
+          ...baseEventData,
+          issueDateAttribute: {
+            isPublic: false,
+            name: 'Issue Date',
+            value: '2024-01-02T03:30:00Z',
+          },
+          recyclerEvent: stubDocumentEvent({
+            address: { countryCode: 'BR', countryState },
+          }),
+        });
+
+        expect(
+          (result.crossValidation as CdfCrossValidation).issueDate.isMatch,
+        ).toBe(true);
+      },
+    );
 
     it('should skip cross-validation when no field was read with high confidence', () => {
       const lowField = { confidence: 'low' as const, parsed: '' as never };
