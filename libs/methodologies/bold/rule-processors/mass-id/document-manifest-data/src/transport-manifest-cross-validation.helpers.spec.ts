@@ -139,6 +139,36 @@ describe('transport-manifest-cross-validation.helpers', () => {
       },
     );
 
+    it.each(['2024-01-02T03:00:00Z', '2024-01-02T03:00:00.000Z', '2024-01-02'])(
+      'preserves the declared date %s for a recycler in Acre',
+      (value) => {
+        const result = validateMtrExtractedData(
+          createExtractionResult({
+            issueDate: {
+              confidence: 'high',
+              parsed: '2024-01-02',
+              rawMatch: '02/01/2024',
+            },
+          }),
+          {
+            ...baseEventData,
+            issueDateAttribute: { isPublic: false, name: 'Issue Date', value },
+            recyclerEvent: stubDocumentEvent({
+              address: { countryCode: 'BR', countryState: 'AC' },
+            }),
+          },
+        );
+
+        expect(
+          (result.crossValidation as MtrCrossValidation).issueDate,
+        ).toMatchObject({
+          event: value,
+          eventLocalDate: '2024-01-02',
+          isMatch: true,
+        });
+      },
+    );
+
     it('should skip cross-validation when no field was read with high confidence', () => {
       const lowField = { confidence: 'low' as const, parsed: '' as never };
       const extractionResult = createExtractionResult({

@@ -230,6 +230,8 @@ export const compareDateField = (
   return { debug, validation: [{ reviewReason: reasonWithComparedFields }] };
 };
 
+const BRASILIA_MIDNIGHT_UTC = /^\d{4}-\d{2}-\d{2}T03:00:00(?:\.000)?Z$/u;
+
 export const compareIssueDate = (
   field: ExtractedField<string> | undefined,
   eventIssueDate: string | undefined,
@@ -247,13 +249,20 @@ export const compareIssueDate = (
         extractedIssueDate: extracted,
       }),
     reviewWindow: { max: 0, min: 0 },
-    timezone: getTimezoneFromAddress(
-      countryCode ?? 'BR',
-      (recyclerAddress?.countryState ?? '')
-        .trim()
-        .toUpperCase()
-        .replace(/^BR-/u, '') || undefined,
-    ),
+    // Some integrations encode a calendar date as midnight at UTC−03:00.
+    // Its UTC date already carries the declared day.
+    timezone:
+      (countryCode ?? 'BR') === 'BR' &&
+      eventIssueDate !== undefined &&
+      BRASILIA_MIDNIGHT_UTC.test(eventIssueDate)
+        ? 'UTC'
+        : getTimezoneFromAddress(
+            countryCode ?? 'BR',
+            (recyclerAddress?.countryState ?? '')
+              .trim()
+              .toUpperCase()
+              .replace(/^BR-/u, '') || undefined,
+          ),
   });
 
 const buildEntityNotExtractedReasons = (
