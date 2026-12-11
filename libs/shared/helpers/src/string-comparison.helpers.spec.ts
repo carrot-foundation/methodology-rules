@@ -364,6 +364,76 @@ describe('string-comparison.helpers', () => {
       );
     });
 
+    it.each([
+      [
+        'Rodovia BR-123, Vila Inventada',
+        'BR 123, Km 45,6, S/N, Vila Inventada',
+      ],
+      ['Estrada BR-123, Vila Inventada', 'BR 123, Km 45,6, Vila Inventada'],
+      ['Rodovia SP-065, Vila Inventada', 'SP 65, Km 45,6, Vila Inventada'],
+      ['Rod. BR-123, Vila Inventada', 'BR 123, Km 45,6, Vila Inventada'],
+    ])(
+      'drops a leading highway type before the highway code when the other side has none: %s and %s',
+      (typed, untyped) => {
+        const withoutType = typed.replace(/^\S+\s/, '');
+
+        expect(isAddressMatch(typed, untyped, 0.75).score).toBe(
+          isAddressMatch(withoutType, untyped, 0.75).score,
+        );
+        expect(isAddressMatch(untyped, typed, 0.75).score).toBe(
+          isAddressMatch(untyped, withoutType, 0.75).score,
+        );
+        expect(
+          isAddressMatch(typed, untyped, 0.75).score,
+        ).toBeGreaterThanOrEqual(0.75);
+      },
+    );
+
+    it('does not drop a "rodovia" that is not at the start of the address', () => {
+      const first = 'BR-123 Rodovia, Vila Inventada';
+      const second = 'BR 123, Km 45,6, Vila Inventada';
+
+      expect(isAddressMatch(first, second).score).toBe(
+        diceCoefficient(normalizeAddress(first), normalizeAddress(second)),
+      );
+    });
+
+    it('does not drop a highway type before a code with an unknown prefix', () => {
+      const typed = 'Rodovia XX-123, Vila Inventada';
+      const untyped = 'XX 123, Km 45,6, Vila Inventada';
+
+      expect(isAddressMatch(typed, untyped, 0.75).score).toBe(
+        diceCoefficient(normalizeAddress(typed), normalizeAddress(untyped)),
+      );
+    });
+
+    it('does not drop a highway type when the highway codes differ', () => {
+      const typed = 'Rodovia BR-123, Vila Inventada';
+      const untyped = 'BR 124, Km 45,6, Vila Inventada';
+
+      expect(isAddressMatch(typed, untyped, 0.75).score).toBe(
+        diceCoefficient(normalizeAddress(typed), normalizeAddress(untyped)),
+      );
+    });
+
+    it('leaves a different city on the same highway and km to the score gate once the highway type is dropped', () => {
+      const typed = 'ROD BR 100 KM 200,5, S/N, Itaúna, RS';
+      const untyped = 'BR 100 km 200,5, n° S/N Bairro Industrial, Itapeva, RS';
+
+      expect(isAddressMatch(typed, untyped, 0.75).score).toBeLessThan(0.75);
+      expect(isAddressMatch(untyped, typed, 0.75).score).toBeLessThan(0.75);
+    });
+
+    it('does not match a highway address with a different street number', () => {
+      expect(
+        isAddressMatch(
+          'Rodovia BR-123, 10, Vila Inventada',
+          'BR 123, 20, Vila Inventada',
+          0.75,
+        ).isMatch,
+      ).toBe(false);
+    });
+
     it('keeps the highway alignment for a km marker with different highway types', () => {
       expect(
         isAddressMatch(
@@ -380,9 +450,24 @@ describe('string-comparison.helpers', () => {
         'BR 100 km 200,5, n° S/N Bairro Industrial, ljau, RS',
       ],
       [
+        'road prefix without a state code, one-sided district and OCR l/I swap in the city',
+        'ROD XX 100 KM 200,5, S/N, Ijau, RS',
+        'XX 100 km 200,5, n° S/N Bairro Industrial, ljau, RS',
+      ],
+      [
         'road prefix, split km digits and placeholder number',
         'Est RST 100  KM26 4, Alfa do Sul, RS',
         'RST 100 km 26,40, n° 000, Alfa do Sul, RS',
+      ],
+      [
+        'split km digits against another fraction of the same km',
+        'Rodovia Inventada, Km 26 4, Alfa do Sul, RS',
+        'Rodovia Inventada, Km 26,5, Alfa do Sul, RS',
+      ],
+      [
+        'km fraction written with and without the leading zero',
+        'Rodovia BR-999 Km 148,07, s/n, Alfa do Sul, RS',
+        'Rodovia BR-999 Km 148,7, n° S/N, Alfa do Sul, RS',
       ],
     ])(
       'matches the same place written differently: %s',
@@ -409,12 +494,7 @@ describe('string-comparison.helpers', () => {
         'BR 100 km 201,5, n° S/N Bairro Industrial, Itaúna, RS',
       ],
       [
-        'same highway and km, different city',
-        'ROD BR 100 KM 200,5, S/N, Itaúna, RS',
-        'BR 100 km 200,5, n° S/N Bairro Industrial, Itapeva, RS',
-      ],
-      [
-        'split km digits that disagree with the other side',
+        'split km digit left as a street number the other side does not have',
         'Est RST 100 KM26 4, Alfa do Sul, RS',
         'RST 100 km 26,50, n° 000, Alfa do Sul, RS',
       ],
@@ -451,8 +531,8 @@ describe('string-comparison.helpers', () => {
       { expected: true, first: 'Km 42,0', second: 'Km 42' },
       { expected: true, first: 'Km 42.000', second: 'Km 42+000' },
       { expected: true, first: 'Km. 42,3', second: 'Km 42+300' },
-      { expected: false, first: 'Km 42,3', second: 'Km 42+400' },
-      { expected: false, first: 'Km 42+3', second: 'Km 42+333' },
+      { expected: true, first: 'Km 42,3', second: 'Km 42+400' },
+      { expected: true, first: 'Km 42+3', second: 'Km 42+333' },
       { expected: false, first: 'Km 42+300', second: 'Km 4242+300' },
       { expected: false, first: 'Km 42+300', second: 'Km 300+42' },
       { expected: false, first: 'Km 42+300', second: 'Km 42+300 Km 43+300' },
@@ -483,8 +563,8 @@ describe('string-comparison.helpers', () => {
       { expected: false, first: 'Km 42 .300', second: 'Km 42' },
       { expected: false, first: 'Km 42 -300', second: 'Km 42' },
       { expected: false, first: 'Km/42+300', second: 'Km 42,3' },
-      { expected: false, first: 'BR-999KM 42+3', second: 'BR-999 Km 42+33' },
-      { expected: false, first: 'BR-999KM42+3', second: 'BR-999 Km 42+33' },
+      { expected: true, first: 'BR-999KM 42+3', second: 'BR-999 Km 42+33' },
+      { expected: true, first: 'BR-999KM42+3', second: 'BR-999 Km 42+33' },
       { expected: true, first: 'BR-999KM42+300', second: 'BR-999 Km 42,3' },
       {
         expected: false,
@@ -505,8 +585,13 @@ describe('string-comparison.helpers', () => {
       { expected: true, first: 'Km 42,3', second: 'Km 42,3' },
       { expected: false, first: 'Km 42', second: 'Km 43' },
       { expected: false, first: 'Km 42', second: 'Km 43,3' },
-      { expected: false, first: 'Km 42,3', second: 'Km 42,5' },
-      { expected: false, first: 'Km 42,0', second: 'Km 42,3' },
+      { expected: true, first: 'Km 148,07', second: 'Km 148,7' },
+      { expected: true, first: 'Km 157,3', second: 'Km 157+300' },
+      { expected: false, first: 'Km 148,7', second: 'Km 149,7' },
+      { expected: false, first: 'Km 148', second: 'Km 149' },
+      { expected: false, first: 'Km 42,3 Km 42,5', second: 'Km 42,4' },
+      { expected: true, first: 'Km 42,3', second: 'Km 42,5' },
+      { expected: true, first: 'Km 42,0', second: 'Km 42,3' },
       { expected: true, first: 'Km 42, 300', second: 'Km 42,3, 300' },
       { expected: false, first: 'Km 42, 300', second: 'Km 42,3, 400' },
     ])(
@@ -597,10 +682,6 @@ describe('string-comparison.helpers', () => {
       [
         'RUA INVENTADA, KM 52 + 350 MTS., CIDADE INVENTADA, SP',
         'RODOVIA INVENTADA, KM 57, CIDADE INVENTADA, SP',
-      ],
-      [
-        'RODOVIA INVENTADA, KM 52 + 350 MTS., CIDADE INVENTADA, SP',
-        'RODOVIA INVENTADA, KM 52,4, CIDADE INVENTADA, SP',
       ],
       [
         'Rodovia Inventada, Km 52 + 350, Cidade, SP',

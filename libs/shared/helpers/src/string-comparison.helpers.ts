@@ -92,7 +92,6 @@ interface KilometerMarkers {
   hasCompactStretch: boolean;
   invalid: boolean;
   isRange: boolean;
-  isWholeKilometer: boolean;
   kilometers: string[];
   value: string;
 }
@@ -102,7 +101,6 @@ const normalizeKilometerMarkers = (address: string): KilometerMarkers => {
   const distances: string[] = [];
   const kilometerParts: string[] = [];
   const invalidMarkers: string[] = [];
-  let hasFraction = false;
   const normalized = value.replaceAll(
     KILOMETER_MARKER_PATTERN,
     (marker: string, notation: string, offset: number): string => {
@@ -141,7 +139,6 @@ const normalizeKilometerMarkers = (address: string): KilometerMarkers => {
 
       distances.push(stripLeadingZeros(kilometers + meters));
       kilometerParts.push(kilometers);
-      hasFraction ||= distance[3] !== undefined;
 
       const suffix = notation.slice(trimmedNotation.length);
 
@@ -166,7 +163,6 @@ const normalizeKilometerMarkers = (address: string): KilometerMarkers => {
     hasCompactStretch,
     invalid: invalidMarkers.length > 0 || (distinctDistances > 1 && !isRange),
     isRange,
-    isWholeKilometer: !hasFraction,
     kilometers: deduplicateConsecutiveTokens(kilometerParts),
     value: normalized,
   };
@@ -190,7 +186,7 @@ const sortedDistances = (markers: KilometerMarkers): string =>
     .toSorted((x, y) => x - y)
     .join(' ');
 
-// A whole marker ("km 42") is a less precise reading of the same km with decimals ("km 42,3"); a stretch has exact ends.
+// Documents for one place disagree on the km fraction, so only the integer km is compared; a stretch has exact ends.
 const kilometerMarkersMatch = (
   a: KilometerMarkers,
   b: KilometerMarkers,
@@ -212,11 +208,7 @@ const kilometerMarkersMatch = (
     );
   }
 
-  return (
-    a.distances.join(' ') === b.distances.join(' ') ||
-    ((a.isWholeKilometer || b.isWholeKilometer) &&
-      a.kilometers.join(' ') === b.kilometers.join(' '))
-  );
+  return a.kilometers.join(' ') === b.kilometers.join(' ');
 };
 
 // "S/N", "S/Nº", "S/SN" and "SN" all say the address has no number, so they carry no address information.
@@ -482,6 +474,11 @@ const HIGHWAY_STREET_TYPES: ReadonlySet<string> = new Set([
   'rua',
 ]);
 
+const HIGHWAY_CODE_STREET_TYPES: ReadonlySet<string> = new Set([
+  'estrada',
+  'rodovia',
+]);
+
 const STREET_TYPES: ReadonlySet<string> = new Set([
   'alameda',
   'avenida',
@@ -494,6 +491,36 @@ const STREET_TYPES: ReadonlySet<string> = new Set([
 
 // Three-letter connectors; "de", "da", "do" and "e" are already shorter than the anchor length.
 const NAME_CONNECTORS: ReadonlySet<string> = new Set(['das', 'dos']);
+
+// "Rodovia BR-123" normalizes to the tokens "rodovia", "br", "123".
+const highwayCodeAfterType = (
+  typed: string[],
+): [prefix: string, digits: string] | undefined => {
+  const [, prefix = '', digits = ''] = typed;
+  const [match] = [...`${prefix}-${digits}`.matchAll(HIGHWAY_CODE_PATTERN)];
+
+  return match && BRAZILIAN_HIGHWAY_PREFIXES.has(prefix.toUpperCase())
+    ? [prefix, digits]
+    : undefined;
+};
+
+const hasHighwayCode = (
+  tokens: string[],
+  [prefix, digits]: [string, string],
+): boolean =>
+  tokens.some((t, index) => t === prefix && tokens[index + 1] === digits);
+
+// A highway code ("BR-123") anchors a typed rodovia or estrada that has no 3-letter name word.
+const hasHighwayAnchor = (
+  typed: string[],
+  untypedStreet: string[],
+): boolean => {
+  const code = HIGHWAY_CODE_STREET_TYPES.has(typed[0]!)
+    ? highwayCodeAfterType(typed)
+    : undefined;
+
+  return code !== undefined && hasHighwayCode(untypedStreet, code);
+};
 
 const canDropStreetType = (
   typed: string[],
@@ -509,8 +536,9 @@ const canDropStreetType = (
   return (
     STREET_TYPES.has(typed[0]!) &&
     !untyped.some((t) => STREET_TYPES.has(t)) &&
-    firstNameWord !== undefined &&
-    untypedStreet.some((t) => isTokenMatch(firstNameWord, t))
+    ((firstNameWord !== undefined &&
+      untypedStreet.some((t) => isTokenMatch(firstNameWord, t))) ||
+      hasHighwayAnchor(typed, untypedStreet))
   );
 };
 
@@ -676,7 +704,7 @@ const matchAddresses = (
     const [streetType] = normalizeAddress(value).split(' ');
 
     if (
-      (streetType === 'rodovia' || streetType === 'estrada') &&
+      HIGHWAY_CODE_STREET_TYPES.has(streetType!) &&
       numbersOutsideKilometerMarkers(other).length === 0
     ) {
       numbersSource = numbersSource.replaceAll(

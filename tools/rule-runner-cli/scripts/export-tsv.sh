@@ -17,8 +17,39 @@ fi
 
 TSV_HEADER='resultStatus\tauditedDocumentId\trecyclerName\tgeneratorName\tdocumentType\tlayoutId\treasonCode\treasonDescription\tcomparedFields\ts3Uri'
 
-# Output one row per reason: each failReason (status=FAILED) and each reviewReason (status=REVIEW_REQUIRED).
+# Emit detailed legacy reasons first, then findings without a matching reason.
 JQ_QUERY='
+  # Keep this matching in sync with src/utils/batch-summary.ts.
+  def legacy_finding_codes:
+    . as $code |
+    "privacy-flags.REVIEW_REQUIRED." as $privacy |
+    $code,
+    ("document-manifest-data.CROSS_VALIDATION." + $code),
+    ("document-manifest-data.DOCUMENT_EXTRACTION." +
+      (if startswith("BLANK_FIELD_") then "BLANK_FIELD"
+       elif startswith("LOW_CONFIDENCE_") then "LOW_CONFIDENCE_FIELD"
+       else . end)),
+    (if startswith("PRIVACY_") then
+       (sub("^PRIVACY_"; "") | sub("_MISMATCH$"; "")) as $key |
+       ($privacy + $key),
+       (if $key == "EVENT_IS_PUBLIC" then $privacy + "ACTOR_IS_PUBLIC"
+        elif $key == "ACTOR_PRESERVE_SENSITIVE_DATA" then $privacy + "EVENT_PRESERVE_SENSITIVE_DATA"
+        else empty end)
+     else empty end);
+
+  def coded_reasons:
+    arrays | .[] | objects | select(.code | type == "string");
+
+  def new_findings($legacy):
+    [$legacy[] | .code | legacy_finding_codes] as $legacy_codes |
+    .findings |
+    reduce coded_reasons as $finding ({seen: {}, findings: []};
+      $finding.code as $code |
+      if .seen[$code] or ($legacy_codes | index($code)) != null then .
+      else .seen[$code] = true | .findings += [$finding]
+      end
+    ) | .findings[];
+
   def reason_row($status; $docId; $recyclerName; $generatorName; $docType; $layoutId; $s3Uri):
     .code as $code |
     .description as $desc |
@@ -32,9 +63,15 @@ JQ_QUERY='
   (((.resultContent.extractionMetadata // {}) | to_entries | if length > 0 then .[0].value else {} end) | .s3Uri // "") as $s3Uri |
   (((.resultContent.extractionMetadata // {}) | to_entries | if length > 0 then .[0].value else {} end) | .documentType // "") as $docType |
   (((.resultContent.extractionMetadata // {}) | to_entries | if length > 0 then .[0].value else {} end) | .layoutId // "") as $layoutId |
+  [.resultContent.failReasons | coded_reasons] as $failures |
+  [.resultContent.reviewReasons | coded_reasons] as $reviews |
+  ((.resultStatus | strings | ascii_upcase) // "") as $status |
   (
-    ((.resultContent.failReasons // [])[] | reason_row("FAILED"; $docId; $recyclerName; $generatorName; $docType; $layoutId; $s3Uri)),
-    ((.resultContent.reviewReasons // [])[] | reason_row("REVIEW_REQUIRED"; $docId; $recyclerName; $generatorName; $docType; $layoutId; $s3Uri))
+    ($failures[] | reason_row("FAILED"; $docId; $recyclerName; $generatorName; $docType; $layoutId; $s3Uri)),
+    ($reviews[] | reason_row("REVIEW_REQUIRED"; $docId; $recyclerName; $generatorName; $docType; $layoutId; $s3Uri)),
+    (select($status == "FAILED" or $status == "REVIEW_REQUIRED") |
+      .resultContent | new_findings($failures + $reviews) |
+      reason_row($status; $docId; $recyclerName; $generatorName; $docType; $layoutId; $s3Uri))
   )
 '
 

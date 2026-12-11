@@ -31,8 +31,8 @@ import {
 } from './no-conflicting-certificate-or-credit.constants';
 import { NO_CONFLICTING_CERTIFICATE_OR_CREDIT_FINDINGS } from './no-conflicting-certificate-or-credit.findings';
 import {
+  hasConflictingMassIDAuditForTheSameMethodology,
   hasNonCancelledDocuments,
-  hasPassedOrInProgressMassIDAuditForTheSameMethodology,
 } from './no-conflicting-certificate-or-credit.helpers';
 import { NoConflictingCertificateOrCreditProcessorErrors } from './no-conflicting-certificate-or-credit.processor.errors';
 
@@ -119,7 +119,7 @@ export class NoConflictingCertificateOrCreditProcessor extends RuleDataProcessor
     }
 
     if (
-      hasPassedOrInProgressMassIDAuditForTheSameMethodology(
+      hasConflictingMassIDAuditForTheSameMethodology(
         relatedMassIDAuditDocuments,
         this.methodologySlug,
       )

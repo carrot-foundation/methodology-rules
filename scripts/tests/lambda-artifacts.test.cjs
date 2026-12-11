@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
+const { readYamlFile } = require('nx/src/utils/fileutils');
 
 const sourceRoot = path.resolve(__dirname, '../..');
 const shellScript = (script) => path.join(sourceRoot, 'scripts', script);
@@ -84,7 +85,20 @@ test('packages valid JS and stops before zip when a dev module or a missing bund
   assert.match(installed.stderr, /devDependencies leaked[\s\S]*nx/);
 });
 
-test('consolidates exactly the selected projects after concurrent uploads', (t) => {
+test('deploy matrix reports failures and lets the other environment finish', () => {
+  const workflow = readYamlFile(
+    path.join(sourceRoot, '.github/workflows/deploy.yaml'),
+  );
+  const upload = workflow.jobs['upload-lambda'];
+  assert.deepEqual(upload.strategy.matrix.environment.toSorted(), [
+    'development',
+    'production',
+  ]);
+  assert.equal(upload['continue-on-error'] ?? false, false);
+  assert.equal(upload.strategy['fail-fast'], false);
+});
+
+test('publishes metadata only after all selected uploads succeed in an environment', (t) => {
   const { cwd, env, mock, run } = fixture(t);
   const runGit = (...args) =>
     execFileSync('git', args, { cwd, encoding: 'utf8' });
@@ -99,20 +113,25 @@ test('consolidates exactly the selected projects after concurrent uploads', (t) 
     (_, index) => `synthetic-rule-${index}`,
   );
   const fixtureZip = path.join(cwd, 'source.zip');
-  const uploaded = path.join(cwd, 'published.json');
+  const manifest = (environment) =>
+    path.join(cwd, `published-${environment}.json`);
   fs.writeFileSync(fixtureZip, 'synthetic data');
   env['ARTIFACT_UPLOAD_SCRIPT'] = shellScript('upload-lambda.sh');
   env['ARTIFACT_FIXTURE_ZIP'] = fixtureZip;
   env['ARTIFACT_MOCK_PROJECTS'] = JSON.stringify(projects);
-  env['ARTIFACT_TEST_PUBLISHED'] = uploaded;
 
   mock(
     'aws',
     `#!/bin/bash
 set -eu
 [ "$1" = s3 ] && [ "$2" = cp ] || exit 2
+destination=\${4#s3://elrond-}
+environment=\${destination%%-methodology-rules-*}
 if [[ "$4" == *metadata-lambda-artifacts* ]]; then
-  cp "$3" "$ARTIFACT_TEST_PUBLISHED"
+  cp "$3" "published-$environment.json"
+elif [[ "\${ARTIFACT_TEST_MODE:-}" == failed && "$environment" == production && "$4" == */synthetic-rule-0/* ]]; then
+  echo "Synthetic artifact upload failed" >&2
+  exit 1
 else
   sleep 0.1
 fi
@@ -128,22 +147,34 @@ if (nx === 'nx' && action === 'show' && selector === 'projects') {
   console.log(JSON.stringify(projects));
 } else if (nx === 'nx' && action === 'run-many' && selector === '--target=upload-lambda') {
   const selected = args.find((arg) => arg.startsWith('--projects=')).split('=')[1].split(',');
+  const environment = args.find((arg) => arg.startsWith('--environment=')).split('=')[1];
   if (selected.join(',') !== projects.join(',')) process.exit(2);
   const mode = process.env.ARTIFACT_TEST_MODE;
-  const inputs = mode === 'missing' || mode === 'failed' ? selected.slice(1) : selected;
+  const inputs = mode === 'missing' ? selected.slice(1) : selected;
   if (mode === 'duplicate') inputs.push(selected[0]);
-  Promise.all(inputs.map((project) => new Promise((resolve) => {
+  const upload = (project) => new Promise((resolve) => {
     const child = spawn('bash', [
       process.env.ARTIFACT_UPLOAD_SCRIPT,
       'apps/methodologies/bold-carbon/rule-processors/mass-id/' + project,
       process.env.ARTIFACT_FIXTURE_ZIP,
-      'synthetic',
+      environment,
       project === 'synthetic-rule-0' ? 'short-resource-name' : project,
       project,
     ], { stdio: 'inherit' });
     child.on('exit', resolve);
-  }))).then((statuses) => {
-    if (mode === 'failed' || statuses.some((status) => status !== 0)) process.exitCode = 1;
+  });
+  async function uploadSelected() {
+    if (mode !== 'failed') return Promise.all(inputs.map(upload));
+
+    // Let the first task fail before any independent upload starts.
+    const [first, ...remaining] = inputs;
+    const status = await upload(first);
+    const bail = args.some((arg) => /^--(?:nxBail|nx-bail)(?:=true)?$/.test(arg));
+    if (status !== 0 && bail) return [status];
+    return [status, ...await Promise.all(remaining.map(upload))];
+  }
+  uploadSelected().then((statuses) => {
+    if (statuses.some((status) => status !== 0)) process.exitCode = 1;
   });
 } else {
   process.exitCode = 2;
@@ -151,30 +182,40 @@ if (nx === 'nx' && action === 'show' && selector === 'projects') {
 `,
   );
 
-  const upload = () =>
-    run('bash', 'upload-lambdas-and-metadata.sh', 'synthetic');
-  const clean = upload();
-  assert.equal(clean.status, 0, clean.stderr);
-  assert.match(
-    clean.stdout,
-    /Uploaded rules-metadata\.json to s3:\/\/elrond-synthetic-methodology-rules-metadata-lambda-artifacts\//,
-  );
-  const published = fs.readFileSync(uploaded, 'utf8');
-  assert.deepEqual(
-    JSON.parse(published).rulesMetadata.map((entry) => entry['rule-name']),
-    ['short-resource-name', ...projects.slice(1)],
-  );
+  const upload = (environment) =>
+    run('bash', 'upload-lambdas-and-metadata.sh', environment);
 
-  const repeated = upload();
-  assert.equal(repeated.status, 0, repeated.stderr);
-  assert.equal(fs.readFileSync(uploaded, 'utf8'), published);
+  env['ARTIFACT_TEST_MODE'] = 'failed';
+  const failed = upload('production');
+  assert.equal(failed.status, 1, failed.stderr);
+  assert.match(failed.stderr, /Synthetic artifact upload failed/);
+  assert.match(failed.stdout, /\/synthetic-rule-9\/source-/);
+  assert.equal(fs.existsSync(manifest('production')), false);
 
-  for (const mode of ['failed', 'missing', 'duplicate']) {
-    fs.unlinkSync(uploaded);
+  const ruleNames = (published) =>
+    JSON.parse(published).rulesMetadata.map((entry) => entry['rule-name']);
+  const expected = ['short-resource-name', ...projects.slice(1)];
+  const independent = upload('development');
+  assert.equal(independent.status, 0, independent.stderr);
+  const development = fs.readFileSync(manifest('development'), 'utf8');
+  assert.deepEqual(ruleNames(development), expected);
+
+  delete env['ARTIFACT_TEST_MODE'];
+  for (const environment of ['production', 'development']) {
+    const clean = upload(environment);
+    assert.equal(clean.status, 0, clean.stderr);
+    assert.deepEqual(
+      ruleNames(fs.readFileSync(manifest(environment), 'utf8')),
+      expected,
+    );
+  }
+  assert.equal(fs.readFileSync(manifest('development'), 'utf8'), development);
+
+  fs.unlinkSync(manifest('production'));
+  for (const mode of ['missing', 'duplicate']) {
     env['ARTIFACT_TEST_MODE'] = mode;
-    const rejected = upload();
+    const rejected = upload('production');
     assert.equal(rejected.status, 1, rejected.stderr);
-    assert.equal(fs.existsSync(uploaded), false);
-    fs.writeFileSync(uploaded, published);
+    assert.equal(fs.existsSync(manifest('production')), false);
   }
 });

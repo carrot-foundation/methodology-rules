@@ -56,6 +56,22 @@ export const getRulesMetadataEvent = (
     (event) => event.name === RULES_METADATA.toString(),
   );
 
+export const getFinalDropOff = (
+  document: BoldDocument,
+  recycler: BoldDocumentEvent | undefined,
+) => {
+  const lastDropOffEvent = document.externalEvents?.findLast(
+    (event) => event.name === DROP_OFF.toString(),
+  );
+
+  return {
+    event: lastDropOffEvent,
+    isAtRecycler:
+      lastDropOffEvent !== undefined &&
+      lastDropOffEvent.address.id === recycler?.address.id,
+  };
+};
+
 export const getParticipantActorType = ({
   document,
   event,

@@ -6,5 +6,5 @@ export const ruleDefinition = {
   events: [],
   name: 'Certificate Uniqueness Check',
   slug: 'no-conflicting-certificate-or-credit',
-  version: '1.1.0',
+  version: '1.1.1',
 } as const satisfies BaseRuleDefinition;

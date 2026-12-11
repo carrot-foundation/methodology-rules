@@ -2,13 +2,7 @@ import { loadDocument } from '@carrot-fndn/shared/methodologies/bold/io-helpers'
 import {
   expectRuleFindings,
   stubBoldMassIDDocument,
-  stubBoldMassIDDropOffEvent,
-  stubBoldMassIDRecycledEvent,
 } from '@carrot-fndn/shared/methodologies/bold/testing';
-import {
-  type BoldDocumentEvent,
-  BoldDocumentEventName,
-} from '@carrot-fndn/shared/methodologies/bold/types';
 import { type RuleOutput } from '@carrot-fndn/shared/rule/types';
 import { stubRuleInput } from '@carrot-fndn/shared/testing';
 import { differenceInDays, parseISO } from 'date-fns';
@@ -16,11 +10,12 @@ import { differenceInDays, parseISO } from 'date-fns';
 import { RESULT_COMMENTS } from './composting-cycle-timeframe.constants';
 import { COMPOSTING_CYCLE_TIMEFRAME_FINDINGS } from './composting-cycle-timeframe.findings';
 import { CompostingCycleTimeframeProcessor } from './composting-cycle-timeframe.processor';
-import { compostingCycleTimeframeTestCases } from './composting-cycle-timeframe.test-cases';
+import {
+  compostingCycleTimeframeTestCases,
+  stubCompostingCycleEvents,
+} from './composting-cycle-timeframe.test-cases';
 
 vi.mock('@carrot-fndn/shared/methodologies/bold/io-helpers');
-
-const { DROP_OFF, RECYCLED } = BoldDocumentEventName;
 
 describe('CompostingCycleTimeframeProcessor', () => {
   const ruleDataProcessor = new CompostingCycleTimeframeProcessor();
@@ -54,34 +49,11 @@ describe('CompostingCycleTimeframeProcessor', () => {
     }),
   )(
     `should validate time interval between events - $scenario`,
-    async ({
-      dropOffEventDate,
-      recycledEventDate,
-      resultComment,
-      resultStatus,
-    }) => {
+    async (testCase) => {
+      const { resultComment, resultStatus } = testCase;
       const ruleInput = stubRuleInput();
       const document = stubBoldMassIDDocument({
-        externalEventsMap: new Map([
-          [
-            DROP_OFF,
-            stubBoldMassIDDropOffEvent({
-              partialDocumentEvent: {
-                externalCreatedAt:
-                  dropOffEventDate as BoldDocumentEvent['externalCreatedAt'],
-              },
-            }),
-          ],
-          [
-            RECYCLED,
-            stubBoldMassIDRecycledEvent({
-              partialDocumentEvent: {
-                externalCreatedAt:
-                  recycledEventDate as BoldDocumentEvent['externalCreatedAt'],
-              },
-            }),
-          ],
-        ]),
+        externalEventsMap: stubCompostingCycleEvents(testCase),
       });
 
       documentLoaderService.mockResolvedValueOnce(document);

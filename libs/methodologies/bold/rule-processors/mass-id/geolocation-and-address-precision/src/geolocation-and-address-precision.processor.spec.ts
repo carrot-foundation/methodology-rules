@@ -25,9 +25,11 @@ import { RESULT_COMMENTS } from './geolocation-and-address-precision.constants';
 import { GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS } from './geolocation-and-address-precision.findings';
 import { GeolocationAndAddressPrecisionProcessor } from './geolocation-and-address-precision.processor';
 import {
+  createSameRoleEventTestCase,
   geolocationAndAddressPrecisionErrorTestCases,
   type GeolocationAndAddressPrecisionTestCase,
   geolocationAndAddressPrecisionTestCases,
+  sameRoleEventOrders,
 } from './geolocation-and-address-precision.test-cases';
 
 describe('GeolocationAndAddressPrecisionProcessor', () => {
@@ -38,7 +40,12 @@ describe('GeolocationAndAddressPrecisionProcessor', () => {
       accreditationDocuments,
       actorParticipants,
       massIDDocumentParameters,
-    }: GeolocationAndAddressPrecisionTestCase,
+    }: Pick<
+      GeolocationAndAddressPrecisionTestCase,
+      | 'accreditationDocuments'
+      | 'actorParticipants'
+      | 'massIDDocumentParameters'
+    >,
     listAccreditationDocuments: (
       documents: Map<string, BoldDocument>,
     ) => BoldDocument[] = (documents) => [...documents.values()],
@@ -122,6 +129,47 @@ describe('GeolocationAndAddressPrecisionProcessor', () => {
     'should return $resultStatus when $scenario',
     runTestCase,
   );
+
+  it.each(sameRoleEventOrders)(
+    'reports the invalid intermediate address with %s',
+    async (order) => {
+      const { ruleOutput } = await processTestCase(
+        createSameRoleEventTestCase(order),
+      );
+
+      expect(ruleOutput.resultStatus).toBe('FAILED');
+      expect(ruleOutput.resultComment).toContain(
+        RESULT_COMMENTS.passed.PASSED_WITHOUT_GPS(MassIDActorType.PROCESSOR, 0),
+      );
+      expect(ruleOutput.resultContent).toEqual({
+        findings: [
+          {
+            code: 'geolocation-and-address-precision.FAILED.INVALID_ADDRESS_DISTANCE',
+            defaultOwner: 'INTEGRATOR',
+          },
+        ],
+      });
+    },
+  );
+
+  it('reports the address-similarity finding when the recycler address requires review', async () => {
+    const { ruleOutput } = await processTestCase(
+      findTestCase(
+        geolocationAndAddressPrecisionTestCases,
+        'the recycler address is 2-30km away but matches the accredited address textually',
+      ),
+    );
+
+    expect(ruleOutput.resultStatus).toBe('REVIEW_REQUIRED');
+    expect(ruleOutput.resultContent).toEqual({
+      findings: [
+        {
+          code: 'geolocation-and-address-precision.REVIEW_REQUIRED.REVIEW_REQUIRED_WITH_ADDRESS_SIMILARITY',
+          defaultOwner: 'TO_CONFIRM',
+        },
+      ],
+    });
+  });
 
   it('should report one finding per non-passing actor message, none dependent on an accreditation', async () => {
     const { ruleOutput } = await processTestCase(

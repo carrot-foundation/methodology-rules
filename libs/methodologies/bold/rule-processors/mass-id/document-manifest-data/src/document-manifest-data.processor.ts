@@ -5,6 +5,7 @@ import {
   getOrDefault,
   isNil,
   isNonEmptyArray,
+  isNonEmptyObject,
   isNonEmptyString,
   toDocumentKey,
 } from '@carrot-fndn/shared/helpers';
@@ -242,9 +243,20 @@ export class DocumentManifestDataProcessor extends RuleStandardDataProcessor<
       };
     }
 
+    // An exemption without attachment extracts nothing; an empty resultContent is stored as an attribute without a value
+    const passedResultContent = {
+      ...(isNonEmptyObject(crossValidation) && { crossValidation }),
+      ...(isNonEmptyObject(crossValidationByAttachment) && {
+        crossValidationByAttachment,
+      }),
+      ...(isNonEmptyObject(extractionMetadata) && { extractionMetadata }),
+    };
+
     return {
       resultComment,
-      resultContent,
+      ...(isNonEmptyObject(passedResultContent) && {
+        resultContent: passedResultContent,
+      }),
       resultFindings: crossValidationResult.observations.map((reason) =>
         toCrossValidationFinding(reason),
       ),

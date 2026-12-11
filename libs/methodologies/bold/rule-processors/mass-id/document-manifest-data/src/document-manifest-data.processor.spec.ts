@@ -198,6 +198,72 @@ describe('DocumentManifestDataProcessor', () => {
     expectRuleFindings(ruleOutput, DOCUMENT_MANIFEST_DATA_FINDINGS);
   });
 
+  it('should return no resultContent when an exemption justification replaces the attachment', async () => {
+    const { ruleOutput } = await processTestCase(
+      findTestCase(
+        documentManifestDataTestCases,
+        `The MassID document has a ${BoldAttributeName.EXEMPTION_JUSTIFICATION} without attachment`,
+      ),
+    );
+
+    expect(ruleOutput.resultStatus).toBe('PASSED');
+    expect(ruleOutput.resultContent).toBeUndefined();
+  });
+
+  it.each([
+    {
+      crossValidation: { documentNumber: { isMatch: true } },
+      extractionMetadata: {},
+      scenario: 'cross-validation',
+    },
+    {
+      crossValidation: {},
+      extractionMetadata: {
+        'attachment-1': {
+          documentType: 'MTR',
+          layoutId: null,
+          layouts: null,
+          s3Uri: 's3://test-bucket/attachment-1',
+        },
+      },
+      scenario: 'extraction metadata',
+    },
+  ])(
+    'should keep only the non-empty $scenario evidence in the resultContent of a passed result',
+    async ({ crossValidation, extractionMetadata, scenario }) => {
+      const testCase = findTestCase(
+        documentManifestDataTestCases,
+        `The MassID document has a ${BoldAttributeName.EXEMPTION_JUSTIFICATION} without attachment`,
+      );
+
+      crossValidateWithTextractMock.mockResolvedValue({
+        crossValidation,
+        extractionMetadata,
+        failMessages: [],
+        failReasons: [],
+        observations: [],
+        passMessages: [],
+        reviewReasons: [],
+        reviewRequired: false,
+      });
+      const { massIDDocument } = new BoldStubsBuilder()
+        .createMassIDDocuments({ externalEventsMap: testCase.events })
+        .build();
+
+      documentLoaderService.mockResolvedValueOnce(massIDDocument);
+
+      const ruleOutput = await new DocumentManifestDataProcessor({
+        documentManifestType: testCase.documentManifestType,
+      }).process(stubRuleInput());
+
+      expect(ruleOutput.resultContent).toEqual(
+        scenario === 'cross-validation'
+          ? { crossValidation }
+          : { extractionMetadata },
+      );
+    },
+  );
+
   it('should return one finding per joined failure message in the same order', async () => {
     const { ruleOutput } = await processTestCase(
       findTestCase(
