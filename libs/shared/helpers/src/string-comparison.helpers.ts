@@ -628,12 +628,35 @@ const streetNameOf = (address: string): StreetNameSegment => {
 const nameIncludesAddressRemainder = (
   longer: StreetNameSegment,
   shorter: StreetNameSegment,
-): boolean =>
-  longer.tokens.length > shorter.tokens.length &&
-  shorter.tokens.every((token, index) => token === longer.tokens.at(index)) &&
-  ` ${shorter.remainder} `.includes(
-    ` ${longer.tokens.slice(shorter.tokens.length).join(' ')} `,
+): boolean => {
+  if (
+    longer.tokens.length <= shorter.tokens.length ||
+    !shorter.tokens.every((token, index) => token === longer.tokens.at(index))
+  ) {
+    return false;
+  }
+
+  const extra = longer.tokens.slice(shorter.tokens.length).join(' ');
+  const remainder = ` ${shorter.remainder} `;
+
+  if (remainder.includes(` ${extra} `)) {
+    return true;
+  }
+
+  if (!longer.flat) {
+    return false;
+  }
+
+  // Flat OCR can add a state or put a district between the house number and city.
+  const [number = '', ...locality] = shorter.remainder.split(' ');
+
+  return (
+    ` ${extra} `.startsWith(remainder) ||
+    (isNumericToken(number) &&
+      extra.startsWith(`${number} bairro `) &&
+      ` ${extra} `.includes(` ${locality.join(' ')} `))
   );
+};
 
 const matchStreetInitials = (first: string[], second: string[]): boolean =>
   first.length === second.length &&

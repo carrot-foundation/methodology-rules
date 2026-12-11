@@ -363,6 +363,10 @@ describe('string-comparison.helpers', () => {
       ['Rua, 123, Cidade Fictícia, SP', 'Avenida, 123, Cidade Fictícia, SP'],
       [
         'Rua Zunva, 123, Cidade Fictícia, SP',
+        'Rua Zunva Kepno, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua Zunva, 123, Cidade Fictícia, SP',
         'Rua Kepno, 123, Distrito Industrial das Águas, Cidade Fictícia, SP',
       ],
     ])(
@@ -416,9 +420,24 @@ describe('string-comparison.helpers', () => {
         'Rua Zunva, Bairro Norte, 123, Cidade Fictícia',
       ],
       ['Rua Zunva Cidade Fictícia SP', 'Rua Zunva, 123, Cidade Fictícia, SP'],
+      ['Rua Zunva 123 Cidade Fictícia SP', 'Rua Zunva, 123, Cidade Fictícia'],
+      [
+        'Rua Zunva 123 Bairro Norte Cidade Fictícia',
+        'Rua Zunva, 123, Cidade Fictícia',
+      ],
     ])('accepts equivalent street names in %s and %s', (first, second) => {
       expect(isAddressMatch(first, second).isMatch).toBe(true);
       expect(isAddressMatch(second, first).isMatch).toBe(true);
+    });
+
+    it('reports the whole-address score when the street names do not match', () => {
+      const { isMatch, score } = isAddressMatch(
+        'Rua Zunva, 123, Cidade Fictícia, SP',
+        'Avenida Kepno, 123, Cidade Fictícia, SP',
+      );
+
+      expect(isMatch).toBe(false);
+      expect(score).toBeGreaterThanOrEqual(DEFAULT_NAME_MATCH_THRESHOLD);
     });
 
     it.each([
