@@ -62,6 +62,9 @@ jobs:
       - id: affected
         run: node scripts/resolve-affected-projects.cjs --base "$NX_BASE" --head "$NX_HEAD" --github-output
 
+      - name: Test retired rule generator entry points
+        run: node --test scripts/tests/rule-generator-retirement.test.cjs
+
       - uses: ./.github/actions/send-slack-message
         if: ${{ failure() && github.ref_name == 'main' && steps.checkout.outcome == 'success' }}
         with:
