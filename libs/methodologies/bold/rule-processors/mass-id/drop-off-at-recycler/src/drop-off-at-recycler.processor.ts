@@ -1,7 +1,10 @@
 import type { EvaluateResultOutput } from '@carrot-fndn/shared/rule/standard-data-processor';
 
 import { isNil, isNonEmptyString } from '@carrot-fndn/shared/helpers';
-import { getEventAttributeValue } from '@carrot-fndn/shared/methodologies/bold/getters';
+import {
+  getEventAttributeValue,
+  getFinalDropOff,
+} from '@carrot-fndn/shared/methodologies/bold/getters';
 import {
   and,
   eventLabelIsAnyOf,
@@ -20,21 +23,21 @@ import { type BoldAttributeValue } from '@carrot-fndn/shared/types';
 import { RESULT_COMMENTS } from './drop-off-at-recycler.constants';
 import { DROP_OFF_AT_RECYCLER_FINDINGS } from './drop-off-at-recycler.findings';
 
-const { ACTOR, DROP_OFF } = BoldDocumentEventName;
+const { ACTOR } = BoldDocumentEventName;
 const { RECYCLER } = BoldDocumentEventLabel;
 const { RECEIVING_OPERATOR_IDENTIFIER } = BoldAttributeName;
 
 interface RuleSubject {
+  isAtRecycler: boolean;
   lastDropOffEvent: BoldDocumentEvent | undefined;
   receivingOperatorIdentifier: BoldAttributeValue | string | undefined;
-  recyclerEvent: BoldDocumentEvent | undefined;
 }
 
 export class DropOffAtRecyclerProcessor extends ParentDocumentRuleProcessor<RuleSubject> {
   protected override evaluateResult({
+    isAtRecycler,
     lastDropOffEvent,
     receivingOperatorIdentifier,
-    recyclerEvent,
   }: RuleSubject): EvaluateResultOutput | Promise<EvaluateResultOutput> {
     if (isNil(lastDropOffEvent)) {
       return {
@@ -60,7 +63,7 @@ export class DropOffAtRecyclerProcessor extends ParentDocumentRuleProcessor<Rule
       };
     }
 
-    if (lastDropOffEvent.address.id !== recyclerEvent?.address.id) {
+    if (!isAtRecycler) {
       return {
         ...DROP_OFF_AT_RECYCLER_FINDINGS.result('FAILED.ADDRESS_MISMATCH'),
         resultStatus: 'FAILED',
@@ -74,20 +77,21 @@ export class DropOffAtRecyclerProcessor extends ParentDocumentRuleProcessor<Rule
   }
 
   protected override getRuleSubject(document: BoldDocument): RuleSubject {
-    const recyclerEvent = document.externalEvents?.find(
+    const recycler = document.externalEvents?.find(
       and(eventLabelIsAnyOf([RECYCLER]), eventNameIsAnyOf([ACTOR])),
     );
-    const lastDropOffEvent = document.externalEvents
-      ?.filter(eventNameIsAnyOf([DROP_OFF]))
-      .at(-1);
+    const { event: lastDropOffEvent, isAtRecycler } = getFinalDropOff(
+      document,
+      recycler,
+    );
 
     return {
+      isAtRecycler,
       lastDropOffEvent,
       receivingOperatorIdentifier: getEventAttributeValue(
         lastDropOffEvent,
         RECEIVING_OPERATOR_IDENTIFIER,
       ),
-      recyclerEvent,
     };
   }
 }

@@ -1,6 +1,15 @@
 import type { RuleTestCase } from '@carrot-fndn/shared/rule/types';
 
-import { BoldDocumentEventName } from '@carrot-fndn/shared/methodologies/bold/types';
+import {
+  stubAddress,
+  stubBoldMassIDDropOffEvent,
+  stubBoldMassIDRecycledEvent,
+  stubDocumentEvent,
+} from '@carrot-fndn/shared/methodologies/bold/testing';
+import {
+  BoldDocumentEventLabel,
+  BoldDocumentEventName,
+} from '@carrot-fndn/shared/methodologies/bold/types';
 
 interface CompostingCycleTimeframeTestCase extends Omit<
   RuleTestCase,
@@ -9,6 +18,7 @@ interface CompostingCycleTimeframeTestCase extends Omit<
   dropOffEventDate: string | undefined;
   recycledEventDate: string | undefined;
   resultComment?: string;
+  transshipmentDate?: string;
 }
 
 const RECYCLED_DATE = '2024-02-27T12:00:00.000Z';
@@ -19,7 +29,46 @@ const DROP_OFF_DATE_59_DAYS = '2023-12-30T12:00:00.000Z';
 const DROP_OFF_DATE_180_DAYS = '2023-08-31T12:00:00.000Z';
 const DROP_OFF_DATE_181_DAYS = '2023-08-30T12:00:00.000Z';
 
-const { DROP_OFF, RECYCLED } = BoldDocumentEventName;
+const { ACTOR, DROP_OFF, RECYCLED } = BoldDocumentEventName;
+const { RECYCLER } = BoldDocumentEventLabel;
+
+export const stubCompostingCycleEvents = ({
+  dropOffEventDate,
+  recycledEventDate,
+  transshipmentDate,
+}: CompostingCycleTimeframeTestCase) => {
+  const recyclerAddress = stubAddress();
+  const recyclerDropOff = dropOffEventDate
+    ? stubBoldMassIDDropOffEvent({
+        partialDocumentEvent: {
+          address: recyclerAddress,
+          externalCreatedAt: dropOffEventDate,
+        },
+      })
+    : undefined;
+
+  return {
+    [`${ACTOR}-${RECYCLER}`]: stubDocumentEvent({
+      address: recyclerAddress,
+      label: RECYCLER,
+      name: ACTOR,
+    }),
+    [DROP_OFF]: transshipmentDate
+      ? stubBoldMassIDDropOffEvent({
+          partialDocumentEvent: {
+            externalCreatedAt: transshipmentDate,
+          },
+        })
+      : recyclerDropOff,
+    finalDropOff: transshipmentDate ? recyclerDropOff : undefined,
+    [RECYCLED]: undefined,
+    recycledEvent: recycledEventDate
+      ? stubBoldMassIDRecycledEvent({
+          partialDocumentEvent: { externalCreatedAt: recycledEventDate },
+        })
+      : undefined,
+  };
+};
 
 export const compostingCycleTimeframeTestCases: CompostingCycleTimeframeTestCase[] =
   [
@@ -76,6 +125,40 @@ export const compostingCycleTimeframeTestCases: CompostingCycleTimeframeTestCase
       recycledEventDate: undefined,
       resultStatus: 'FAILED',
       scenario: `The "${RECYCLED}" event date is missing`,
+    },
+    {
+      dropOffEventDate: DROP_OFF_DATE_94_DAYS,
+      recycledEventDate: RECYCLED_DATE,
+      resultStatus: 'PASSED',
+      scenario: 'Transshipment precedes a recycler delivery within the range',
+      transshipmentDate: DROP_OFF_DATE_181_DAYS,
+    },
+    {
+      dropOffEventDate: DROP_OFF_DATE_59_DAYS,
+      recycledEventDate: RECYCLED_DATE,
+      resultStatus: 'FAILED',
+      scenario: 'Only transshipment is far enough from recycling',
+      transshipmentDate: DROP_OFF_DATE_94_DAYS,
+    },
+    {
+      dropOffEventDate: DROP_OFF_DATE_180_DAYS,
+      recycledEventDate: RECYCLED_DATE,
+      resultStatus: 'PASSED',
+      scenario: 'Maximum is measured from the recycler delivery',
+      transshipmentDate: DROP_OFF_DATE_181_DAYS,
+    },
+    {
+      dropOffEventDate: undefined,
+      recycledEventDate: RECYCLED_DATE,
+      resultStatus: 'FAILED',
+      scenario: 'Route ends at a transshipment site without recycler arrival',
+      transshipmentDate: DROP_OFF_DATE_94_DAYS,
+    },
+    {
+      dropOffEventDate: '2023-12-29T00:00:08Z',
+      recycledEventDate: '2024-02-27T00:00:00Z',
+      resultStatus: 'PASSED',
+      scenario: 'Direct arrival falls just after midnight at the minimum',
     },
     {
       dropOffEventDate: '2023-12-29T04:00:00-08:00',

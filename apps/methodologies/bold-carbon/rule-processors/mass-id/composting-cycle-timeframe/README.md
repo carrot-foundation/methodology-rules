@@ -25,6 +25,7 @@ Validates that the time between Drop-off and Recycled events is within the accep
 
 ## 📡 Events
 
+- `ACTOR`
 - `Drop-off`
 - `Recycled`
 
