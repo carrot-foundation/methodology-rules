@@ -195,6 +195,15 @@ function extractWasteClassificationFromCSV(csvFilePath) {
   });
 }
 
+function readDescriptionConstants(content) {
+  const declarations = content.matchAll(
+    /^const ([A-Z_]+) =\s*(['"])([^\r\n]+)\2;/gm,
+  );
+  return new Map(
+    Array.from(declarations, ([, name, , value]) => [name, value]),
+  );
+}
+
 // Function to update the constants file with new data
 function updateConstantsFile(currentFile, newData) {
   const declaration = 'export const WASTE_CLASSIFICATION_CODES';
@@ -208,20 +217,18 @@ function updateConstantsFile(currentFile, newData) {
   const catalogEnd = catalog.index + catalog[0].length;
 
   // Extract constant definitions
-  const constantMap = {};
-  const constantRegex = /const\s+([A-Z_]+)\s*=\s*['"](.+)['"]\s*;/g;
-  let match;
-  while ((match = constantRegex.exec(constDeclarations)) !== null) {
-    const constantName = match[1];
-    const constantValue = match[2];
-    constantMap[constantValue] = constantName;
-  }
+  const constantMap = new Map(
+    Array.from(readDescriptionConstants(constDeclarations), ([name, value]) => [
+      value,
+      name,
+    ]),
+  );
 
   // Function to replace description with constant name if it exists
   function getConstantOrValue(description) {
     const trimmedDesc = description.trim();
     // Remove trailing spaces from the value for comparison
-    for (const [value, name] of Object.entries(constantMap)) {
+    for (const [value, name] of constantMap) {
       if (trimmedDesc === value.trim()) {
         return name;
       }
@@ -253,6 +260,7 @@ function updateConstantsFile(currentFile, newData) {
 
 function readCatalogCodes(content) {
   const codes = {};
+  const descriptions = readDescriptionConstants(content);
   const parts = content.split(/^    '(\d\d \d\d \d\d)': \{\r?$/m);
   for (let index = 1; index < parts.length; index += 2) {
     const code = parts[index];
@@ -263,7 +271,12 @@ function readCatalogCodes(content) {
       ?.trim()
       .replace(/,$/, '');
     if (cdmCode && description) {
-      codes[code] = { cdmCode, description };
+      codes[code] = {
+        cdmCode,
+        description:
+          descriptions.get(description) ??
+          description.replace(/^(['"])(.*)\1$/, '$2'),
+      };
     }
   }
   return codes;

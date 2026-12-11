@@ -103,6 +103,33 @@ test('writes a description change after a comma', (t) => {
   );
 });
 
+test('preserves the catalog when the CSV describes the same entries', (t) => {
+  const initialCatalog = `const DESCRIPTION =
+  'Synthetic waste';
+
+export const WASTE_CLASSIFICATION_CODES = {
+  BR: {
+    '99 99 98': {
+      CDM_CODE: '8.2',
+      description: DESCRIPTION,
+    },
+    '99 99 99': {
+      CDM_CODE: '8.3',
+      description: 'Another synthetic entry',
+    },
+  },
+} as const;${catalogSuffix}`;
+  const { catalog, status, stderr, stdout } = runUpdater(
+    t,
+    '99 99 98,Synthetic waste,,,,8.2\n99 99 99,Another synthetic entry,,,,8.3\n',
+    initialCatalog,
+  );
+
+  assert.equal(status, 0, stderr);
+  assert.match(stdout, /No updates needed/);
+  assert.equal(fs.readFileSync(catalog, 'utf8'), initialCatalog);
+});
+
 test('preserves the catalog when a CSV parse error follows a valid row', (t) => {
   const { catalog, status, stderr } = runUpdater(
     t,
