@@ -1,5 +1,6 @@
 import {
   DocumentAuthorSchema,
+  DocumentEventAttributeSchema,
   DocumentEventSchema,
   DocumentParticipantSchema,
   isApprovedExceptionAttributeValue,
@@ -103,6 +104,24 @@ describe('DocumentEventSchema', () => {
 
     expect(result.success).toBe(true);
     expect(result.data).not.toHaveProperty('extraField');
+  });
+});
+
+describe('DocumentEventAttributeSchema', () => {
+  it('should accept an attribute without a value', () => {
+    expect(
+      DocumentEventAttributeSchema.safeParse({
+        isPublic: false,
+        name: 'Rule Result Details',
+      }).success,
+    ).toBe(true);
+  });
+
+  it('should reject an attribute without isPublic', () => {
+    expect(
+      DocumentEventAttributeSchema.safeParse({ name: 'Rule Result Details' })
+        .success,
+    ).toBe(false);
   });
 });
 

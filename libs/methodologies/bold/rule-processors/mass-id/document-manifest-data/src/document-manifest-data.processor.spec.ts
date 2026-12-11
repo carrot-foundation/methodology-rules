@@ -189,6 +189,48 @@ describe('DocumentManifestDataProcessor', () => {
     expectRuleFindings(ruleOutput, DOCUMENT_MANIFEST_DATA_FINDINGS);
   });
 
+  it('should return no resultContent when an exemption justification replaces the attachment', async () => {
+    const { ruleOutput } = await processTestCase(
+      findTestCase(
+        documentManifestDataTestCases,
+        `The MassID document has a ${BoldAttributeName.EXEMPTION_JUSTIFICATION} without attachment`,
+      ),
+    );
+
+    expect(ruleOutput.resultStatus).toBe('PASSED');
+    expect(ruleOutput.resultContent).toBeUndefined();
+  });
+
+  it('should keep the non-empty cross-validation evidence in the resultContent of a passed result', async () => {
+    const testCase = findTestCase(
+      documentManifestDataTestCases,
+      `The MassID document has a ${BoldAttributeName.EXEMPTION_JUSTIFICATION} without attachment`,
+    );
+    const crossValidation = { documentNumber: { isMatch: true } };
+
+    crossValidateWithTextractMock.mockResolvedValue({
+      crossValidation,
+      extractionMetadata: {},
+      failMessages: [],
+      failReasons: [],
+      observations: [],
+      passMessages: [],
+      reviewReasons: [],
+      reviewRequired: false,
+    });
+    const { massIDDocument } = new BoldStubsBuilder()
+      .createMassIDDocuments({ externalEventsMap: testCase.events })
+      .build();
+
+    documentLoaderService.mockResolvedValueOnce(massIDDocument);
+
+    const ruleOutput = await new DocumentManifestDataProcessor({
+      documentManifestType: testCase.documentManifestType,
+    }).process(stubRuleInput());
+
+    expect(ruleOutput.resultContent).toEqual({ crossValidation });
+  });
+
   it('should return one finding per joined failure message in the same order', async () => {
     const { ruleOutput } = await processTestCase(
       findTestCase(

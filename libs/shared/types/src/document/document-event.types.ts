@@ -72,7 +72,8 @@ export const DocumentEventAttributeSchema = z.object({
   name: z.string(),
   sensitive: z.boolean().optional(),
   type: z.string().optional(),
-  value: z.union([DocumentEventAttributeValueSchema, z.undefined()]),
+  // Stored documents carry attributes whose value was dropped upstream
+  value: DocumentEventAttributeValueSchema.optional(),
   valuePrefix: NonEmptyStringSchema.optional(),
   valueSuffix: NonEmptyStringSchema.optional(),
 });
