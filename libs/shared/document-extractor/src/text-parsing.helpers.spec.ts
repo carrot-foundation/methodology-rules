@@ -149,20 +149,32 @@ describe('text-parsing.helpers', () => {
   });
 
   describe('parseBrazilianNumber', () => {
-    it('should parse Brazilian number format "1.234,56" to 1234.56', () => {
-      expect(parseBrazilianNumber('1.234,56')).toBe(1234.56);
+    it.each([
+      ['1.234,50', 1234.5],
+      ['1234,50', 1234.5],
+      ['1234', 1234],
+      ['1.000', 1000],
+      ['1.234.567,89', 1_234_567.89],
+      ['  -1.234,50  ', -1234.5],
+      ['+42', 42],
+    ])('should parse "%s" as %s', (input, expected) => {
+      expect(parseBrazilianNumber(input)).toBe(expected);
     });
 
-    it('should parse number without thousands separator', () => {
-      expect(parseBrazilianNumber('234,56')).toBe(234.56);
-    });
-
-    it('should parse integer with thousands separator', () => {
-      expect(parseBrazilianNumber('1.000')).toBe(1000);
-    });
-
-    it('should parse simple integer', () => {
-      expect(parseBrazilianNumber('42')).toBe(42);
+    it.each([
+      '1,,234',
+      '11,2,9',
+      '1.234,50,67',
+      '1,234.567',
+      '1..234',
+      '12.5',
+      '1234,',
+      '12,5kg',
+      '1e3',
+      'Infinity',
+      '9'.repeat(309),
+    ])('should reject malformed or non-finite numeric input "%s"', (input) => {
+      expect(parseBrazilianNumber(input)).toBeUndefined();
     });
 
     it('should return undefined for non-numeric input', () => {
