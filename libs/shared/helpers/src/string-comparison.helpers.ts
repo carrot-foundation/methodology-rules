@@ -1,5 +1,7 @@
 import { differenceInDays, format, parse, parseISO } from 'date-fns';
 
+import { isSameCountryState } from './country-state.helpers';
+
 /**
  * Aggressively normalizes a string for comparison purposes.
  * Strips accents/diacritics, lowercases, removes punctuation, collapses whitespace.
@@ -573,6 +575,19 @@ const withoutTrailingNumber = (tokens: string[]): string[] =>
     ? tokens.slice(0, -1)
     : tokens;
 
+const withoutTrailingStateCode = (tokens: string[]): string[] => {
+  if (tokens.length < 2) {
+    return tokens;
+  }
+
+  const suffix = tokens.at(-1)!;
+
+  // Only a recognized Brazilian state code matches its ISO-prefixed form.
+  return isSameCountryState('BR', suffix, `BR-${suffix}`)
+    ? tokens.slice(0, -1)
+    : tokens;
+};
+
 const beforeKilometerMarker = (tokens: string[]): string[] => {
   const marker = tokens.findIndex(
     (token, index) =>
@@ -654,7 +669,9 @@ const nameIncludesAddressRemainder = (
     ` ${extra} `.startsWith(remainder) ||
     (isNumericToken(number) &&
       extra.startsWith(`${number} bairro `) &&
-      ` ${extra} `.includes(` ${locality.join(' ')} `))
+      ` ${extra} `.includes(
+        ` ${withoutTrailingStateCode(locality).join(' ')} `,
+      ))
   );
 };
 
@@ -698,6 +715,8 @@ const streetNamesMatch = (
 
   if (first.flat && second.flat) {
     // Flat addresses can end with the same locality, with no marker before it.
+    tokensA = withoutTrailingStateCode(tokensA);
+    tokensB = withoutTrailingStateCode(tokensB);
     let tail = 0;
 
     while (

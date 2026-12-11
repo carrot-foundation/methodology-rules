@@ -339,6 +339,10 @@ describe('string-comparison.helpers', () => {
       ],
       ['Rua Zunva 123, Cidade Fictícia, SP', 'Kepno 123, Cidade Fictícia, SP'],
       ['Rua Zunva 123 Cidade Fictícia SP', 'Rua Kepno 123 Cidade Fictícia SP'],
+      [
+        'Rua Zunva 123 Cidade Fictícia do Vale SP',
+        'Rua Kepno 123 Cidade Fictícia do Vale',
+      ],
       ['Rua Zunva Cidade Fictícia SP', 'Rua Kepno Cidade Fictícia SP'],
       [
         'Rua Zunva Km 90 Cidade Fictícia SP',
@@ -386,6 +390,7 @@ describe('string-comparison.helpers', () => {
     });
 
     it.each([
+      ['Rua Zunva', 'Avenida Zunva'],
       [
         'Rua Zunva Bairro Norte, Cidade Fictícia, SP',
         'Rua Zunva, Bairro Norte, Cidade Fictícia, SP',
@@ -424,6 +429,10 @@ describe('string-comparison.helpers', () => {
       [
         'Rua Zunva 123 Bairro Norte Cidade Fictícia',
         'Rua Zunva, 123, Cidade Fictícia',
+      ],
+      [
+        'Rua Zunva 123 Bairro Norte Cidade Fictícia',
+        'Rua Zunva, 123, Cidade Fictícia, SP',
       ],
     ])('accepts equivalent street names in %s and %s', (first, second) => {
       expect(isAddressMatch(first, second).isMatch).toBe(true);
