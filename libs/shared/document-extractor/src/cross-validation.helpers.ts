@@ -20,15 +20,25 @@ import {
 } from './document-extractor.service';
 
 const recordExtractionFailure = (
-  error: Error,
+  error: unknown,
   attachmentInfo: AttachmentInfo,
   result: CrossValidationResult,
 ): void => {
-  const isLayoutNotRecognized = error instanceof NoMatchingLayoutError;
+  if (error instanceof TextractDeadlineError) {
+    throw error;
+  }
+
+  const inputError = getDocumentExtractionInputError(error);
+
+  if (!inputError) {
+    throw error;
+  }
+
+  const isLayoutNotRecognized = inputError instanceof NoMatchingLayoutError;
 
   if (!isLayoutNotRecognized) {
     logger.error(
-      { attachmentInfo, error },
+      { attachmentInfo, error: inputError },
       'Failed to extract document for cross-validation',
     );
   }
@@ -39,7 +49,7 @@ const recordExtractionFailure = (
   // eslint-disable-next-line security/detect-object-injection
   const description = DOCUMENT_EXTRACTION_COMMENTS[code](
     attachmentInfo.attachmentId,
-    error.message,
+    inputError.message,
   );
 
   result.failMessages.push(description);
@@ -157,17 +167,7 @@ const processInput = async <
       );
     }
   } catch (error) {
-    if (error instanceof TextractDeadlineError) {
-      throw error;
-    }
-
-    const inputError = getDocumentExtractionInputError(error);
-
-    if (!inputError) {
-      throw error;
-    }
-
-    recordExtractionFailure(inputError, attachmentInfo, result);
+    recordExtractionFailure(error, attachmentInfo, result);
   }
 };
 

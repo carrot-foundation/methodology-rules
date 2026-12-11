@@ -81,7 +81,7 @@ describe('wrapRuleIntoLambdaHandler', () => {
       const process = vi
         .fn<
           (
-            input: RuleInput,
+            ruleInput: RuleInput,
             execution?: RuleExecutionContext,
           ) => Promise<RuleOutput>
         >()

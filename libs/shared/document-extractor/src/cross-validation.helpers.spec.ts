@@ -1,6 +1,6 @@
-import { TextractDeadlineError } from '@carrot-fndn/shared/text-extractor';
-
 import type { NonEmptyString } from '@carrot-fndn/shared/types';
+
+import { TextractDeadlineError } from '@carrot-fndn/shared/text-extractor';
 
 import type {
   AttachmentInfo,

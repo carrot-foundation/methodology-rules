@@ -15,8 +15,8 @@ import {
   logger,
 } from '@carrot-fndn/shared/helpers';
 import {
-  TextractDeadlineError,
   textExtractor,
+  TextractDeadlineError,
 } from '@carrot-fndn/shared/text-extractor';
 
 import type {

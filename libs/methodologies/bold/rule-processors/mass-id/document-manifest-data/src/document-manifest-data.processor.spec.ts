@@ -22,8 +22,8 @@ import {
 import * as ruleResult from '@carrot-fndn/shared/rule/result';
 import { stubContext, stubRuleInput } from '@carrot-fndn/shared/testing';
 import {
-  TextractDeadlineError,
   textExtractor,
+  TextractDeadlineError,
 } from '@carrot-fndn/shared/text-extractor';
 
 import { RESULT_COMMENTS } from './document-manifest-data.constants';
