@@ -16,6 +16,7 @@ import { splitPdfPages } from './pdf-splitter.helpers';
 import { downloadS3Object } from './s3-object.helpers';
 import {
   getUnreadableDocumentError,
+  TextractDeadlineError,
   UnreadableDocumentError,
 } from './text-extraction.errors';
 import {
@@ -30,6 +31,53 @@ const isUnsupportedDocumentException = (error: unknown): boolean => {
   }
 
   return (error as { name?: string }).name === 'UnsupportedDocumentException';
+};
+
+interface TextractDeadline {
+  check: () => void;
+  signal: AbortSignal;
+}
+
+const withTextractDeadline = async (
+  deadlineMs: number | undefined,
+  extract: (deadline?: TextractDeadline) => Promise<TextExtractionResult>,
+): Promise<TextExtractionResult> => {
+  if (deadlineMs === undefined) {
+    return extract();
+  }
+
+  const remainingMs = deadlineMs - Date.now();
+  const error = new TextractDeadlineError();
+
+  if (remainingMs <= 0) {
+    throw error;
+  }
+
+  const controller = new AbortController();
+  const deadline: TextractDeadline = {
+    check: () => {
+      if (Date.now() >= deadlineMs) {
+        controller.abort(error);
+      }
+
+      controller.signal.throwIfAborted();
+    },
+    signal: controller.signal,
+  };
+  const { promise, reject } = Promise.withResolvers<never>();
+  const timer = setTimeout(() => {
+    controller.abort(error);
+    reject(error);
+  }, remainingMs);
+
+  try {
+    // Extraction includes stages such as PDF splitting that do not observe the signal.
+    return await Promise.race([extract(deadline), promise]);
+  } finally {
+    clearTimeout(timer);
+    // Extraction can settle after the cutoff before the timer gets its turn.
+    deadline.check();
+  }
 };
 
 export class TextractService {
@@ -51,16 +99,8 @@ export class TextractService {
     const source = input.filePath ?? `s3://${input.s3Bucket}/${input.s3Key}`;
 
     try {
-      if (input.filePath) {
-        return await this.extractFromLocalFile(input.filePath, localFileBytes);
-      }
-
-      if (input.s3Bucket && input.s3Key) {
-        return await this.extractFromS3(input.s3Bucket, input.s3Key);
-      }
-
-      throw new Error(
-        'Either filePath or both s3Bucket and s3Key must be provided',
+      return await withTextractDeadline(input.deadlineMs, (deadline) =>
+        this.extractFromSource(input, localFileBytes, deadline),
       );
     } finally {
       const durationMs = Date.now() - startTime;
@@ -74,6 +114,7 @@ export class TextractService {
   private async extractFromLocalFile(
     filePath: string,
     localFileBytes?: Uint8Array,
+    deadline?: TextractDeadline,
   ): Promise<TextExtractionResult> {
     logger.debug(`Extracting text from local file: ${filePath}`);
 
@@ -86,7 +127,7 @@ export class TextractService {
     });
 
     try {
-      const response = await this.textractClient.send(command);
+      const response = await this.send(command, deadline);
 
       if (!response.Blocks) {
         throw new UnreadableDocumentError('No blocks returned from Textract');
@@ -109,7 +150,7 @@ export class TextractService {
           `Sync extraction unsupported for ${filePath}, falling back to page splitting`,
         );
 
-        return this.extractWithPageSplitting(fileBuffer);
+        return this.extractWithPageSplitting(fileBuffer, deadline);
       }
 
       logger.error(
@@ -126,6 +167,7 @@ export class TextractService {
   private async extractFromS3(
     bucket: string,
     key: string,
+    deadline?: TextractDeadline,
   ): Promise<TextExtractionResult> {
     logger.debug(`Extracting text from S3: s3://${bucket}/${key}`);
 
@@ -139,7 +181,7 @@ export class TextractService {
     });
 
     try {
-      const response = await this.textractClient.send(command);
+      const response = await this.send(command, deadline);
 
       if (!response.Blocks) {
         throw new UnreadableDocumentError('No blocks returned from Textract');
@@ -162,9 +204,11 @@ export class TextractService {
           `Sync extraction unsupported for s3://${bucket}/${key}, falling back to page splitting`,
         );
 
+        deadline?.check();
+
         const pdfBytes = await downloadS3Object(this.s3Client, bucket, key);
 
-        return this.extractWithPageSplitting(pdfBytes);
+        return this.extractWithPageSplitting(pdfBytes, deadline);
       }
 
       logger.error(
@@ -177,6 +221,28 @@ export class TextractService {
       );
       throw error;
     }
+  }
+
+  private async extractFromSource(
+    input: TextExtractionInput,
+    localFileBytes?: Uint8Array,
+    deadline?: TextractDeadline,
+  ): Promise<TextExtractionResult> {
+    if (input.filePath) {
+      return this.extractFromLocalFile(
+        input.filePath,
+        localFileBytes,
+        deadline,
+      );
+    }
+
+    if (input.s3Bucket && input.s3Key) {
+      return this.extractFromS3(input.s3Bucket, input.s3Key, deadline);
+    }
+
+    throw new Error(
+      'Either filePath or both s3Bucket and s3Key must be provided',
+    );
   }
 
   private extractRawText(blocks: Block[]): TextExtractionResult['rawText'] {
@@ -197,7 +263,10 @@ export class TextractService {
 
   private async extractWithPageSplitting(
     pdfBytes: Uint8Array,
+    deadline?: TextractDeadline,
   ): Promise<TextExtractionResult> {
+    deadline?.check();
+
     const pages = await splitPdfPages(pdfBytes);
 
     const pageResults = await Promise.allSettled(
@@ -208,7 +277,7 @@ export class TextractService {
           Document: { Bytes: pageBytes },
         });
 
-        const response = await this.textractClient.send(command);
+        const response = await this.send(command, deadline);
 
         return response.Blocks ?? [];
       }),
@@ -284,5 +353,17 @@ export class TextractService {
 
       return result;
     });
+  }
+
+  private send(
+    command: DetectDocumentTextCommand,
+    deadline?: TextractDeadline,
+  ) {
+    deadline?.check();
+
+    return this.textractClient.send(
+      command,
+      deadline && { abortSignal: deadline.signal },
+    );
   }
 }

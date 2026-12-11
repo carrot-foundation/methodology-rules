@@ -16,6 +16,8 @@ export interface Parser<T> {
 }
 
 export interface TextExtractionInput {
+  /** Absolute Unix timestamp in milliseconds for the extraction budget. */
+  deadlineMs?: number;
   filePath?: string;
   s3Bucket?: string;
   s3Key?: string;

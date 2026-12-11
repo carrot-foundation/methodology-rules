@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 (2026-12-11)
+
+- Allow a new MassID audit after a failed audit (#560)
+
 ## 1.1.0 (2026-12-09)
 
 - fix(rule): treat MassID as masculine in the PT-BR finding copy

@@ -64,7 +64,7 @@ const { DROP_OFF, PICK_UP } = BoldDocumentEventName;
 export interface RuleSubject {
   accreditationDocuments: BoldDocument[];
   massIDAuditDocument: BoldDocument;
-  participantsAddressData: Map<MassIDActorType, ParticipantAddressData>;
+  participantsAddressData: ParticipantAddressData[];
 }
 
 interface ParticipantAddressData {
@@ -137,10 +137,8 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
   }
 
   private aggregateResults(
-    actorResults: Map<MassIDActorType, EvaluateResultOutput[]>,
+    allResults: EvaluateResultOutput[],
   ): EvaluateResultOutput {
-    const allResults = [...actorResults.values()].flat();
-
     const resultComment = allResults
       .map((result) => result.resultComment)
       .join(' ');
@@ -173,10 +171,7 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
     massIDAuditDocument: BoldDocument,
     accreditationDocuments: BoldDocument[],
   ) {
-    const participantsAddressData = new Map<
-      MassIDActorType,
-      ParticipantAddressData
-    >();
+    const participantsAddressData: ParticipantAddressData[] = [];
 
     for (const event of events) {
       const actorType = getParticipantActorType({
@@ -192,7 +187,7 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
         );
       }
 
-      participantsAddressData.set(actorType, {
+      participantsAddressData.push({
         accreditationDocument: getParticipantAccreditationDocument(
           massIDAuditDocument,
           event.participant.id,
@@ -390,13 +385,15 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
             addressDistance,
             similarityPercent,
           ),
-        reviewRequired: (similarityPercent) =>
-          GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS.result(
+        matched: (similarityPercent) => ({
+          ...GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS.result(
             'REVIEW_REQUIRED.REVIEW_REQUIRED_WITH_ADDRESS_SIMILARITY',
             actorType,
             addressDistance,
             similarityPercent,
           ),
+          resultStatus: 'REVIEW_REQUIRED',
+        }),
       }),
     ];
   }
@@ -499,20 +496,16 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
     massIDAuditDocument,
     participantsAddressData,
   }: RuleSubject): EvaluateResultOutput {
-    const actorResults = new Map<MassIDActorType, EvaluateResultOutput[]>();
-
-    for (const [actorType, addressData] of participantsAddressData) {
-      const results = this.evaluateAddressData(
-        actorType,
+    const results = participantsAddressData.flatMap((addressData) =>
+      this.evaluateAddressData(
+        addressData.actorType,
         addressData,
         massIDAuditDocument,
         accreditationDocuments,
-      );
+      ),
+    );
 
-      actorResults.set(actorType, results);
-    }
-
-    return this.aggregateResults(actorResults);
+    return this.aggregateResults(results);
   }
 
   private evaluateTextualAddressWithoutCoordinates(
@@ -537,12 +530,14 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
           actorType,
           similarityPercent,
         ),
-      reviewRequired: (similarityPercent) =>
-        GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS.result(
-          'REVIEW_REQUIRED.REVIEW_REQUIRED_WITH_ADDRESS_SIMILARITY_NO_EVENT_COORDINATES',
-          actorType,
-          similarityPercent,
-        ),
+      matched: (similarityPercent) => ({
+        resultComment:
+          RESULT_COMMENTS.passed.PASSED_WITH_ADDRESS_SIMILARITY_NO_EVENT_COORDINATES(
+            actorType,
+            similarityPercent,
+          ),
+        resultStatus: 'PASSED',
+      }),
     });
   }
 
@@ -577,18 +572,6 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
       gpsGeolocation,
       recyclerAccreditationDocument,
     });
-
-    // Captured GPS that places the event at the accredited facility settles what a textual match leaves for review.
-    const isLocationConfirmedByGps =
-      !isNil(gpsGeolocation) &&
-      gpsResults.every((result) => result.resultStatus === 'PASSED');
-
-    if (
-      textualResult.resultStatus === 'REVIEW_REQUIRED' &&
-      isLocationConfirmedByGps
-    ) {
-      return gpsResults;
-    }
 
     return [textualResult, ...gpsResults];
   }

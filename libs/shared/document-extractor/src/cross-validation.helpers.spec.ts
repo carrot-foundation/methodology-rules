@@ -1,5 +1,7 @@
 import type { NonEmptyString } from '@carrot-fndn/shared/types';
 
+import { TextractDeadlineError } from '@carrot-fndn/shared/text-extractor';
+
 import type {
   AttachmentInfo,
   CrossValidationConfig,
@@ -323,11 +325,12 @@ describe('crossValidateAttachments', () => {
     ]);
   });
 
-  it('should propagate OCR throttling instead of recording a finding', async () => {
-    const error = new Error('OCR request throttled');
-
-    error.name = 'ThrottlingException';
-
+  it.each([
+    new TextractDeadlineError(),
+    Object.assign(new Error('OCR request throttled'), {
+      name: 'ThrottlingException',
+    }),
+  ])('should propagate $name without recording a finding', async (error) => {
     const extractor = createMockExtractor(undefined, error);
     const inputs: CrossValidationInput<TestEventData>[] = [
       {
@@ -472,8 +475,24 @@ describe('crossValidateAttachments', () => {
       },
     ];
 
-    const result = await crossValidateAttachments(inputs, config, extractor);
+    const deadlineMs = 10_000;
+    const result = await crossValidateAttachments(
+      inputs,
+      config,
+      extractor,
+      deadlineMs,
+    );
 
+    expect(extractor.extract).toHaveBeenNthCalledWith(
+      1,
+      { deadlineMs, s3Bucket: 'test-bucket', s3Key: 'test-key-att-1' },
+      expect.objectContaining({ documentType: 'recyclingManifest' }),
+    );
+    expect(extractor.extract).toHaveBeenNthCalledWith(
+      2,
+      { deadlineMs, s3Bucket: 'test-bucket', s3Key: 'test-key-att-2' },
+      expect.objectContaining({ documentType: 'transportManifest' }),
+    );
     expect(extractor.extract).toHaveBeenCalledTimes(2);
     expect(result.failMessages).toEqual(['Error from first']);
     expect(result.extractionMetadata['att-1']).toBeDefined();

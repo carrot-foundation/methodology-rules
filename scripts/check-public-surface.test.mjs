@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -71,6 +77,20 @@ test('scans a tree without Git on the caller search path', (t) => {
   const result = repo.scan(repo.tree(), 'policy.json', {
     PATH: join(repo.cwd, 'missing'),
   });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test('accepts the checked-in Lambda exception reporting spec', (t) => {
+  const repo = fixture(t);
+  const spec = 'base-processor.errors.lambda.spec.ts';
+  const source = new URL(
+    `../libs/shared/methodologies/bold/processors/src/${spec}`,
+    import.meta.url,
+  );
+  repo.write(spec, readFileSync(source));
+  repo.stage(spec);
+
+  const result = repo.scan(repo.tree());
   assert.equal(result.status, 0, result.stderr);
 });
 

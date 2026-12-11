@@ -43,7 +43,7 @@ import {
 
 export interface SimilarityCommentTemplates {
   failed: (similarityPercent: number) => RuleFindingsResult;
-  reviewRequired: (similarityPercent: number) => RuleFindingsResult;
+  matched: (similarityPercent: number) => EvaluateResultOutput;
 }
 
 export const hasSameCountryAndState = (
@@ -73,10 +73,7 @@ export const evaluateAddressSimilarityResult = (
     return { ...templates.failed(similarityPercent), resultStatus: 'FAILED' };
   }
 
-  return {
-    ...templates.reviewRequired(similarityPercent),
-    resultStatus: 'REVIEW_REQUIRED',
-  };
+  return templates.matched(similarityPercent);
 };
 
 export const buildAddressComparisonString = (

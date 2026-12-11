@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 (2026-12-11)
+
+- Start the composting cycle at the recycler (#570)
+
 ## 1.1.0 (2026-12-09)
 
 - Improve BOLD rule checks and make release retries predictable (#545)

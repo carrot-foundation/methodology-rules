@@ -13,7 +13,10 @@ import { Readable } from 'node:stream';
 import type { TextExtractionResult } from './text-extractor.types';
 
 import { splitPdfPages } from './pdf-splitter.helpers';
-import { UnreadableDocumentError } from './text-extraction.errors';
+import {
+  TextractDeadlineError,
+  UnreadableDocumentError,
+} from './text-extraction.errors';
 import { TextractService } from './textract.service';
 
 vi.mock('node:fs/promises', () => ({
@@ -68,6 +71,18 @@ describe('TextractService', () => {
     await expect(service.extractText({})).rejects.toThrow(
       'Either filePath or both s3Bucket and s3Key must be provided',
     );
+  });
+
+  it('should skip Textract when the deadline has already passed', async () => {
+    await expect(
+      service.extractText({
+        deadlineMs: Date.now() - 1,
+        s3Bucket: 'bucket',
+        s3Key: 'file.pdf',
+      }),
+    ).rejects.toThrow('Textract extraction deadline exceeded');
+
+    expect(textractClientMock.calls()).toHaveLength(0);
   });
 
   it('should construct with default clients when none are provided', async () => {
@@ -126,6 +141,7 @@ describe('TextractService', () => {
 
   it('uses the supplied local bytes as the Textract document', async () => {
     const bytes = Buffer.from('snapshot');
+
     textractClientMock
       .on(DetectDocumentTextCommand, {
         Document: { Bytes: bytes },
@@ -401,8 +417,93 @@ describe('TextractService', () => {
         });
 
         await expect(
-          service.extractText({ filePath: 'multi-page.pdf' }),
+          service.extractText({
+            deadlineMs: Date.now() + 60_000,
+            filePath: 'multi-page.pdf',
+          }),
         ).rejects.toBe(expected);
+      },
+    );
+
+    it('should abort pending page requests at the extraction deadline', async () => {
+      vi.useFakeTimers();
+
+      try {
+        textractClientMock
+          .on(DetectDocumentTextCommand)
+          .rejectsOnce(unsupportedError)
+          .rejectsOnce(unreadablePage)
+          .callsFake(
+            () =>
+              new Promise((resolve) => {
+                setTimeout(() => resolve({ Blocks: page2Blocks }), 1000);
+              }),
+          );
+
+        const input = {
+          deadlineMs: Date.now() + 100,
+          filePath: 'multi-page.pdf',
+        };
+        const extraction = Promise.allSettled([service.extractText(input)]);
+
+        await vi.advanceTimersByTimeAsync(100);
+
+        // Observe settlement before advancing far enough for the slow mock to resolve.
+        expect(
+          await Promise.race([extraction, Promise.resolve('pending')]),
+        ).toEqual([
+          {
+            reason: expect.any(TextractDeadlineError),
+            status: 'rejected',
+          },
+        ]);
+
+        const requests = textractClientMock.commandCalls(
+          DetectDocumentTextCommand,
+        );
+
+        expect(requests).toHaveLength(3);
+
+        for (const request of requests) {
+          expect(request.args.at(1)).toEqual({
+            abortSignal: expect.objectContaining({ aborted: true }),
+          });
+        }
+
+        // Let the mock finish to verify a late result cannot replace the rejection.
+        await vi.advanceTimersByTimeAsync(900);
+        await extraction;
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it.each([false, true])(
+      'should enforce the deadline when splitting runs past it (unreadable=%s)',
+      async (unreadable) => {
+        vi.useFakeTimers();
+
+        try {
+          const deadlineMs = Date.now() + 100;
+
+          textractClientMock
+            .on(DetectDocumentTextCommand)
+            .rejects(unsupportedError);
+          mockSplitPdfPages.mockImplementationOnce(() => {
+            vi.setSystemTime(deadlineMs + 1);
+
+            return unreadable
+              ? Promise.reject(unreadablePage)
+              : Promise.resolve([Buffer.from('page')]);
+          });
+
+          await expect(
+            service.extractText({ deadlineMs, filePath: 'multi-page.pdf' }),
+          ).rejects.toThrow('Textract extraction deadline exceeded');
+          expect(textractClientMock.calls()).toHaveLength(1);
+        } finally {
+          vi.useRealTimers();
+        }
       },
     );
 

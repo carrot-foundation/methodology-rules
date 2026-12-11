@@ -1,4 +1,5 @@
 import { logger } from '@carrot-fndn/shared/helpers';
+import { TextractDeadlineError } from '@carrot-fndn/shared/text-extractor';
 
 import type {
   AttachmentInfo,
@@ -19,15 +20,25 @@ import {
 } from './document-extractor.service';
 
 const recordExtractionFailure = (
-  error: Error,
+  error: unknown,
   attachmentInfo: AttachmentInfo,
   result: CrossValidationResult,
 ): void => {
-  const isLayoutNotRecognized = error instanceof NoMatchingLayoutError;
+  if (error instanceof TextractDeadlineError) {
+    throw error;
+  }
+
+  const inputError = getDocumentExtractionInputError(error);
+
+  if (!inputError) {
+    throw error;
+  }
+
+  const isLayoutNotRecognized = inputError instanceof NoMatchingLayoutError;
 
   if (!isLayoutNotRecognized) {
     logger.error(
-      { attachmentInfo, error },
+      { attachmentInfo, error: inputError },
       'Failed to extract document for cross-validation',
     );
   }
@@ -38,7 +49,7 @@ const recordExtractionFailure = (
   // eslint-disable-next-line security/detect-object-injection
   const description = DOCUMENT_EXTRACTION_COMMENTS[code](
     attachmentInfo.attachmentId,
-    error.message,
+    inputError.message,
   );
 
   result.failMessages.push(description);
@@ -74,6 +85,7 @@ const processInput = async <
   config: CrossValidationConfig<TEventData, TExtractedData, TCrossValidation>,
   extractor: DocumentExtractorService,
   result: CrossValidationResult,
+  deadlineMs?: number,
 ): Promise<void> => {
   const { attachmentInfo, eventData } = input;
 
@@ -93,7 +105,11 @@ const processInput = async <
     }
 
     const extractionResult = await extractor.extract<TExtractedData>(
-      { s3Bucket: attachmentInfo.s3Bucket, s3Key: attachmentInfo.s3Key },
+      {
+        ...(deadlineMs !== undefined && { deadlineMs }),
+        s3Bucket: attachmentInfo.s3Bucket,
+        s3Key: attachmentInfo.s3Key,
+      },
       extractorConfig,
     );
 
@@ -151,13 +167,7 @@ const processInput = async <
       );
     }
   } catch (error) {
-    const inputError = getDocumentExtractionInputError(error);
-
-    if (!inputError) {
-      throw error;
-    }
-
-    recordExtractionFailure(inputError, attachmentInfo, result);
+    recordExtractionFailure(error, attachmentInfo, result);
   }
 };
 
@@ -169,6 +179,7 @@ export const crossValidateAttachments = async <
   inputs: CrossValidationInput<TEventData>[],
   config: CrossValidationConfig<TEventData, TExtractedData, TCrossValidation>,
   extractor: DocumentExtractorService,
+  deadlineMs?: number,
 ): Promise<CrossValidationResult> => {
   const result: CrossValidationResult = {
     crossValidation: {},
@@ -182,7 +193,7 @@ export const crossValidateAttachments = async <
   };
 
   for (const input of inputs) {
-    await processInput(input, config, extractor, result);
+    await processInput(input, config, extractor, result, deadlineMs);
   }
 
   return result;

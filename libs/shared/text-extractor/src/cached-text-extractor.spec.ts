@@ -10,6 +10,7 @@ import type {
 } from './text-extractor.types';
 
 import { CachedTextExtractor } from './cached-text-extractor';
+import { TextractDeadlineError } from './text-extraction.errors';
 import { loadCachedResult, saveCachedResult } from './textract-cache';
 
 vi.mock('./textract-cache', async (importOriginal) => {
@@ -71,6 +72,21 @@ describe('CachedTextExtractor', () => {
         stubResult,
       );
     });
+
+    it('should forward the deadline and leave the cache empty if Textract aborts', async () => {
+      const input = {
+        deadlineMs: Date.now() + 100,
+        s3Bucket: 'my-bucket',
+        s3Key: 'my-key',
+      };
+      const error = new TextractDeadlineError();
+
+      delegate.extractText.mockRejectedValueOnce(error);
+
+      await expect(extractor.extractText(input)).rejects.toBe(error);
+      expect(delegate.extractText).toHaveBeenCalledWith(input);
+      expect(mockSaveCachedResult).not.toHaveBeenCalled();
+    });
   });
 
   describe('cache hit', () => {
@@ -89,6 +105,17 @@ describe('CachedTextExtractor', () => {
       expect(result).toStrictEqual(stubResult);
       expect(delegate.extractText).not.toHaveBeenCalled();
       expect(mockSaveCachedResult).not.toHaveBeenCalled();
+    });
+
+    it('should use a cached result when a deadline is supplied', async () => {
+      await expect(
+        extractor.extractText({
+          deadlineMs: Date.now() + 100,
+          s3Bucket: 'my-bucket',
+          s3Key: 'my-key',
+        }),
+      ).resolves.toStrictEqual(stubResult);
+      expect(delegate.extractText).not.toHaveBeenCalled();
     });
   });
 

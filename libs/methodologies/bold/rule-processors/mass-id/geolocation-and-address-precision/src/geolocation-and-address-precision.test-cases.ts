@@ -585,6 +585,64 @@ const manifestValidAccreditationDocuments = new Map([
     ),
   ],
 ]);
+
+export const sameRoleEventOrders = ['drop-off first', 'pick-up first'] as const;
+
+export const createSameRoleEventTestCase = (
+  order: (typeof sameRoleEventOrders)[number],
+) => {
+  const { PROCESSOR } = MassIDActorType;
+  const processor = stubParticipant({
+    id: 'synthetic-intermediate-processor',
+    type: PROCESSOR,
+  });
+  const processorAddress = stubAddress({ latitude: -10, longitude: -40 });
+  const intermediateDropOff = createMassIDEvent(
+    DROP_OFF,
+    stubAddress({ latitude: -11, longitude: -40 }),
+    processor,
+  );
+  const intermediatePickUp = createMassIDEvent(
+    PICK_UP,
+    processorAddress,
+    processor,
+  );
+
+  return {
+    accreditationDocuments: new Map([
+      ...manifestValidAccreditationDocuments,
+      [
+        PROCESSOR,
+        createAccreditationDocumentWithAddress(processorAddress, processor),
+      ],
+    ]),
+    actorParticipants: new Map([
+      ...manifestActorParticipants,
+      [PROCESSOR, processor],
+    ]),
+    massIDDocumentParameters: {
+      externalEventsMap: { [DROP_OFF]: undefined, [PICK_UP]: undefined },
+      partialDocument: {
+        externalEvents: [
+          createMassIDEvent(
+            PICK_UP,
+            manifestWasteGeneratorAddress,
+            manifestWasteGeneratorParticipant,
+          ),
+          ...(order === 'drop-off first'
+            ? [intermediateDropOff, intermediatePickUp]
+            : [intermediatePickUp, intermediateDropOff]),
+          createMassIDEvent(
+            DROP_OFF,
+            manifestRecyclerAddress,
+            manifestRecyclerParticipant,
+          ),
+        ],
+      },
+    },
+  };
+};
+
 const manifestRecyclerActorEvent = stubDocumentEvent({
   address: manifestRecyclerAddress,
   label: RECYCLER,
@@ -1180,16 +1238,16 @@ export const geolocationAndAddressPrecisionTestCases: GeolocationAndAddressPreci
       resultStatus: 'FAILED',
       scenario: 'the accredited recycler address is missing latitude/longitude',
     },
-    // Case 2 — Event address missing coords, similarity match → REVIEW_REQUIRED
+    // Case 2 — Event address missing coords, similarity match → PASSED
 
     buildSimilarParticipantsTestCase({
       recyclerAccreditationAddress: similarRecyclerAccreditedAddress,
       recyclerEventAddress: similarRecyclerEventAddressWithoutCoordinates,
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
       resultComment: expect.stringMatching(
-        /Compliant Recycler address: event address coordinates were not provided; the address data matches the accredited facility with \d+% similarity \(note: requires review\)\./,
+        /Compliant Recycler address: event address coordinates were not provided; the address data matches the accredited facility with \d+% similarity\./,
       ),
-      resultStatus: 'REVIEW_REQUIRED',
+      resultStatus: 'PASSED',
       scenario:
         'the recycler event address is missing coordinates but matches the accredited address textually',
     }),
@@ -1208,16 +1266,16 @@ export const geolocationAndAddressPrecisionTestCases: GeolocationAndAddressPreci
       scenario:
         'the recycler event address is missing coordinates and country/state mismatches accredited',
     }),
-    // Case 3b — Event address missing coords, same state in another spelling → REVIEW_REQUIRED
+    // Case 3b — Event address missing coords, same state in another spelling → PASSED
 
     buildSimilarParticipantsTestCase({
       recyclerAccreditationAddress: stateCodeRecyclerAccreditedAddress,
       recyclerEventAddress: stateNameRecyclerEventAddressWithoutCoordinates,
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
       resultComment: expect.stringMatching(
-        /Compliant Recycler address: event address coordinates were not provided; the address data matches the accredited facility with \d+% similarity \(note: requires review\)\./,
+        /Compliant Recycler address: event address coordinates were not provided; the address data matches the accredited facility with \d+% similarity\./,
       ),
-      resultStatus: 'REVIEW_REQUIRED',
+      resultStatus: 'PASSED',
       scenario:
         'the recycler event address is missing coordinates and names the accredited state by its name instead of its code',
     }),

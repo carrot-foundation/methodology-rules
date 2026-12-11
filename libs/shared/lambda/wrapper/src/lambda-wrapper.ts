@@ -9,7 +9,10 @@ import {
   getSentryDsn,
 } from '@carrot-fndn/shared/env';
 import { logger } from '@carrot-fndn/shared/helpers';
-import { reportRuleResults } from '@carrot-fndn/shared/rule/result';
+import {
+  reportRuleResults,
+  RULE_RESULT_CALLBACK_RESERVE_MS,
+} from '@carrot-fndn/shared/rule/result';
 import { RuleInputSchema } from '@carrot-fndn/shared/rule/types';
 import { AWSLambda, setTags } from '@sentry/serverless';
 import { randomUUID } from 'node:crypto';
@@ -72,7 +75,12 @@ export const wrapRuleIntoLambdaHandler = (
 
       const attemptId = randomUUID();
       const startedAt = new Date().toISOString();
-      const evaluatedOutput = await rule.process(ruleInput);
+      const evaluatedOutput = await rule.process(ruleInput, {
+        textractDeadlineMs:
+          Date.now() +
+          context.getRemainingTimeInMillis() -
+          RULE_RESULT_CALLBACK_RESERVE_MS,
+      });
       const finishedAt = new Date().toISOString();
       const ruleOutput: RuleOutput = {
         ...evaluatedOutput,

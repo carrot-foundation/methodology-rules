@@ -159,15 +159,5 @@ export const GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS = defineRuleFindings(
         'Confira o endereço enviado e o da unidade credenciada, confirme qual está correto e corrija na origem.',
       title: 'Endereço do evento exige revisão',
     },
-    'REVIEW_REQUIRED.REVIEW_REQUIRED_WITH_ADDRESS_SIMILARITY_NO_EVENT_COORDINATES':
-      {
-        category: 'LOCATION',
-        defaultOwner: 'TO_CONFIRM',
-        description:
-          'O evento não traz coordenadas e os dados do endereço diferem parcialmente do credenciado.',
-        guidance:
-          'Envie as coordenadas do endereço do evento. Confira o endereço enviado e o da unidade credenciada, confirme qual está correto e corrija na origem.',
-        title: 'Endereço do evento exige revisão',
-      },
   },
 );

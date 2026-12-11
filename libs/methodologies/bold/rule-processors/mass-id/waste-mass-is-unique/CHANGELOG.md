@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0 (2026-12-11)
+
+- feat(shared): tag findings with a report section in the finding catalog
+
 ## 1.1.0 (2026-12-09)
 
 - Compare waste codes when checking duplicate MassIDs (#535)

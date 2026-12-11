@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2 (2026-12-11)
+
+- fix(rule): ignore differing street types and show city similarity in address review
+
 ## 1.1.1 (2026-12-10)
 
 - fix(shared): match addresses despite split km digits and OCR I/l swaps

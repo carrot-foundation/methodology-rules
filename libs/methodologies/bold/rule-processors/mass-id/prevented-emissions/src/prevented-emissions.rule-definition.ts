@@ -13,5 +13,5 @@ export const ruleDefinition = {
   input: PARTICIPANT_ACCREDITATION_DOCUMENT_QUERY_CRITERIA,
   name: 'Prevented Emissions',
   slug: 'prevented-emissions',
-  version: '1.2.0',
+  version: '1.3.0',
 } as const satisfies BaseRuleDefinition<DocumentQueryCriteria>;
