@@ -19,6 +19,7 @@ import {
   computeLocalFileCacheKey,
   computeStringHash,
   loadCachedResult,
+  pdfTextLayerExtractor,
   saveCachedResult,
   textExtractor,
   uncachedTextExtractor,
@@ -261,13 +262,13 @@ export const handleExtract = async (
 
   const { concurrency } = options;
   const cacheEnabled = options.cache !== false;
-  const documentExtractor = createDocumentExtractor({
-    extractText: (input) => {
+  const cliTextExtractor = {
+    extractText: (input: Parameters<typeof textExtractor.extractText>[0]) => {
       const extractor = input.s3Bucket ? textExtractor : uncachedTextExtractor;
 
       return extractor.extractText(input);
     },
-  });
+  };
   const isBatch = resolvedPaths.length > 1;
 
   const processSingleFile = async (filePath: string): Promise<FileSuccess> => {
@@ -306,6 +307,11 @@ export const handleExtract = async (
           )
         : undefined);
 
+    const documentExtractor = createDocumentExtractor(cliTextExtractor, {
+      // Match the PDF text layer to the same snapshot used for cached OCR.
+      extractText: (input) =>
+        pdfTextLayerExtractor.extractText(input, localFileBytes),
+    });
     const result = await documentExtractor.extract(textExtractionInput, {
       documentType,
       layouts,
