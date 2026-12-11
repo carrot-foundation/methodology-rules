@@ -45,6 +45,7 @@ export const PREVENTED_EMISSIONS_FINDINGS = defineRuleFindings(
         'O "Local Waste Classification ID" não corresponde a um código aceito pela metodologia.',
       guidance:
         'Envie o código de classificação local do resíduo aceito pela metodologia.',
+      reportSection: 'CARBON_FRACTION_INVALID',
       title: 'Código de classificação do resíduo não aceito',
     },
     'ERROR.INVALID_MASS_ID_DOCUMENT_SUBTYPE': {
@@ -100,6 +101,7 @@ export const PREVENTED_EMISSIONS_FINDINGS = defineRuleFindings(
         'O "Local Waste Classification ID" não corresponde ao código CDM 8.7D ("Others if organic").',
       guidance:
         'Confira o código de classificação local e o subtipo do resíduo enviados no MassID.',
+      reportSection: 'CARBON_FRACTION_INVALID',
       title: 'Código de classificação incompatível com o subtipo',
     },
     'FAILED.MISSING_EXCEEDING_EMISSION_COEFFICIENT': {
@@ -134,35 +136,8 @@ export const PREVENTED_EMISSIONS_FINDINGS = defineRuleFindings(
       ],
       guidance:
         'Oriente o reciclador a providenciar o laudo de fração de carbono do gerador.',
+      reportSection: 'CARBON_FRACTION_MISSING',
       title: 'Fração de carbono indisponível',
-    },
-    'REVIEW_REQUIRED.OTHERS_IF_ORGANIC_AWAITING_LAUDO': {
-      category: 'METHODOLOGY_REQUIREMENT',
-      defaultOwner: 'RECYCLER',
-      description:
-        'Não há fração de carbono disponível para o código "Others (if organic)"; o cálculo aguarda o laudo.',
-      evidence: [
-        crossValidationEvidence<CarbonFractionCodeEvidence>(
-          'localWasteClassificationId',
-        ),
-      ],
-      guidance:
-        'Oriente o reciclador a enviar o laudo de fração de carbono do gerador.',
-      title: 'Fração de carbono aguardando laudo',
-    },
-    'REVIEW_REQUIRED.OTHERS_IF_ORGANIC_EXPIRED_FRACTION': {
-      category: 'METHODOLOGY_REQUIREMENT',
-      defaultOwner: 'RECYCLER',
-      description:
-        'A fração de carbono registrada para o gerador venceu: o laudo tem validade de 2 anos a partir da análise.',
-      evidence: [
-        crossValidationEvidence<CarbonFractionCodeEvidence>(
-          'localWasteClassificationId',
-        ),
-      ],
-      guidance:
-        'Oriente o reciclador a enviar um novo laudo de fração de carbono do gerador.',
-      title: 'Fração de carbono vencida',
     },
   },
 );

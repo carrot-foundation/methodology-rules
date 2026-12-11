@@ -59,13 +59,13 @@ describe('PrivacyFlagsLambda E2E', () => {
     expect(response.resultStatus).toBe('PASSED');
   });
 
-  it('should return FAILED with the review reason that detected the violation when the Pick-up event declares isPublic as false', async () => {
+  it('should return REVIEW_REQUIRED with the review reason that detected the violation when the Pick-up event declares isPublic as false', async () => {
     const response = await runLambda({
       ...conformantExternalEventsMap(),
       [PICK_UP]: { ...conformantEvent(PICK_UP), isPublic: false },
     });
 
-    expect(response.resultStatus).toBe('FAILED');
+    expect(response.resultStatus).toBe('REVIEW_REQUIRED');
     expect(response.resultContent?.['reviewReasons']).toContainEqual(
       expect.objectContaining({
         code: PRIVACY_REASON_CODES.EVENT_IS_PUBLIC,

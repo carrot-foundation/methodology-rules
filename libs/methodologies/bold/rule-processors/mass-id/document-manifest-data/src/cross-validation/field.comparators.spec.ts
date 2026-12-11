@@ -1,7 +1,10 @@
 import type { ReviewReason } from '@carrot-fndn/shared/document-extractor';
 
+import { isNameMatch } from '@carrot-fndn/shared/helpers';
+
 import type { FieldValidationResult } from './cross-validation.helpers';
 
+import { formatScoreAsPercent } from './cross-validation.helpers';
 import {
   stubEntity,
   stubEntityWithAddress,
@@ -161,6 +164,34 @@ const compareAddressWithStates = ({
       countryState: eventState,
       number: '10',
       street: eventStreet,
+    }),
+  );
+
+const compareContainedCity = ({
+  eventState,
+  extractedCity,
+  extractedState,
+}: {
+  eventState: string;
+  extractedCity: string;
+  extractedState: string;
+}) =>
+  compareEntity(
+    stubMtrEntityWithHighAddress(
+      'Fictional Generator',
+      '11.111.111/0001-11',
+      'Rodovia Ficticia BR-999, Km 42',
+      extractedCity,
+      extractedState,
+    ),
+    ['Fictional Generator'],
+    '11.111.111/0001-11',
+    entityReasonsWithAddress,
+    stubEventAddress({
+      city: extractedCity === 'Inventada' ? 'Inventada do Sul' : 'Alfa',
+      countryState: eventState,
+      number: '',
+      street: 'Rodovia Ficticia BR-999, Km 42',
     }),
   );
 
@@ -674,6 +705,100 @@ describe('cross-validation field comparators', () => {
     );
 
     it.each([
+      {
+        city: 'ljau',
+        eventCity: 'Ijau',
+        eventNumber: 'S/N',
+        eventStreet: 'ROD BR 100 KM 200,5',
+        extractedAddress: 'BR 100 km 200,5, n° S/N Bairro Industrial',
+        label: 'road prefix, district on one side and OCR l/I swap in the city',
+      },
+      {
+        city: 'Alfa do Sul',
+        eventCity: 'Alfa do Sul',
+        eventNumber: '',
+        eventStreet: 'Est RST 100  KM26 4',
+        extractedAddress: 'RST 100 km 26,40, n° 000',
+        label: 'road prefix, split km digits and placeholder number',
+      },
+    ])(
+      'should match the generator address written differently ($label)',
+      ({ city, eventCity, eventNumber, eventStreet, extractedAddress }) => {
+        const result = compareEntity(
+          stubMtrEntityWithHighAddress(
+            'Fictional Generator',
+            '11.111.111/0001-11',
+            extractedAddress,
+            city,
+            'RS',
+          ),
+          ['Fictional Generator'],
+          '11.111.111/0001-11',
+          entityReasonsWithAddress,
+          stubEventAddress({
+            city: eventCity,
+            countryState: 'RS',
+            number: eventNumber,
+            street: eventStreet,
+          }),
+        );
+
+        expect(hasAddressMismatch(result)).toBe(false);
+      },
+    );
+
+    it.each([
+      {
+        city: 'Ijau',
+        eventStreet: 'Rua Alfa do Rio Verde',
+        extractedAddress: 'Rua A, n° 45',
+        number: '335',
+      },
+      {
+        city: 'Ijau',
+        eventStreet: 'Av. Joao Exemplo',
+        extractedAddress: 'Rua Pedro Modelo n° 2516',
+        number: '171',
+      },
+      {
+        city: 'Ijau',
+        eventStreet: 'ROD BR 100 KM 200,5',
+        extractedAddress: 'BR 100 km 201,5, n° S/N Bairro Industrial',
+        number: 'S/N',
+      },
+      {
+        city: 'Ijal',
+        eventStreet: 'ROD BR 100 KM 200,5',
+        extractedAddress: 'BR 100 km 200,5, n° S/N Bairro Industrial',
+        number: 'S/N',
+      },
+    ])(
+      'should still flag a different generator address ($extractedAddress in $city)',
+      ({ city, eventStreet, extractedAddress, number }) => {
+        const result = compareEntity(
+          stubMtrEntityWithHighAddress(
+            'Fictional Generator',
+            '11.111.111/0001-11',
+            extractedAddress,
+            city,
+            'RS',
+          ),
+          ['Fictional Generator'],
+          '11.111.111/0001-11',
+          entityReasonsWithAddress,
+          stubEventAddress({
+            city: 'Ijau',
+            countryState: 'RS',
+            number,
+            street: eventStreet,
+          }),
+        );
+
+        expect(result.validation.length).toBeGreaterThan(0);
+      },
+    );
+
+    it.each([
       { label: 'blank state', state: '' },
       { label: 'stray non-UF token', state: 'Id' },
     ])(
@@ -780,11 +905,94 @@ describe('cross-validation field comparators', () => {
             code: 'ADDRESS_MISMATCH',
             comparedFields: [
               expect.objectContaining({ field: 'address' }),
-              { event: 'Inventada', extracted: 'Outrolugar', field: 'city' },
+              {
+                event: 'Inventada',
+                extracted: 'Outrolugar',
+                field: 'city',
+                similarity: formatScoreAsPercent(
+                  isNameMatch('Outrolugar', 'Inventada').score,
+                ),
+              },
             ],
           }),
         },
       ]);
+    });
+
+    describe('city contained in the event city', () => {
+      it('should accept a city whose words sit inside the event city when the UF matches and the names are at least 60% similar', () => {
+        expect(
+          isNameMatch('Inventada', 'Inventada do Sul').score,
+        ).toBeGreaterThanOrEqual(0.6);
+        expect(
+          compareContainedCity({
+            eventState: 'SP',
+            extractedCity: 'Inventada',
+            extractedState: 'SP',
+          }).validation,
+        ).toEqual([]);
+      });
+
+      it('should review a contained city when the UF differs', () => {
+        const { validation } = compareContainedCity({
+          eventState: 'RJ',
+          extractedCity: 'Inventada',
+          extractedState: 'SP',
+        });
+
+        expect(
+          validation.some((v) =>
+            (v.reviewReason?.comparedFields as { field: string }[]).some(
+              (field) => field.field === 'city',
+            ),
+          ),
+        ).toBe(true);
+      });
+
+      it('should review a contained city with a similarity below 60%', () => {
+        const result = compareEntity(
+          stubMtrEntityWithHighAddress(
+            'Fictional Generator',
+            '11.111.111/0001-11',
+            'Rodovia Ficticia BR-999, Km 42',
+            'Inventada',
+            'SP',
+          ),
+          ['Fictional Generator'],
+          '11.111.111/0001-11',
+          entityReasonsWithAddress,
+          stubEventAddress({
+            city: 'Inventada do Alto Norte Velho',
+            countryState: 'SP',
+            number: '',
+            street: 'Rodovia Ficticia BR-999, Km 42',
+          }),
+        );
+
+        expect(
+          isNameMatch('Inventada', 'Inventada do Alto Norte Velho').score,
+        ).toBeLessThan(0.6);
+        expect(result.validation).toEqual([
+          {
+            reviewReason: expect.objectContaining({
+              comparedFields: [
+                expect.objectContaining({ field: 'address' }),
+                expect.objectContaining({ field: 'city' }),
+              ],
+            }),
+          },
+        ]);
+      });
+
+      it('should review a contained city when the extracted UF is not usable', () => {
+        const { validation } = compareContainedCity({
+          eventState: 'SP',
+          extractedCity: 'Inventada',
+          extractedState: '',
+        });
+
+        expect(validation).toHaveLength(1);
+      });
     });
 
     describe('address state spellings', () => {

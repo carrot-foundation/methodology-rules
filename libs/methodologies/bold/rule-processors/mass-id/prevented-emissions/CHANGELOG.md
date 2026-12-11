@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0 (2026-12-11)
+
+- feat(shared): tag findings with a report section in the finding catalog
+
+## 1.2.0 (2026-12-10)
+
+- feat(rule): report REVIEW_REQUIRED to the audit API
+
 ## 1.1.1 (2026-12-09)
 
 - fix(rule): classify Ibama 19 08 12 as CDM 8.7D with carbon fraction 0.09

@@ -532,6 +532,21 @@ const dropUnmatchedStreetType = (
   }
 };
 
+// Swapping "rua" for "avenida" is a clerical slip: when both sides lead with different street types, neither counts.
+const dropConflictingStreetTypes = (
+  tokensA: string[],
+  tokensB: string[],
+): void => {
+  if (
+    tokensA[0] !== tokensB[0] &&
+    STREET_TYPES.has(tokensA[0]!) &&
+    STREET_TYPES.has(tokensB[0]!)
+  ) {
+    tokensA.shift();
+    tokensB.shift();
+  }
+};
+
 // With a km marker on either side, a leading "rua", "estrada" or "rodovia" names the same road.
 const alignHighwayStreetTypes = (
   tokensA: string[],
@@ -547,15 +562,63 @@ const alignHighwayStreetTypes = (
   }
 };
 
+const SPLIT_KILOMETER_FRACTION_PATTERN =
+  /(?<![\p{L}_])(km\.?\s*\d+)\s+(\d{1,3})(?![\p{L}\p{N}])/giu;
+
+// OCR can drop the comma of "km 26,4" and print "km 26 4"; it is read as a fraction only when the other side's marker says so.
+const joinSplitKilometerFraction = (value: string, other: string): string => {
+  const joined = value.replaceAll(SPLIT_KILOMETER_FRACTION_PATTERN, '$1,$2');
+
+  if (joined === value) {
+    return value;
+  }
+
+  const candidate = normalizeKilometerMarkers(joined);
+  const target = normalizeKilometerMarkers(other);
+  const availableNumbers = numbersOutsideKilometerMarkers(joined);
+  // The digit may be a street number: joining must not hide one the other side contradicts.
+  // Each number is consumed once, so a highway code cannot also stand in for a street number.
+  const contradictsOtherNumber = numbersOutsideKilometerMarkers(other).some(
+    (number_) => {
+      if (number_ === '0') {
+        return false;
+      }
+
+      const index = availableNumbers.indexOf(number_);
+
+      if (index === -1) {
+        return true;
+      }
+
+      availableNumbers.splice(index, 1);
+
+      return false;
+    },
+  );
+
+  return !candidate.invalid &&
+    !contradictsOtherNumber &&
+    candidate.distances.length > 0 &&
+    candidate.distances.join(' ') === target.distances.join(' ')
+    ? joined
+    : value;
+};
+
+const OCR_LOOKALIKE_WORD_PATTERN = /\p{L}{3,}/gu;
+
 /**
- * Checks whether two addresses match using address-specific normalization
- * (abbreviation expansion + OCR dedup) followed by Dice coefficient and
- * token subset matching. Numeric tokens (street numbers) must match exactly.
+ * Folds the letters OCR reads interchangeably (capital "I", lowercase "l") into one,
+ * in words of three letters or more so state codes and abbreviations are untouched.
  */
-export const isAddressMatch = (
+export const foldOcrLookalikes = (value: string): string =>
+  value.replaceAll(OCR_LOOKALIKE_WORD_PATTERN, (word) =>
+    word.replaceAll(/[Il]/g, 'i'),
+  );
+
+const matchAddresses = (
   a: string,
   b: string,
-  threshold = DEFAULT_NAME_MATCH_THRESHOLD,
+  threshold: number,
 ): { isMatch: boolean; score: number } => {
   const kilometersA = normalizeKilometerMarkers(a);
   const kilometersB = normalizeKilometerMarkers(b);
@@ -592,6 +655,7 @@ export const isAddressMatch = (
     streetSegmentTokens(a),
     streetSegmentTokens(b),
   );
+  dropConflictingStreetTypes(tokensA, tokensB);
 
   const normalizedA = tokensA.join(' ');
   const normalizedB = tokensB.join(' ');
@@ -645,6 +709,35 @@ export const isAddressMatch = (
   }
 
   return { isMatch: false, score };
+};
+
+/**
+ * Checks whether two addresses match using address-specific normalization
+ * (abbreviation expansion + OCR dedup) followed by Dice coefficient and
+ * token subset matching. Numeric tokens (street numbers) must match exactly.
+ * A pair that fails is retried once with OCR I/l look-alikes folded, so the
+ * swap is tolerated only when every other part still matches.
+ */
+export const isAddressMatch = (
+  a: string,
+  b: string,
+  threshold = DEFAULT_NAME_MATCH_THRESHOLD,
+): { isMatch: boolean; score: number } => {
+  const first = joinSplitKilometerFraction(a, b);
+  const second = joinSplitKilometerFraction(b, a);
+  const direct = matchAddresses(first, second, threshold);
+
+  if (direct.isMatch) {
+    return direct;
+  }
+
+  const folded = matchAddresses(
+    foldOcrLookalikes(first),
+    foldOcrLookalikes(second),
+    threshold,
+  );
+
+  return folded.isMatch ? folded : direct;
 };
 
 /**

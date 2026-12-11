@@ -78,6 +78,7 @@ export const WASTE_MASS_IS_UNIQUE_FINDINGS = defineRuleFindings(
         'Foram encontrados outros MassIDs semelhantes que não estão cancelados.',
       guidance:
         'Confira se a massa foi enviada mais de uma vez e cancele as duplicatas.',
+      reportSection: 'DUPLICATE_CANCELLATION',
       title: 'Possível massa duplicada',
     },
   },

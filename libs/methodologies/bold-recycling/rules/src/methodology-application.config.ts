@@ -3,5 +3,5 @@ import type { MethodologyApplicationConfig } from '@carrot-fndn/shared/rule/type
 export const methodologyApplicationConfig: MethodologyApplicationConfig = {
   displayName: 'BOLD Recycling',
   methodologyFrameworkVersion: '1.0.1',
-  version: '1.1.0',
+  version: '1.3.0',
 };

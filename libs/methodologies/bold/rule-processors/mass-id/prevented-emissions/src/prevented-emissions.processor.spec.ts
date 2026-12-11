@@ -139,13 +139,11 @@ describe('PreventedEmissionsProcessor', () => {
       ]);
     });
 
-    it.each([
-      'FAILED.OTHERS_IF_ORGANIC_NO_CARBON_FRACTION',
-      'REVIEW_REQUIRED.OTHERS_IF_ORGANIC_AWAITING_LAUDO',
-      'REVIEW_REQUIRED.OTHERS_IF_ORGANIC_EXPIRED_FRACTION',
-    ])('should declare the Ibama code as the %s evidence', (key) => {
+    it('should declare the Ibama code as the FAILED.OTHERS_IF_ORGANIC_NO_CARBON_FRACTION evidence', () => {
       const declaration = PREVENTED_EMISSIONS_FINDINGS.declarations.find(
-        ({ finding }) => finding.code === `prevented-emissions.${key}`,
+        ({ finding }) =>
+          finding.code ===
+          'prevented-emissions.FAILED.OTHERS_IF_ORGANIC_NO_CARBON_FRACTION',
       );
 
       expect(declaration?.meta.evidence).toStrictEqual([
@@ -438,7 +436,7 @@ describe('PreventedEmissionsProcessor', () => {
       });
     });
 
-    it('returns FAILED when no fraction and ENABLE_REVIEW_REQUIRED is off', async () => {
+    it('returns FAILED when no fraction', async () => {
       const ruleOutput = await runOthersCase({
         accreditationDocuments: makeAccreditationDocuments(),
         massIDDocumentsParams: makeMassIDDocumentsParameters(
@@ -457,74 +455,8 @@ describe('PreventedEmissionsProcessor', () => {
           defaultOwner: 'RECYCLER',
         },
       ]);
-    });
-
-    describe('when ENABLE_REVIEW_REQUIRED is enabled', () => {
-      beforeEach(() => {
-        vi.stubEnv('ENABLE_REVIEW_REQUIRED', 'true');
-      });
-
-      afterEach(() => {
-        vi.unstubAllEnvs();
-      });
-
-      it('returns REVIEW_REQUIRED when no fraction', async () => {
-        const ruleOutput = await runOthersCase({
-          accreditationDocuments: makeAccreditationDocuments(),
-          massIDDocumentsParams: makeMassIDDocumentsParameters(
-            '20 01 99',
-            '2026-06-01T00:00:00.000Z',
-          ),
-        });
-
-        expect(ruleOutput.resultStatus).toBe('REVIEW_REQUIRED');
-        expect(ruleOutput.resultComment).toBe(
-          RESULT_COMMENTS.reviewRequired.OTHERS_IF_ORGANIC_AWAITING_LAUDO(
-            '20 01 99',
-          ),
-        );
-        expect(ruleOutput.resultContent?.['findings']).toEqual([
-          {
-            code: 'prevented-emissions.REVIEW_REQUIRED.OTHERS_IF_ORGANIC_AWAITING_LAUDO',
-            defaultOwner: 'RECYCLER',
-          },
-        ]);
-        expect(ruleOutput.resultContent?.['crossValidation']).toStrictEqual({
-          localWasteClassificationId: '20 01 99',
-        });
-      });
-
-      it('returns REVIEW_REQUIRED with the expired comment when the fraction is stale', async () => {
-        const ruleOutput = await runOthersCase({
-          accreditationDocuments: makeAccreditationDocuments([
-            [LOCAL_WASTE_CLASSIFICATION_ID, '20 01 99'],
-            [CARBON_FRACTION, '0.12'],
-            [CARBON_ANALYSIS_DATE, '2023-05-01'],
-            [MOISTURE_FRACTION, '0.65'],
-          ]),
-          massIDDocumentsParams: makeMassIDDocumentsParameters(
-            '20 01 99',
-            '2026-05-02T00:00:00.000Z',
-          ),
-        });
-
-        expect(ruleOutput.resultStatus).toBe('REVIEW_REQUIRED');
-        expect(ruleOutput.resultComment).toBe(
-          RESULT_COMMENTS.reviewRequired.OTHERS_IF_ORGANIC_EXPIRED_FRACTION(
-            '20 01 99',
-            '2023-05-01',
-            '2026-05-02T00:00:00.000Z',
-          ),
-        );
-        expect(ruleOutput.resultContent?.['findings']).toEqual([
-          {
-            code: 'prevented-emissions.REVIEW_REQUIRED.OTHERS_IF_ORGANIC_EXPIRED_FRACTION',
-            defaultOwner: 'RECYCLER',
-          },
-        ]);
-        expect(ruleOutput.resultContent?.['crossValidation']).toStrictEqual({
-          localWasteClassificationId: '20 01 99',
-        });
+      expect(ruleOutput.resultContent?.['crossValidation']).toStrictEqual({
+        localWasteClassificationId: '20 01 99',
       });
     });
   });

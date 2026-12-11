@@ -38,6 +38,16 @@ const TEST_FINDINGS = defineRuleFindings(
   },
 );
 
+const SECTIONED_FINDINGS = defineRuleFindings(
+  'sectioned-rule',
+  { FAILED: { DUPLICATE: 'Duplicate' } },
+  {
+    'FAILED.DUPLICATE': stubFindingMeta({
+      reportSection: 'DUPLICATE_CANCELLATION',
+    }),
+  },
+);
+
 const OTHER_FINDINGS = defineRuleFindings(
   'other-rule',
   { FAILED: { MISSING: 'Missing' } },
@@ -98,6 +108,26 @@ describe('buildFindingCatalog', () => {
       schemaVersion: FINDING_CATALOG_SCHEMA_VERSION,
       sourceCommit: SOURCE_COMMIT,
     });
+  });
+
+  it('should pin the schema version that introduced report sections', () => {
+    expect(FINDING_CATALOG_SCHEMA_VERSION).toBe('1.3.0');
+  });
+
+  it('should emit the report section only for findings that declare one', () => {
+    const catalog = buildFindingCatalog({
+      rules: [
+        { ...PLAIN_CONTEXT, findings: [OTHER_FINDINGS, SECTIONED_FINDINGS] },
+      ],
+      sourceCommit: SOURCE_COMMIT,
+    });
+
+    expect(
+      findEntry(catalog, 'sectioned-rule.FAILED.DUPLICATE')?.reportSection,
+    ).toBe('DUPLICATE_CANCELLATION');
+    expect(findEntry(catalog, 'other-rule.FAILED.MISSING')).not.toHaveProperty(
+      'reportSection',
+    );
   });
 
   it('should cover every declared code of a complete set of findings', () => {

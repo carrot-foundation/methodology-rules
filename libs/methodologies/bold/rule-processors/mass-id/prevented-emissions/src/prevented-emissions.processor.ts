@@ -2,7 +2,6 @@ import type { EvaluateResultOutput } from '@carrot-fndn/shared/rule/standard-dat
 
 import { RuleDataProcessor } from '@carrot-fndn/shared/app/types';
 import { provideDocumentLoaderService } from '@carrot-fndn/shared/document/loader';
-import { getEnableReviewRequired } from '@carrot-fndn/shared/env';
 import {
   getOrUndefined,
   isNil,
@@ -33,10 +32,7 @@ import {
   MassIDOrganicSubtype,
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import { mapDocumentRelation } from '@carrot-fndn/shared/methodologies/bold/utils';
-import {
-  mapToRuleOutput,
-  type RuleFindingsResult,
-} from '@carrot-fndn/shared/rule/result';
+import { mapToRuleOutput } from '@carrot-fndn/shared/rule/result';
 import {
   type RuleInput,
   type RuleOutput,
@@ -294,34 +290,6 @@ export class PreventedEmissionsProcessor extends RuleDataProcessor {
     };
   }
 
-  private buildOthersIfOrganicTerminalResult(
-    code: NonEmptyString,
-    reviewRequiredResult: RuleFindingsResult,
-  ): EvaluateResultOutput {
-    const resultContent = {
-      crossValidation: {
-        localWasteClassificationId: code,
-      } satisfies CarbonFractionCodeEvidence,
-    };
-
-    if (getEnableReviewRequired()) {
-      return {
-        ...reviewRequiredResult,
-        resultContent,
-        resultStatus: 'REVIEW_REQUIRED',
-      };
-    }
-
-    return {
-      ...PREVENTED_EMISSIONS_FINDINGS.result(
-        'FAILED.OTHERS_IF_ORGANIC_NO_CARBON_FRACTION',
-        code,
-      ),
-      resultContent,
-      resultStatus: 'FAILED',
-    };
-  }
-
   private async collectDocuments(
     documentQuery: DocumentQuery<BoldDocument> | undefined,
   ): Promise<Documents> {
@@ -408,25 +376,18 @@ export class PreventedEmissionsProcessor extends RuleDataProcessor {
       ruleSubject.normalizedLocalWasteClassificationId as NonEmptyString;
 
     if (!resolution.resolved) {
-      const reviewRequiredResult =
-        resolution.reason === 'expired' &&
-        generatorCharacterization &&
-        isNonEmptyString(ruleSubject.pickUpDate)
-          ? PREVENTED_EMISSIONS_FINDINGS.result(
-              'REVIEW_REQUIRED.OTHERS_IF_ORGANIC_EXPIRED_FRACTION',
-              code,
-              generatorCharacterization.analysisDate,
-              ruleSubject.pickUpDate,
-            )
-          : PREVENTED_EMISSIONS_FINDINGS.result(
-              'REVIEW_REQUIRED.OTHERS_IF_ORGANIC_AWAITING_LAUDO',
-              code,
-            );
-
-      return this.buildOthersIfOrganicTerminalResult(
-        code,
-        reviewRequiredResult,
-      );
+      return {
+        ...PREVENTED_EMISSIONS_FINDINGS.result(
+          'FAILED.OTHERS_IF_ORGANIC_NO_CARBON_FRACTION',
+          code,
+        ),
+        resultContent: {
+          crossValidation: {
+            localWasteClassificationId: code,
+          } satisfies CarbonFractionCodeEvidence,
+        },
+        resultStatus: 'FAILED',
+      };
     }
 
     const othersFactor = calculateOthersIfOrganicFactor(

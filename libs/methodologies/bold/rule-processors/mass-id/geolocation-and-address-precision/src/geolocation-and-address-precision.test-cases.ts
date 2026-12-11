@@ -307,6 +307,12 @@ const manifestRecyclerAddressWithoutCoordinates = stubAddress({
   longitude: undefined,
 });
 
+const manifestDissimilarRecyclerAddressWithoutCoordinates = stubAddress({
+  ...manifestRecyclerAddressWithoutCoordinates,
+  number: '9876',
+  street: 'Avenida Totalmente Diferente',
+});
+
 const manifestWasteGeneratorAddressWithoutCoordinates = stubAddress({
   ...manifestWasteGeneratorAddress,
   latitude: undefined,
@@ -966,60 +972,6 @@ export const geolocationAndAddressPrecisionTestCases: GeolocationAndAddressPreci
         [
           RECYCLER,
           createAccreditationDocumentWithAddress(
-            similarRecyclerAccreditedAddress,
-            similarRecyclerParticipant,
-          ),
-        ],
-        [
-          WASTE_GENERATOR,
-          createAccreditationDocumentWithAddress(
-            similarWasteGeneratorAddress,
-            similarWasteGeneratorParticipant,
-          ),
-        ],
-      ]),
-      actorParticipants: new Map([
-        ...actorParticipants,
-        [RECYCLER, similarRecyclerParticipant],
-        [WASTE_GENERATOR, similarWasteGeneratorParticipant],
-      ]),
-      massIDDocumentParameters: {
-        externalEventsMap: {
-          [`${ACTOR}-${RECYCLER}`]: stubDocumentEvent({
-            address: similarRecyclerEventAddress,
-            label: RECYCLER,
-            name: ACTOR,
-            participant: similarRecyclerParticipant,
-          }),
-          [`${ACTOR}-${WASTE_GENERATOR}`]: stubDocumentEvent({
-            address: similarWasteGeneratorAddress,
-            label: WASTE_GENERATOR,
-            name: ACTOR,
-            participant: similarWasteGeneratorParticipant,
-          }),
-          [DROP_OFF]: createMassIDEvent(
-            DROP_OFF,
-            similarRecyclerEventAddress,
-            similarRecyclerParticipant,
-          ),
-          [PICK_UP]: createMassIDEvent(
-            PICK_UP,
-            similarWasteGeneratorAddress,
-            similarWasteGeneratorParticipant,
-          ),
-        },
-      },
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-      resultComment: expect.stringContaining('similarity'),
-      resultStatus: 'PASSED',
-      scenario:
-        'Recycler address is 2-30km away but textual address matches by similarity (PASSED when ENABLE_REVIEW_REQUIRED is disabled)',
-    },
-    {
-      accreditationDocuments: new Map([
-        [
-          RECYCLER,
-          createAccreditationDocumentWithAddress(
             dissimilarRecyclerAccreditedAddress,
             similarRecyclerParticipant,
           ),
@@ -1129,10 +1081,10 @@ export const geolocationAndAddressPrecisionTestCases: GeolocationAndAddressPreci
       recyclerAccreditationAddress: stateCodeRecyclerAccreditedAddress,
       recyclerEventAddress: stateNameRecyclerEventAddress,
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-      resultComment: expect.stringContaining('similarity'),
-      resultStatus: 'PASSED',
+      resultComment: expect.stringContaining('requires review'),
+      resultStatus: 'REVIEW_REQUIRED',
       scenario:
-        'Recycler address is 2-30km away and names the accredited state by its name instead of its code (PASSED)',
+        'Recycler address is 2-30km away and names the accredited state by its name instead of its code (REVIEW_REQUIRED)',
     }),
     buildSimilarParticipantsTestCase({
       recyclerAccreditationAddress: stateCodeRecyclerAccreditedAddress,
@@ -1348,6 +1300,38 @@ export const geolocationAndAddressPrecisionTestCases: GeolocationAndAddressPreci
       scenario:
         'event addresses are missing coordinates but captured GPS matches accredited within limit',
     },
+    // Case 5b — Event address missing coords + GPS within limit, but textual mismatch → FAILED
+    {
+      accreditationDocuments: manifestValidAccreditationDocuments,
+      actorParticipants: manifestActorParticipants,
+      massIDDocumentParameters: {
+        externalEventsMap: {
+          [`${ACTOR}-${RECYCLER}`]: manifestRecyclerActorEvent,
+          [`${ACTOR}-${WASTE_GENERATOR}`]: manifestWasteGeneratorActorEvent,
+          [DROP_OFF]: createMassIDEvent(
+            DROP_OFF,
+            manifestDissimilarRecyclerAddressWithoutCoordinates,
+            manifestRecyclerParticipant,
+            manifestNearbyRecyclerAddress.latitude,
+            manifestNearbyRecyclerAddress.longitude,
+          ),
+          [PICK_UP]: createMassIDEvent(
+            PICK_UP,
+            manifestWasteGeneratorAddressWithoutCoordinates,
+            manifestWasteGeneratorParticipant,
+            manifestNearbyWasteGeneratorAddress.latitude,
+            manifestNearbyWasteGeneratorAddress.longitude,
+          ),
+        },
+      },
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+      resultComment: expect.stringMatching(
+        /Non-compliant Recycler address: event address coordinates were not provided; the address data similarity is only \d+% \(below threshold\)\./,
+      ),
+      resultStatus: 'FAILED',
+      scenario:
+        'the recycler event address is missing coordinates and does not match textually although captured GPS is within limit',
+    },
     // Case 7 — Event address missing coords + GPS exception → PASSED (GPS exception skips GPS validation)
     {
       accreditationDocuments: new Map([
@@ -1426,10 +1410,6 @@ export const geolocationAndAddressPrecisionTestCases: GeolocationAndAddressPreci
       scenario:
         'event addresses are missing coordinates and captured GPS is far from accredited',
     },
-  ];
-
-export const geolocationAndAddressPrecisionReviewRequiredTestCases: GeolocationAndAddressPrecisionTestCase[] =
-  [
     {
       accreditationDocuments: new Map([
         [
@@ -1483,60 +1463,6 @@ export const geolocationAndAddressPrecisionReviewRequiredTestCases: GeolocationA
       resultStatus: 'REVIEW_REQUIRED',
       scenario:
         'the recycler address is 2-30km away but matches the accredited address textually',
-    },
-    {
-      accreditationDocuments: new Map([
-        [
-          RECYCLER,
-          createAccreditationDocumentWithAddress(
-            similarRecyclerAccreditedAddress,
-            similarRecyclerParticipant,
-          ),
-        ],
-        [
-          WASTE_GENERATOR,
-          createAccreditationDocumentWithAddress(
-            similarWasteGeneratorAddress,
-            similarWasteGeneratorParticipant,
-          ),
-        ],
-      ]),
-      actorParticipants: new Map([
-        ...actorParticipants,
-        [RECYCLER, similarRecyclerParticipant],
-        [WASTE_GENERATOR, similarWasteGeneratorParticipant],
-      ]),
-      massIDDocumentParameters: {
-        externalEventsMap: {
-          [`${ACTOR}-${RECYCLER}`]: stubDocumentEvent({
-            address: similarRecyclerEventAddressWithoutCoordinates,
-            label: RECYCLER,
-            name: ACTOR,
-            participant: similarRecyclerParticipant,
-          }),
-          [`${ACTOR}-${WASTE_GENERATOR}`]: stubDocumentEvent({
-            address: similarWasteGeneratorAddress,
-            label: WASTE_GENERATOR,
-            name: ACTOR,
-            participant: similarWasteGeneratorParticipant,
-          }),
-          [DROP_OFF]: createMassIDEvent(
-            DROP_OFF,
-            similarRecyclerEventAddressWithoutCoordinates,
-            similarRecyclerParticipant,
-          ),
-          [PICK_UP]: createMassIDEvent(
-            PICK_UP,
-            similarWasteGeneratorAddress,
-            similarWasteGeneratorParticipant,
-          ),
-        },
-      },
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-      resultComment: expect.stringContaining('requires review'),
-      resultStatus: 'REVIEW_REQUIRED',
-      scenario:
-        'the recycler event address is missing coordinates and matches the accredited address textually',
     },
   ];
 

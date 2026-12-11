@@ -76,12 +76,6 @@ export const RESULT_COMMENTS = {
   passed: {
     OPTIONAL_VALIDATION_SKIPPED: (actorType: string): string =>
       `Optional validation skipped for ${actorType} (verification document not found).`,
-    PASSED_WITH_ADDRESS_SIMILARITY: (
-      actorType: string,
-      addressDistance: number,
-      similarityPercent: number,
-    ): string =>
-      `${compliantAddress(actorType)}: ${eventToAccreditedDistance(addressDistance)}, but ${similarityMatchesAccredited(similarityPercent)}.`,
     PASSED_WITH_ADDRESS_SIMILARITY_NO_EVENT_COORDINATES: (
       actorType: string,
       similarityPercent: number,
@@ -119,10 +113,5 @@ export const RESULT_COMMENTS = {
       similarityPercent: number,
     ): string =>
       `${compliantAddress(actorType)}: ${eventToAccreditedDistance(addressDistance)}, but ${similarityMatchesAccredited(similarityPercent)} ${REVIEW_REQUIRED_NOTE}.`,
-    REVIEW_REQUIRED_WITH_ADDRESS_SIMILARITY_NO_EVENT_COORDINATES: (
-      actorType: string,
-      similarityPercent: number,
-    ): string =>
-      `${compliantAddress(actorType)}: ${NO_EVENT_COORDINATES}; ${similarityMatchesAccredited(similarityPercent)} ${REVIEW_REQUIRED_NOTE}.`,
   },
 } as const;

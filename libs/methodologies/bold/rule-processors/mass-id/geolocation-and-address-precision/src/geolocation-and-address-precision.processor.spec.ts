@@ -9,18 +9,23 @@ import {
   listAccreditationDependencies,
   stubDocumentEvent,
 } from '@carrot-fndn/shared/methodologies/bold/testing';
-import { BoldDocumentEventName } from '@carrot-fndn/shared/methodologies/bold/types';
+import {
+  type BoldDocument,
+  BoldDocumentEventName,
+  MassIDActorType,
+} from '@carrot-fndn/shared/methodologies/bold/types';
 import {
   type RuleInput,
   type RuleOutput,
 } from '@carrot-fndn/shared/rule/types';
 import { stubRuleInput } from '@carrot-fndn/shared/testing';
+import { faker } from '@faker-js/faker';
 
+import { RESULT_COMMENTS } from './geolocation-and-address-precision.constants';
 import { GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS } from './geolocation-and-address-precision.findings';
 import { GeolocationAndAddressPrecisionProcessor } from './geolocation-and-address-precision.processor';
 import {
   geolocationAndAddressPrecisionErrorTestCases,
-  geolocationAndAddressPrecisionReviewRequiredTestCases,
   type GeolocationAndAddressPrecisionTestCase,
   geolocationAndAddressPrecisionTestCases,
 } from './geolocation-and-address-precision.test-cases';
@@ -28,11 +33,16 @@ import {
 describe('GeolocationAndAddressPrecisionProcessor', () => {
   const ruleDataProcessor = new GeolocationAndAddressPrecisionProcessor();
 
-  const processTestCase = async ({
-    accreditationDocuments,
-    actorParticipants,
-    massIDDocumentParameters,
-  }: GeolocationAndAddressPrecisionTestCase): Promise<{
+  const processTestCase = async (
+    {
+      accreditationDocuments,
+      actorParticipants,
+      massIDDocumentParameters,
+    }: GeolocationAndAddressPrecisionTestCase,
+    listAccreditationDocuments: (
+      documents: Map<string, BoldDocument>,
+    ) => BoldDocument[] = (documents) => [...documents.values()],
+  ): Promise<{
     ruleInput: RuleInput;
     ruleOutput: RuleOutput;
   }> => {
@@ -71,7 +81,7 @@ describe('GeolocationAndAddressPrecisionProcessor', () => {
     const allDocuments = [
       massIDDocument,
       massIDAuditDocument,
-      ...participantsAccreditationDocuments.values(),
+      ...listAccreditationDocuments(participantsAccreditationDocuments),
     ];
 
     spyOnLoadDocument(massIDAuditDocument);
@@ -153,22 +163,63 @@ describe('GeolocationAndAddressPrecisionProcessor', () => {
     });
   });
 
-  describe('when ENABLE_REVIEW_REQUIRED is enabled', () => {
-    beforeEach(() => {
-      vi.stubEnv('ENABLE_REVIEW_REQUIRED', 'true');
-    });
+  it('should read GPS exceptions from the accreditation linked to the recycler, not another recycler accreditation', async () => {
+    const { ruleOutput } = await processTestCase(
+      findTestCase(
+        geolocationAndAddressPrecisionTestCases,
+        'the recycler event address is missing coordinates and GPS exception is approved (GPS validation skipped)',
+      ),
+      (documents) => {
+        const linkedRecyclerAccreditation = documents.get(
+          MassIDActorType.RECYCLER,
+        )!;
+        const unlinkedRecyclerAccreditation = {
+          ...structuredClone(linkedRecyclerAccreditation),
+          id: faker.string.uuid(),
+        };
 
-    afterEach(() => {
-      vi.unstubAllEnvs();
-    });
+        linkedRecyclerAccreditation.externalEvents =
+          linkedRecyclerAccreditation.externalEvents?.filter(
+            (event) =>
+              event.name !==
+              BoldDocumentEventName.ACCREDITATION_RESULT.toString(),
+          );
 
-    // runTestCase contains the assertions; vitest's expect-expect rule
-    // does not follow the indirection.
-    // eslint-disable-next-line vitest/expect-expect
-    it.each(geolocationAndAddressPrecisionReviewRequiredTestCases)(
-      'should return $resultStatus when $scenario',
-      runTestCase,
+        return [unlinkedRecyclerAccreditation, ...documents.values()];
+      },
     );
+
+    expect(ruleOutput.resultStatus).toBe('FAILED');
+    expect(ruleOutput.resultContent).toEqual({
+      findings: [
+        {
+          code: 'geolocation-and-address-precision.FAILED.INVALID_GPS_DISTANCE_NO_EVENT_COORDINATES',
+          defaultOwner: 'INTEGRATOR',
+        },
+      ],
+    });
+  });
+
+  it('should pass with the exact textual-similarity comment and no findings when the event has no coordinates', async () => {
+    const { ruleOutput } = await processTestCase(
+      findTestCase(
+        geolocationAndAddressPrecisionTestCases,
+        'the recycler event address is missing coordinates but matches the accredited address textually',
+      ),
+    );
+
+    const similarityPercent = Number(
+      /with (\d+)% similarity/.exec(ruleOutput.resultComment ?? '')?.[1],
+    );
+
+    expect(ruleOutput.resultStatus).toBe('PASSED');
+    expect(ruleOutput.resultComment).toContain(
+      RESULT_COMMENTS.passed.PASSED_WITH_ADDRESS_SIMILARITY_NO_EVENT_COORDINATES(
+        MassIDActorType.RECYCLER,
+        similarityPercent,
+      ),
+    );
+    expect(ruleOutput.resultContent).toBeUndefined();
   });
 
   describe('GeolocationAndAddressPrecisionProcessorErrors', () => {
