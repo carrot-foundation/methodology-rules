@@ -385,6 +385,11 @@ describe('string-comparison.helpers', () => {
         'RST 100 km 26,40, n° 000, Alfa do Sul, RS',
       ],
       [
+        'split km digits against another fraction of the same km',
+        'Rodovia Inventada, Km 26 4, Alfa do Sul, RS',
+        'Rodovia Inventada, Km 26,5, Alfa do Sul, RS',
+      ],
+      [
         'km fraction written with and without the leading zero',
         'Rodovia BR-999 Km 148,07, s/n, Alfa do Sul, RS',
         'Rodovia BR-999 Km 148,7, n° S/N, Alfa do Sul, RS',
@@ -419,7 +424,7 @@ describe('string-comparison.helpers', () => {
         'BR 100 km 200,5, n° S/N Bairro Industrial, Itapeva, RS',
       ],
       [
-        'split km digits that disagree with the other side',
+        'split km digit left as a street number the other side does not have',
         'Est RST 100 KM26 4, Alfa do Sul, RS',
         'RST 100 km 26,50, n° 000, Alfa do Sul, RS',
       ],
@@ -514,6 +519,7 @@ describe('string-comparison.helpers', () => {
       { expected: true, first: 'Km 157,3', second: 'Km 157+300' },
       { expected: false, first: 'Km 148,7', second: 'Km 149,7' },
       { expected: false, first: 'Km 148', second: 'Km 149' },
+      { expected: false, first: 'Km 42,3 Km 42,5', second: 'Km 42,4' },
       { expected: true, first: 'Km 42,3', second: 'Km 42,5' },
       { expected: true, first: 'Km 42,0', second: 'Km 42,3' },
       { expected: true, first: 'Km 42, 300', second: 'Km 42,3, 300' },

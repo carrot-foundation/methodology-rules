@@ -186,7 +186,7 @@ const sortedDistances = (markers: KilometerMarkers): string =>
     .toSorted((x, y) => x - y)
     .join(' ');
 
-// Only the integer km is compared: the fraction ("km 42,3", "km 42,03", "km 42+300") is too specific to tell two readings of one place apart; a stretch has exact ends.
+// Documents for one place disagree on the km fraction, so only the integer km is compared; a stretch has exact ends.
 const kilometerMarkersMatch = (
   a: KilometerMarkers,
   b: KilometerMarkers,
