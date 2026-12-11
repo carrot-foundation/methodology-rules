@@ -369,6 +369,7 @@ export const BoldDocumentEventLabel = BoldActorType;
 export type BoldDocumentEventLabel = BoldActorType;
 
 export const BoldApprovedExceptionType = {
+  APPROVED_ADDRESS_EQUIVALENCE: 'Approved Address Equivalence',
   DOCUMENT_NUMBER_WITHOUT_YEAR_SUFFIX: 'Document Number Without Year Suffix',
   MANDATORY_ATTACHMENT: 'Exemption for Mandatory Attachment',
   MANDATORY_ATTRIBUTE: 'Exemption for Mandatory Attribute',

@@ -9,6 +9,7 @@ import { DocumentEventAttributeFormatSchema } from './document-enum.types';
 import { DocumentParticipantSchema } from './document-participant.types';
 
 export const ApprovedExceptionSchema = z.object({
+  'Approved Address': NonEmptyStringSchema.optional(),
   'Attribute Location': z.object({
     Asset: z.object({ Category: NonEmptyStringSchema }),
     Event: NonEmptyStringSchema,

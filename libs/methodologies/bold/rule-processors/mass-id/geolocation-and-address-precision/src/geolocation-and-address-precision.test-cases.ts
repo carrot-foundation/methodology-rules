@@ -30,6 +30,7 @@ import { faker } from '@faker-js/faker';
 import { expect } from 'vitest';
 
 import {
+  APPROVED_ADDRESS_EQUIVALENCE_ATTRIBUTE_NAME,
   DISTANCE_THRESHOLD_SIMILARITY,
   RESULT_COMMENTS,
 } from './geolocation-and-address-precision.constants';
@@ -376,11 +377,59 @@ const createGpsExceptions = (
   return exceptions;
 };
 
+// Fictional yard described with a different text than its accreditation.
+const yardRecyclerAccreditedAddress = stubAddress({
+  city: 'Cidade Exemplo',
+  countryCode: 'XX',
+  countryState: 'Norte',
+  latitude: -10.14,
+  longitude: -40.03,
+  number: 'S/N',
+  street: 'Rodovia 100 Fazenda Exemplo',
+});
+const yardRecyclerEventAddressWithoutCoordinates = stubAddress({
+  city: 'Cidade Exemplo',
+  countryCode: 'XX',
+  countryState: 'Norte',
+  latitude: undefined,
+  longitude: undefined,
+  number: '100',
+  street: 'ROD XX',
+});
+const yardApprovedAddress = 'Rod. XX,  100 - cidade exemplo';
+const yardApprovedAddressReason =
+  'Manually verified as the accredited facility';
+
+const createApprovedAddressEquivalence = (
+  approvedAddress: string,
+  validUntil?: string,
+) => ({
+  'Approved Address': approvedAddress,
+  'Attribute Location': {
+    Asset: {
+      Category: BoldDocumentCategory.MASS_ID,
+    },
+    Event: DROP_OFF.toString(),
+  },
+  'Attribute Name': APPROVED_ADDRESS_EQUIVALENCE_ATTRIBUTE_NAME,
+  'Exception Type': BoldApprovedExceptionType.APPROVED_ADDRESS_EQUIVALENCE,
+  Reason: yardApprovedAddressReason,
+  ...(validUntil && { 'Valid Until': validUntil }),
+});
+
 const createAccreditationDocumentWithAddress = (
   address: ReturnType<typeof stubAddress>,
   participant: DocumentParticipant,
+  approvedExceptions?: unknown[],
 ): StubBoldDocumentParameters => ({
   externalEventsMap: {
+    ...(approvedExceptions && {
+      [ACCREDITATION_RESULT]: stubBoldAccreditationResultEvent({
+        metadataAttributes: [
+          [APPROVED_EXCEPTIONS, approvedExceptions],
+        ] as MetadataAttributeParameter[],
+      }),
+    }),
     [FACILITY_ADDRESS]: stubDocumentEvent({
       address,
       name: FACILITY_ADDRESS,
@@ -459,12 +508,14 @@ const createMassIDEvent = (
 
 const buildSimilarParticipantsTestCase = ({
   recyclerAccreditationAddress,
+  recyclerApprovedExceptions,
   recyclerEventAddress,
   resultComment,
   resultStatus,
   scenario,
 }: {
   recyclerAccreditationAddress: ReturnType<typeof stubAddress>;
+  recyclerApprovedExceptions?: unknown[];
   recyclerEventAddress: ReturnType<typeof stubAddress>;
   resultComment: GeolocationAndAddressPrecisionTestCase['resultComment'];
   resultStatus: GeolocationAndAddressPrecisionTestCase['resultStatus'];
@@ -476,6 +527,7 @@ const buildSimilarParticipantsTestCase = ({
       createAccreditationDocumentWithAddress(
         recyclerAccreditationAddress,
         similarRecyclerParticipant,
+        recyclerApprovedExceptions,
       ),
     ],
     [
@@ -1325,6 +1377,66 @@ export const geolocationAndAddressPrecisionTestCases: GeolocationAndAddressPreci
       resultStatus: 'FAILED',
       scenario:
         'the recycler event address is missing coordinates and the street number does not match the accredited address',
+    }),
+    buildSimilarParticipantsTestCase({
+      recyclerAccreditationAddress: yardRecyclerAccreditedAddress,
+      recyclerEventAddress: yardRecyclerEventAddressWithoutCoordinates,
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+      resultComment: expect.stringMatching(
+        /Non-compliant Recycler address: event address coordinates were not provided; the address data similarity is only \d+% \(below threshold\)\./,
+      ),
+      resultStatus: 'FAILED',
+      scenario:
+        'the recycler event address is missing coordinates, has low similarity and no approved address equivalence exists',
+    }),
+    buildSimilarParticipantsTestCase({
+      recyclerAccreditationAddress: yardRecyclerAccreditedAddress,
+      recyclerApprovedExceptions: [
+        createApprovedAddressEquivalence(yardApprovedAddress),
+      ],
+      recyclerEventAddress: yardRecyclerEventAddressWithoutCoordinates,
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+      resultComment: expect.stringContaining(
+        RESULT_COMMENTS.passed.PASSED_WITH_APPROVED_ADDRESS_EQUIVALENCE_NO_EVENT_COORDINATES(
+          RECYCLER,
+          yardApprovedAddress,
+          yardApprovedAddressReason,
+        ),
+      ),
+      resultStatus: 'PASSED',
+      scenario:
+        'the recycler event address is missing coordinates, has low similarity and matches an approved address equivalence',
+    }),
+    buildSimilarParticipantsTestCase({
+      recyclerAccreditationAddress: yardRecyclerAccreditedAddress,
+      recyclerApprovedExceptions: [
+        createApprovedAddressEquivalence('ROD XX, 200, Cidade Exemplo'),
+      ],
+      recyclerEventAddress: yardRecyclerEventAddressWithoutCoordinates,
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+      resultComment: expect.stringMatching(
+        /Non-compliant Recycler address: event address coordinates were not provided; the address data similarity is only \d+% \(below threshold\)\./,
+      ),
+      resultStatus: 'FAILED',
+      scenario:
+        'the recycler event address is missing coordinates, has low similarity and does not match the approved address equivalence',
+    }),
+    buildSimilarParticipantsTestCase({
+      recyclerAccreditationAddress: yardRecyclerAccreditedAddress,
+      recyclerApprovedExceptions: [
+        createApprovedAddressEquivalence(
+          yardApprovedAddress,
+          '2000-01-01T00:00:00.000Z',
+        ),
+      ],
+      recyclerEventAddress: yardRecyclerEventAddressWithoutCoordinates,
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+      resultComment: expect.stringMatching(
+        /Non-compliant Recycler address: event address coordinates were not provided; the address data similarity is only \d+% \(below threshold\)\./,
+      ),
+      resultStatus: 'FAILED',
+      scenario:
+        'the recycler event address is missing coordinates, has low similarity and the matching approved address equivalence has expired',
     }),
     // Case 5 — Event addresses missing coords + GPS within limit → PASSED
     {
