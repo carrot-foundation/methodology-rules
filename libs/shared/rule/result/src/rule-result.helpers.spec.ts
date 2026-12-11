@@ -643,16 +643,17 @@ describe('reportRuleResults', () => {
             report,
             vi.advanceTimersByTimeAsync(28_000),
           ]);
+          const expectedFailure = {
+            reason: expect.objectContaining({
+              message: 'Failed to report rule results: status 409',
+            }),
+            status: 'rejected',
+          };
 
           expect(result).toEqual(
             expectedSuccess
               ? { status: 'fulfilled', value: undefined }
-              : {
-                  reason: expect.objectContaining({
-                    message: 'Failed to report rule results: status 409',
-                  }),
-                  status: 'rejected',
-                },
+              : expectedFailure,
           );
           expect(fetchSpy).toHaveBeenCalledTimes(2);
           expect(vi.mocked(logger.warn).mock.calls[1]).toEqual(
