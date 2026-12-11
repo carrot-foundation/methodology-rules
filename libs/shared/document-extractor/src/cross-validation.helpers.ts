@@ -178,8 +178,11 @@ export const crossValidateAttachments = async <
     reviewReasons: [],
     reviewRequired: false,
   };
+  const attachmentIds = new Set(
+    inputs.map(({ attachmentInfo }) => attachmentInfo.attachmentId),
+  );
   const comparisonsByAttachment =
-    inputs.length > 1 ? new Map<string, TCrossValidation>() : undefined;
+    attachmentIds.size > 1 ? new Map<string, TCrossValidation>() : undefined;
 
   for (const input of inputs) {
     await processInput(
