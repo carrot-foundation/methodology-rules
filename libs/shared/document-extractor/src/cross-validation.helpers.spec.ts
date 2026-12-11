@@ -1,3 +1,5 @@
+import { TextractDeadlineError } from '@carrot-fndn/shared/text-extractor';
+
 import type { NonEmptyString } from '@carrot-fndn/shared/types';
 
 import type {
@@ -323,11 +325,12 @@ describe('crossValidateAttachments', () => {
     ]);
   });
 
-  it('should propagate OCR throttling instead of recording a finding', async () => {
-    const error = new Error('OCR request throttled');
-
-    error.name = 'ThrottlingException';
-
+  it.each([
+    new TextractDeadlineError(),
+    Object.assign(new Error('OCR request throttled'), {
+      name: 'ThrottlingException',
+    }),
+  ])('should propagate $name without recording a finding', async (error) => {
     const extractor = createMockExtractor(undefined, error);
     const inputs: CrossValidationInput<TestEventData>[] = [
       {

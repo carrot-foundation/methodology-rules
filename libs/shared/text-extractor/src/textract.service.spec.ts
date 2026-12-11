@@ -13,7 +13,10 @@ import { Readable } from 'node:stream';
 import type { TextExtractionResult } from './text-extractor.types';
 
 import { splitPdfPages } from './pdf-splitter.helpers';
-import { UnreadableDocumentError } from './text-extraction.errors';
+import {
+  TextractDeadlineError,
+  UnreadableDocumentError,
+} from './text-extraction.errors';
 import { TextractService } from './textract.service';
 
 vi.mock('node:fs/promises', () => ({
@@ -450,7 +453,7 @@ describe('TextractService', () => {
           await Promise.race([extraction, Promise.resolve('pending')]),
         ).toEqual([
           {
-            reason: new Error('Textract extraction deadline exceeded'),
+            reason: expect.any(TextractDeadlineError),
             status: 'rejected',
           },
         ]);

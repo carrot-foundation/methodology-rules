@@ -7,6 +7,13 @@ const UNREADABLE_DOCUMENT_ERROR_NAMES = new Set([
 
 export class UnreadableDocumentError extends Error {}
 
+export class TextractDeadlineError extends Error {
+  constructor() {
+    super('Textract extraction deadline exceeded');
+    this.name = 'TextractDeadlineError';
+  }
+}
+
 export const getUnreadableDocumentError = (
   error: unknown,
 ): Error | undefined =>

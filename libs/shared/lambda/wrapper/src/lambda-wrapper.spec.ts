@@ -1,4 +1,8 @@
-import type { RuleOutput } from '@carrot-fndn/shared/rule/types';
+import type {
+  RuleExecutionContext,
+  RuleInput,
+  RuleOutput,
+} from '@carrot-fndn/shared/rule/types';
 
 import { RuleDataProcessor } from '@carrot-fndn/shared/app/types';
 import { getSentryDsn } from '@carrot-fndn/shared/env';
@@ -62,6 +66,44 @@ describe('wrapRuleIntoLambdaHandler', () => {
 
   const mockFetch = () =>
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response());
+
+  it.each([
+    [30_000, 19_000],
+    [11_000, 0],
+    [10_000, -1000],
+  ])(
+    'should leave the callback reserve when %i ms remain',
+    async (remainingMs, deadlineOffsetMs) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const now = Date.now();
+      const input = stubRuleInput();
+      const error = new Error('Processor stopped');
+      const process = vi
+        .fn<
+          (
+            input: RuleInput,
+            execution?: RuleExecutionContext,
+          ) => Promise<RuleOutput>
+        >()
+        .mockRejectedValue(error);
+
+      class Wrapped extends RuleDataProcessor {
+        process = process;
+      }
+
+      await expect(
+        wrapRuleIntoLambdaHandler(new Wrapped())(
+          input,
+          { ...stubContext(), getRemainingTimeInMillis: () => remainingMs },
+          () => {},
+        ),
+      ).rejects.toBe(error);
+
+      expect(process).toHaveBeenCalledWith(input, {
+        textractDeadlineMs: now + deadlineOffsetMs,
+      });
+    },
+  );
 
   it('should work', async () => {
     const response = {

@@ -16,6 +16,7 @@ import { splitPdfPages } from './pdf-splitter.helpers';
 import { downloadS3Object } from './s3-object.helpers';
 import {
   getUnreadableDocumentError,
+  TextractDeadlineError,
   UnreadableDocumentError,
 } from './text-extraction.errors';
 import {
@@ -46,7 +47,7 @@ const withTextractDeadline = async (
   }
 
   const remainingMs = deadlineMs - Date.now();
-  const error = new Error('Textract extraction deadline exceeded');
+  const error = new TextractDeadlineError();
 
   if (remainingMs <= 0) {
     throw error;
@@ -70,7 +71,7 @@ const withTextractDeadline = async (
   }, remainingMs);
 
   try {
-    // The SDK can still be waiting on retry backoff when the signal fires.
+    // Extraction includes stages such as PDF splitting that do not observe the signal.
     return await Promise.race([extract(deadline), promise]);
   } finally {
     clearTimeout(timer);

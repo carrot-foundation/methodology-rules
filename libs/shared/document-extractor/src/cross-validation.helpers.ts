@@ -1,4 +1,5 @@
 import { logger } from '@carrot-fndn/shared/helpers';
+import { TextractDeadlineError } from '@carrot-fndn/shared/text-extractor';
 
 import type {
   AttachmentInfo,
@@ -156,6 +157,10 @@ const processInput = async <
       );
     }
   } catch (error) {
+    if (error instanceof TextractDeadlineError) {
+      throw error;
+    }
+
     const inputError = getDocumentExtractionInputError(error);
 
     if (!inputError) {

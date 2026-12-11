@@ -19,6 +19,7 @@ import {
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import * as ruleResult from '@carrot-fndn/shared/rule/result';
 import { stubContext, stubRuleInput } from '@carrot-fndn/shared/testing';
+import { TextractDeadlineError } from '@carrot-fndn/shared/text-extractor';
 import { sdkStreamMixin } from '@smithy/util-stream';
 import { mockClient } from 'aws-sdk-client-mock';
 import { Readable } from 'node:stream';
@@ -234,11 +235,9 @@ describe('WeighingProcessor', () => {
       .mockResolvedValue(undefined);
 
     const slowPage = Promise.withResolvers<{ Blocks: [] }>();
-    const slowPageTimer = setTimeout(
-      () => slowPage.resolve({ Blocks: [] }),
-      2500,
-    );
+    const pageStarted = Promise.withResolvers<void>();
 
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     try {
       s3.on(GetObjectCommand).resolves({
         Body: sdkStreamMixin(Readable.from([Buffer.from(pdfBytes)])),
@@ -255,23 +254,34 @@ describe('WeighingProcessor', () => {
             name: 'BadDocumentException',
           }),
         )
-        .callsFake(() => slowPage.promise);
+        .callsFake(() => {
+          pageStarted.resolve();
 
-      await expect(
+          return slowPage.promise;
+        });
+
+      const invocation = Promise.allSettled([
         weighingLambda(
           stubRuleInput({ documentId: massIDAuditDocument.id }),
-          { ...stubContext(), getRemainingTimeInMillis: () => 6000 },
+          { ...stubContext(), getRemainingTimeInMillis: () => 12_000 },
           () => {},
         ),
-      ).rejects.toThrow('Textract extraction deadline exceeded');
+      ]);
+
+      await Promise.race([pageStarted.promise, invocation]);
+      await vi.advanceTimersByTimeAsync(1000);
+
+      expect(await invocation).toEqual([
+        { reason: expect.any(TextractDeadlineError), status: 'rejected' },
+      ]);
       expect(report).not.toHaveBeenCalled();
       expect(textract.calls()).toHaveLength(3);
       expect(textract.call(2).args.at(1)).toEqual({
         abortSignal: expect.objectContaining({ aborted: true }),
       });
     } finally {
-      clearTimeout(slowPageTimer);
       slowPage.resolve({ Blocks: [] });
+      vi.useRealTimers();
       textract.restore();
       s3.restore();
       report.mockRestore();

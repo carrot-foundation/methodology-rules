@@ -19,11 +19,17 @@ import {
   BoldAttributeName,
   BoldDocumentEventName,
 } from '@carrot-fndn/shared/methodologies/bold/types';
-import { stubRuleInput } from '@carrot-fndn/shared/testing';
+import * as ruleResult from '@carrot-fndn/shared/rule/result';
+import { stubContext, stubRuleInput } from '@carrot-fndn/shared/testing';
+import {
+  TextractDeadlineError,
+  textExtractor,
+} from '@carrot-fndn/shared/text-extractor';
 
 import { RESULT_COMMENTS } from './document-manifest-data.constants';
 import { crossValidateWithTextract } from './document-manifest-data.extractor';
 import { DOCUMENT_MANIFEST_DATA_FINDINGS } from './document-manifest-data.findings';
+import { documentManifestDataLambda } from './document-manifest-data.lambda';
 import { DocumentManifestDataProcessor } from './document-manifest-data.processor';
 import {
   approvedIssueDateExceptionTestCases,
@@ -45,6 +51,9 @@ vi.mock('./document-manifest-data.extractor');
 vi.mock('@carrot-fndn/shared/env', () => ({
   getDocumentAttachmentBucketName: () => mockBucketName,
   getDocumentBucketName: () => 'test-bucket',
+  getEnvironment: () => 'development',
+  getNodeEnv: () => 'test',
+  getSentryDsn: () => undefined,
 }));
 
 let mockBucketName: string | undefined = 'test-bucket';
@@ -356,5 +365,53 @@ describe('DocumentManifestDataProcessor', () => {
         'DOCUMENT_EXTRACTION.EXTRACTION_FAILED',
       ),
     ]);
+  });
+
+  it('should reject the manifest Lambda without reporting a finding when Textract aborts', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2025-01-01T00:00:00Z'));
+
+    const { documentManifestType, events } = findTestCase(
+      crossValidationTestCases,
+      'Cross-validation passes with an observation',
+    );
+    const { massIDDocument } = new BoldStubsBuilder()
+      .createMassIDDocuments({ externalEventsMap: events })
+      .build();
+    const actualExtractor = await vi.importActual<
+      typeof import('./document-manifest-data.extractor')
+    >('./document-manifest-data.extractor');
+    const error = new TextractDeadlineError();
+
+    documentLoaderService.mockResolvedValueOnce(massIDDocument);
+    crossValidateWithTextractMock.mockImplementationOnce(
+      actualExtractor.crossValidateWithTextract,
+    );
+    const extract = vi
+      .spyOn(textExtractor, 'extractText')
+      .mockRejectedValueOnce(error);
+    const report = vi
+      .spyOn(ruleResult, 'reportRuleResults')
+      .mockResolvedValue(undefined);
+
+    try {
+      const handler = documentManifestDataLambda({ documentManifestType });
+
+      await expect(
+        handler(
+          stubRuleInput(),
+          { ...stubContext(), getRemainingTimeInMillis: () => 30_000 },
+          () => {},
+        ),
+      ).rejects.toBe(error);
+      expect(extract).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ deadlineMs: Date.now() + 19_000 }),
+      );
+      expect(report).not.toHaveBeenCalled();
+    } finally {
+      extract.mockRestore();
+      report.mockRestore();
+    }
   });
 });
