@@ -19,10 +19,18 @@ export type FindingCategory =
   | 'PRIVACY'
   | 'PROCESSING_ERROR';
 
+export const REPORT_SECTIONS = [
+  'CARBON_FRACTION_INVALID',
+  'CARBON_FRACTION_MISSING',
+  'DUPLICATE_CANCELLATION',
+] as const;
+
 export interface FindingDeclaration {
   finding: RuleFinding;
   meta: FindingMeta;
 }
+
+export type ReportSection = (typeof REPORT_SECTIONS)[number];
 
 export const EVIDENCE_FIELD_LABELS = {
   blankFields: 'Campos em branco no documento',
@@ -80,6 +88,8 @@ export interface FindingMeta {
   documentKinds?: readonly BoldReportType[];
   evidence?: readonly FindingEvidenceSelector[];
   guidance: string;
+  // Special section the MassID audit report places this finding in
+  reportSection?: ReportSection;
   title: string;
 }
 
@@ -184,6 +194,20 @@ export const defineRuleFindings = <M extends FindingMessageGroups>(
   if (keysWithoutCopy.length > 0) {
     throw new Error(
       `Finding metadata of rule "${slug}" has empty catalog copy: [${keysWithoutCopy.join(', ')}]`,
+    );
+  }
+
+  const keysWithUnknownReportSection = [...metaByKey]
+    .filter(
+      ([, { reportSection }]) =>
+        reportSection !== undefined &&
+        !(REPORT_SECTIONS as readonly string[]).includes(reportSection),
+    )
+    .map(([key]) => key);
+
+  if (keysWithUnknownReportSection.length > 0) {
+    throw new Error(
+      `Finding metadata of rule "${slug}" has an unknown report section: [${keysWithUnknownReportSection.join(', ')}]`,
     );
   }
 

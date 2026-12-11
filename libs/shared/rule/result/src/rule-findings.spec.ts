@@ -29,6 +29,22 @@ const TEST_FINDINGS = defineRuleFindings('test-rule', TEST_MESSAGES, {
 });
 
 describe('defineRuleFindings', () => {
+  it('should reject a report section outside the closed set', () => {
+    expect(() =>
+      defineRuleFindings(
+        'test-rule',
+        { FAILED: { ANY: 'Any' } },
+        {
+          'FAILED.ANY': stubFindingMeta({
+            reportSection: 'UNKNOWN_SECTION' as never,
+          }),
+        },
+      ),
+    ).toThrow(
+      'Finding metadata of rule "test-rule" has an unknown report section: [FAILED.ANY]',
+    );
+  });
+
   it('should expose every finding code prefixed by the rule slug', () => {
     expect(TEST_FINDINGS.codes).toEqual(
       new Set([

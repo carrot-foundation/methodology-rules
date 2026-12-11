@@ -6,9 +6,10 @@ import type {
   FindingDeclaration,
   FindingEvidenceSelector,
   FindingMeta,
+  ReportSection,
 } from './rule-findings';
 
-export const FINDING_CATALOG_SCHEMA_VERSION = '1.2.0';
+export const FINDING_CATALOG_SCHEMA_VERSION = '1.3.0';
 
 export const FINDING_OWNER_LABELS: Record<FindingOwner, string> = {
   CARROT: 'Carrot',
@@ -63,6 +64,7 @@ export interface FindingCatalogEntry {
   description: string;
   evidence: FindingEvidenceSelector[];
   guidance: string;
+  reportSection?: ReportSection;
   title: string;
 }
 
@@ -108,6 +110,7 @@ const toEntry = (
   description: meta.description,
   evidence: [...(meta.evidence ?? [])],
   guidance: meta.guidance,
+  ...(meta.reportSection && { reportSection: meta.reportSection }),
   title: meta.title,
 });
 
