@@ -537,10 +537,10 @@ const buildSimilarParticipantsTestCase = ({
 
 // Latitude offsets from the equator that round to the boundary distances in meters.
 const latitudeByDistance = {
-  2000: 0.017_966_3,
-  2001: 0.017_975_3,
-  30_000: 0.269_494_6,
-  30_001: 0.269_503_6,
+  2000: 179_663e-7,
+  2001: 179_753e-7,
+  30_000: 2_694_946e-7,
+  30_001: 2_695_036e-7,
 } as const;
 
 export const createRecyclerDistanceTestCase = (
