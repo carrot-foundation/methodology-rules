@@ -78,6 +78,10 @@ const parseDate = (
   const fullYear = Number(year);
   const hourNumber = Number(hours);
   const minuteNumber = Number(minutes);
+  if (hourNumber > 23 || minuteNumber > 59) {
+    return undefined;
+  }
+
   const date = new Date(
     fullYear,
     monthIndex,
@@ -88,9 +92,7 @@ const parseDate = (
 
   return date.getFullYear() === fullYear &&
     date.getMonth() === monthIndex &&
-    date.getDate() === dayNumber &&
-    date.getHours() === hourNumber &&
-    date.getMinutes() === minuteNumber
+    date.getDate() === dayNumber
     ? date
     : undefined;
 };

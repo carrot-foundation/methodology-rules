@@ -156,18 +156,20 @@ describe('ScaleTicketLayout1Parser', () => {
       expect(result.data.initialWeight?.parsed.timestamp).toBeUndefined();
     });
 
-    it.each(['31/04/2023 03:04', '29/02/2023 03:04', '01/02/2023 03:60'])(
-      'keeps the weight without a timestamp for %s',
-      (dateTime) => {
-        const rawText = validRawText.replace('01/02/2023 03:04', dateTime);
-        const result = parser.parse(stubTextExtractionResult(rawText));
+    it.each([
+      '31/04/2023 03:04',
+      '29/02/2023 03:04',
+      '01/02/2023 24:00',
+      '01/02/2023 03:60',
+    ])('keeps the weight without a timestamp for %s', (dateTime) => {
+      const rawText = validRawText.replace('01/02/2023 03:04', dateTime);
+      const result = parser.parse(stubTextExtractionResult(rawText));
 
-        expect(result.data.initialWeight?.parsed).toEqual({
-          unit: 'kg',
-          value: 1000.5,
-        });
-      },
-    );
+      expect(result.data.initialWeight?.parsed).toEqual({
+        unit: 'kg',
+        value: 1000.5,
+      });
+    });
 
     it.each([
       ['29/02/2024', new Date(2024, 1, 29, 4, 5)],
@@ -179,6 +181,18 @@ describe('ScaleTicketLayout1Parser', () => {
       const result = parser.parse(stubTextExtractionResult(rawText));
 
       expect(result.data.finalWeight?.parsed.timestamp).toEqual(timestamp);
+    });
+
+    it('preserves local timestamp conversion during a clock change', () => {
+      const rawText = validRawText.replace(
+        '01/02/2023 04:05',
+        '30/03/2025 01:30',
+      );
+      const result = parser.parse(stubTextExtractionResult(rawText));
+
+      expect(result.data.finalWeight?.parsed.timestamp).toEqual(
+        new Date(2025, 2, 30, 1, 30),
+      );
     });
 
     it('should handle incomplete datetime parts', () => {
