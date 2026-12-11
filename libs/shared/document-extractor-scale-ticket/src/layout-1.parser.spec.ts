@@ -87,6 +87,37 @@ describe('ScaleTicketLayout1Parser', () => {
       expect(result.data.netWeight).toBeUndefined();
     });
 
+    it('should reject weight tokens with repeated decimal separators', () => {
+      const result = parser.parse(
+        stubTextExtractionResult(
+          validRawText
+            .replace('1.000,50 kg', '11,2,9 kg')
+            .replace('800,25 kg', '11,2,9 kg')
+            .replace('200,25 kg', '11,2,9 kg'),
+        ),
+      );
+
+      expect(result.data.initialWeight).toBeUndefined();
+      expect(result.data.finalWeight).toBeUndefined();
+      expect(result.data.netWeight).toBeUndefined();
+    });
+
+    it.each([
+      ['1.234,50', 1234.5],
+      ['1234,50', 1234.5],
+    ])('should parse %s kg with high confidence', (token, value) => {
+      const result = parser.parse(
+        stubTextExtractionResult(
+          validRawText.replace('200,25 kg', `${token} kg`),
+        ),
+      );
+
+      expect(result.data.netWeight).toMatchObject({
+        confidence: 'high',
+        parsed: { unit: 'kg', value },
+      });
+    });
+
     it('should handle weight without datetime information', () => {
       const noDateTimeText = `
         Ticket de pesagem   12345
