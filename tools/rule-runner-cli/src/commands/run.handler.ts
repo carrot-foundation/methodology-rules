@@ -121,4 +121,8 @@ export const handleRun = async (
   } else {
     logger.info(formatAsHuman(result, { debug: options.debug, elapsedMs }));
   }
+
+  if (result.resultStatus === 'FAILED') {
+    process.exitCode = 1;
+  }
 };

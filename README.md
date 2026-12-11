@@ -109,6 +109,27 @@ pnpm run-rule <args>                 # Run a rule locally against test data
 pnpm generate:event-data             # Emit MassID event data to dist/methodology-event-data
 ```
 
+#### Rule Runner Outcomes and Exit Codes
+
+The `run` command uses the same exit codes for a single document and for a batch supplied with `--input-file`.
+
+| Outcome                   | Default text                                    | `--json`                                                         | Exit code |
+| ------------------------- | ----------------------------------------------- | ---------------------------------------------------------------- | --------- |
+| Passed                    | `Status: ✓ PASSED`                              | `resultStatus: "PASSED"`                                         | `0`       |
+| Requires review           | `Status: ⚠ REVIEW_REQUIRED`                     | `resultStatus: "REVIEW_REQUIRED"`                                | `0`       |
+| Rule failed               | `Status: ✗ FAILED`                              | `resultStatus: "FAILED"`                                         | `1`       |
+| Document processing error | `Outcome: NOT_EVALUATED` with the error message | An object with `outcome: "NOT_EVALUATED"` and an `error` message | `1`       |
+
+In batch mode, any failed rule or processing error makes the entire command exit `1`. Evaluated items wrap the rule output in `result`, so their status is at `result.resultStatus`. Each item carries `auditDocumentId`, `auditedDocumentId`, and `methodologyExecutionId` in JSON. The text error line includes the methodology execution ID in brackets. Batch setup and output-writing errors also exit `1` and are logged at command level.
+
+Batch mode writes the following files under `tools/rule-runner-cli/logs/` when there are entries to include.
+
+- `review-required-<timestamp>.json` for `REVIEW_REQUIRED` results.
+- `rule-failures-<timestamp>.json` for `FAILED` results.
+- `rule-errors-<timestamp>.json` for document processing errors. Use `--output-failures` to choose another path for this file.
+
+Shell scripts that need the output from a failed run should handle exit code `1` explicitly and use the printed outcome to distinguish an evaluated failure from a processing error. With `--json`, these objects are printed alongside logs.
+
 #### Rule Runner Dry Runs
 
 Use one processor-path mode per dry run.
