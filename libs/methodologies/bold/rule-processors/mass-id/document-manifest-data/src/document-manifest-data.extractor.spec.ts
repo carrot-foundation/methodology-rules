@@ -86,12 +86,9 @@ const cdfManifestEvent: DocumentManifestEventSubject = {
   documentType: 'CDF',
 };
 
-const recyclingManifests = {
-  attachmentInfos: [
-    { attachmentId: 'att-cdf', s3Bucket: 'bucket', s3Key: 'cdf-key' },
-  ],
-  documentManifestEvents: [cdfManifestEvent],
-};
+const cdfAttachmentInfos = [
+  { attachmentId: 'att-cdf', s3Bucket: 'bucket', s3Key: 'cdf-key' },
+];
 
 const cdfExtraction = (data: Record<string, unknown> = {}) => ({
   data: {
@@ -123,13 +120,15 @@ const cdfExtraction = (data: Record<string, unknown> = {}) => ({
 
 const runWithExtraction = async ({
   cdf,
+  cdfIssueDate = '2024-01-01',
   data,
   pickUpAttributes = [],
-  recyclingManifestAttachments = recyclingManifests.attachmentInfos,
+  recyclingManifestAttachments = cdfAttachmentInfos,
   reviewReasons,
   weighingEvents = [],
 }: {
   cdf?: Error | ReturnType<typeof cdfExtraction> | undefined;
+  cdfIssueDate?: string;
   data: Record<string, unknown>;
   pickUpAttributes?: { name: string; value: string }[];
   recyclingManifestAttachments?: AttachmentInfo[];
@@ -180,8 +179,17 @@ const runWithExtraction = async ({
     } as unknown as BoldDocumentEvent,
     ...(cdf && {
       recyclingManifests: {
-        ...recyclingManifests,
         attachmentInfos: recyclingManifestAttachments,
+        documentManifestEvents: [
+          {
+            ...cdfManifestEvent,
+            issueDateAttribute: {
+              isPublic: true,
+              name: 'Issue Date',
+              value: cdfIssueDate,
+            },
+          },
+        ],
       },
     }),
     weighingEvents,
@@ -727,6 +735,24 @@ describe('crossValidateWithTextract', () => {
           proof: 'a CDF that passes cross-validation',
         },
         {
+          cdf: cdfExtraction(),
+          cdfIssueDate: '2026-99-99T12:00:00Z',
+          expectedFindings: [
+            'document-manifest-data.DOCUMENT_EXTRACTION.BLANK_FIELD',
+          ],
+          expectedObservations: [],
+          proof: 'a CDF with an impossible declared issue date',
+        },
+        {
+          cdf: cdfExtraction(),
+          cdfIssueDate: 'no date',
+          expectedFindings: [
+            'document-manifest-data.DOCUMENT_EXTRACTION.BLANK_FIELD',
+          ],
+          expectedObservations: [],
+          proof: 'a CDF with a free-text declared issue date',
+        },
+        {
           cdf: cdfExtraction({
             documentNumber: { confidence: 'high', parsed: 'CDF-001/2024' },
           }),
@@ -787,6 +813,7 @@ describe('crossValidateWithTextract', () => {
         'should report the expected findings with $proof',
         async ({
           cdf,
+          cdfIssueDate,
           expectedFindings,
           expectedObservations,
           recyclingManifestAttachments,
@@ -794,6 +821,7 @@ describe('crossValidateWithTextract', () => {
           const result = await runWithExtraction({
             ...blankReceivingDate,
             ...(cdf && { cdf }),
+            ...(cdfIssueDate && { cdfIssueDate }),
             ...(recyclingManifestAttachments && {
               recyclingManifestAttachments,
             }),

@@ -463,6 +463,15 @@ export const DOCUMENT_MANIFEST_DATA_FINDINGS = defineRuleFindings(
       guidance: 'Envie a data de emissão com o formato DATE.',
       title: 'Formato da data de emissão inválido',
     },
+    'RESULT.INVALID_ISSUE_DATE_VALUE': {
+      category: 'INVALID_DATA',
+      defaultOwner: 'INTEGRATOR',
+      description:
+        'O valor de "Issue Date" está vazio ou contém uma data inválida.',
+      guidance:
+        'Informe uma data válida para "Issue Date", por exemplo no formato AAAA-MM-DD.',
+      title: 'Data de emissão declarada inválida',
+    },
     'RESULT.MISSING_ATTRIBUTES': {
       category: 'MISSING_DATA',
       defaultOwner: 'INTEGRATOR',
