@@ -1,13 +1,5 @@
 import { toDocumentKey } from '@carrot-fndn/shared/helpers';
-import {
-  BoldStubsBuilder,
-  stubBoldMassIDDropOffEvent,
-  stubBoldMassIDRecycledEvent,
-} from '@carrot-fndn/shared/methodologies/bold/testing';
-import {
-  type BoldDocumentEvent,
-  BoldDocumentEventName,
-} from '@carrot-fndn/shared/methodologies/bold/types';
+import { BoldStubsBuilder } from '@carrot-fndn/shared/methodologies/bold/testing';
 import { type RuleOutput } from '@carrot-fndn/shared/rule/types';
 import {
   prepareEnvironmentTestE2E,
@@ -18,46 +10,21 @@ import {
 import { faker } from '@faker-js/faker';
 
 import { compostingCycleTimeframeLambda } from './composting-cycle-timeframe.lambda';
-import { compostingCycleTimeframeTestCases } from './composting-cycle-timeframe.test-cases';
-
-const { DROP_OFF, RECYCLED } = BoldDocumentEventName;
+import {
+  compostingCycleTimeframeTestCases,
+  stubCompostingCycleEvents,
+} from './composting-cycle-timeframe.test-cases';
 
 describe('CompostingCycleTimeframeProcessor E2E', () => {
   const documentKeyPrefix = faker.string.uuid();
 
   it.each(compostingCycleTimeframeTestCases)(
     'should validate time interval between events - $scenario',
-    async ({ dropOffEventDate, recycledEventDate, resultStatus }) => {
-      const externalEvents = new Map<
-        BoldDocumentEventName,
-        BoldDocumentEvent
-      >();
-
-      if (dropOffEventDate) {
-        externalEvents.set(
-          DROP_OFF,
-          stubBoldMassIDDropOffEvent({
-            partialDocumentEvent: {
-              externalCreatedAt: dropOffEventDate,
-            },
-          }),
-        );
-      }
-
-      if (recycledEventDate) {
-        externalEvents.set(
-          RECYCLED,
-          stubBoldMassIDRecycledEvent({
-            partialDocumentEvent: {
-              externalCreatedAt: recycledEventDate,
-            },
-          }),
-        );
-      }
-
+    async (testCase) => {
+      const { resultStatus } = testCase;
       const { massIDAuditDocument, massIDDocument } = new BoldStubsBuilder()
         .createMassIDDocuments({
-          externalEventsMap: externalEvents,
+          externalEventsMap: stubCompostingCycleEvents(testCase),
         })
         .createMassIDAuditDocuments()
         .build();

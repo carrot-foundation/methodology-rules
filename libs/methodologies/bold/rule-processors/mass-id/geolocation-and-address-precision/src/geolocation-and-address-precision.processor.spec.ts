@@ -21,12 +21,15 @@ import {
 import { stubRuleInput } from '@carrot-fndn/shared/testing';
 import { faker } from '@faker-js/faker';
 
+import { RESULT_COMMENTS } from './geolocation-and-address-precision.constants';
 import { GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS } from './geolocation-and-address-precision.findings';
 import { GeolocationAndAddressPrecisionProcessor } from './geolocation-and-address-precision.processor';
 import {
+  createSameRoleEventTestCase,
   geolocationAndAddressPrecisionErrorTestCases,
   type GeolocationAndAddressPrecisionTestCase,
   geolocationAndAddressPrecisionTestCases,
+  sameRoleEventOrders,
 } from './geolocation-and-address-precision.test-cases';
 
 describe('GeolocationAndAddressPrecisionProcessor', () => {
@@ -37,7 +40,12 @@ describe('GeolocationAndAddressPrecisionProcessor', () => {
       accreditationDocuments,
       actorParticipants,
       massIDDocumentParameters,
-    }: GeolocationAndAddressPrecisionTestCase,
+    }: Pick<
+      GeolocationAndAddressPrecisionTestCase,
+      | 'accreditationDocuments'
+      | 'actorParticipants'
+      | 'massIDDocumentParameters'
+    >,
     listAccreditationDocuments: (
       documents: Map<string, BoldDocument>,
     ) => BoldDocument[] = (documents) => [...documents.values()],
@@ -122,6 +130,47 @@ describe('GeolocationAndAddressPrecisionProcessor', () => {
     runTestCase,
   );
 
+  it.each(sameRoleEventOrders)(
+    'reports the invalid intermediate address with %s',
+    async (order) => {
+      const { ruleOutput } = await processTestCase(
+        createSameRoleEventTestCase(order),
+      );
+
+      expect(ruleOutput.resultStatus).toBe('FAILED');
+      expect(ruleOutput.resultComment).toContain(
+        RESULT_COMMENTS.passed.PASSED_WITHOUT_GPS(MassIDActorType.PROCESSOR, 0),
+      );
+      expect(ruleOutput.resultContent).toEqual({
+        findings: [
+          {
+            code: 'geolocation-and-address-precision.FAILED.INVALID_ADDRESS_DISTANCE',
+            defaultOwner: 'INTEGRATOR',
+          },
+        ],
+      });
+    },
+  );
+
+  it('reports the address-similarity finding when the recycler address requires review', async () => {
+    const { ruleOutput } = await processTestCase(
+      findTestCase(
+        geolocationAndAddressPrecisionTestCases,
+        'the recycler address is 2-30km away but matches the accredited address textually',
+      ),
+    );
+
+    expect(ruleOutput.resultStatus).toBe('REVIEW_REQUIRED');
+    expect(ruleOutput.resultContent).toEqual({
+      findings: [
+        {
+          code: 'geolocation-and-address-precision.REVIEW_REQUIRED.REVIEW_REQUIRED_WITH_ADDRESS_SIMILARITY',
+          defaultOwner: 'TO_CONFIRM',
+        },
+      ],
+    });
+  });
+
   it('should report one finding per non-passing actor message, none dependent on an accreditation', async () => {
     const { ruleOutput } = await processTestCase(
       findTestCase(
@@ -192,15 +241,33 @@ describe('GeolocationAndAddressPrecisionProcessor', () => {
     expect(ruleOutput.resultContent).toEqual({
       findings: [
         {
-          code: 'geolocation-and-address-precision.REVIEW_REQUIRED.REVIEW_REQUIRED_WITH_ADDRESS_SIMILARITY_NO_EVENT_COORDINATES',
-          defaultOwner: 'TO_CONFIRM',
-        },
-        {
           code: 'geolocation-and-address-precision.FAILED.INVALID_GPS_DISTANCE_NO_EVENT_COORDINATES',
           defaultOwner: 'INTEGRATOR',
         },
       ],
     });
+  });
+
+  it('should pass with the exact textual-similarity comment and no findings when the event has no coordinates', async () => {
+    const { ruleOutput } = await processTestCase(
+      findTestCase(
+        geolocationAndAddressPrecisionTestCases,
+        'the recycler event address is missing coordinates but matches the accredited address textually',
+      ),
+    );
+
+    const similarityPercent = Number(
+      /with (\d+)% similarity/.exec(ruleOutput.resultComment ?? '')?.[1],
+    );
+
+    expect(ruleOutput.resultStatus).toBe('PASSED');
+    expect(ruleOutput.resultComment).toContain(
+      RESULT_COMMENTS.passed.PASSED_WITH_ADDRESS_SIMILARITY_NO_EVENT_COORDINATES(
+        MassIDActorType.RECYCLER,
+        similarityPercent,
+      ),
+    );
+    expect(ruleOutput.resultContent).toBeUndefined();
   });
 
   describe('GeolocationAndAddressPrecisionProcessorErrors', () => {

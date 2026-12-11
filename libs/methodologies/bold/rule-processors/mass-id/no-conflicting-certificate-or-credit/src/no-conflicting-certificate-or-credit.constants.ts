@@ -13,6 +13,8 @@ import {
 
 const { MASS_ID } = BoldDocumentCategory;
 
+export const RULES_RESULT_EVENT_NAME = 'RULES RESULT';
+
 export const buildDocumentsCriteria = (
   massIDCertificateMatcher: DocumentMatcher,
 ): DocumentCriteria => ({

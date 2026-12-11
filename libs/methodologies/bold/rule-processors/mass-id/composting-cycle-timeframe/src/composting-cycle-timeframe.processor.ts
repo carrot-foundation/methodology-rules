@@ -1,11 +1,17 @@
 import type { EvaluateResultOutput } from '@carrot-fndn/shared/rule/standard-data-processor';
 
 import { isNil } from '@carrot-fndn/shared/helpers';
-import { eventNameIsAnyOf } from '@carrot-fndn/shared/methodologies/bold/predicates';
+import { getFinalDropOff } from '@carrot-fndn/shared/methodologies/bold/getters';
+import {
+  and,
+  eventLabelIsAnyOf,
+  eventNameIsAnyOf,
+} from '@carrot-fndn/shared/methodologies/bold/predicates';
 import { ParentDocumentRuleProcessor } from '@carrot-fndn/shared/methodologies/bold/processors';
 import {
   type BoldDocument,
   type BoldDocumentEvent,
+  BoldDocumentEventLabel,
   BoldDocumentEventName,
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import { differenceInDays, differenceInMilliseconds, parseISO } from 'date-fns';
@@ -18,7 +24,8 @@ import {
 } from './composting-cycle-timeframe.constants';
 import { COMPOSTING_CYCLE_TIMEFRAME_FINDINGS } from './composting-cycle-timeframe.findings';
 
-const { DROP_OFF, RECYCLED } = BoldDocumentEventName;
+const { ACTOR, RECYCLED } = BoldDocumentEventName;
+const { RECYCLER } = BoldDocumentEventLabel;
 
 type Subject = {
   dropOffEvent?: BoldDocumentEvent | undefined;
@@ -87,15 +94,16 @@ export class CompostingCycleTimeframeProcessor extends ParentDocumentRuleProcess
   protected override getRuleSubject(
     document: BoldDocument,
   ): Subject | undefined {
-    const dropOffEvent = document.externalEvents?.find(
-      eventNameIsAnyOf([DROP_OFF]),
+    const recycler = document.externalEvents?.find(
+      and(eventLabelIsAnyOf([RECYCLER]), eventNameIsAnyOf([ACTOR])),
     );
+    const { event, isAtRecycler } = getFinalDropOff(document, recycler);
     const recycledEvent = document.externalEvents?.find(
       eventNameIsAnyOf([RECYCLED]),
     );
 
     return {
-      dropOffEvent,
+      dropOffEvent: isAtRecycler ? event : undefined,
       recycledEvent,
     };
   }

@@ -1,12 +1,14 @@
 import type { BoldDocument } from '@carrot-fndn/shared/methodologies/bold/types';
 
 import {
+  stubAddress,
   stubDocument,
   stubDocumentEvent,
   stubMassIDDocument,
 } from '@carrot-fndn/shared/methodologies/bold/testing';
 import {
   BoldAttributeName,
+  BoldDocumentEventLabel,
   BoldDocumentEventName,
   MassIDActorType,
 } from '@carrot-fndn/shared/methodologies/bold/types';
@@ -15,6 +17,7 @@ import { getYear } from 'date-fns';
 
 import {
   getDocumentEventById,
+  getFinalDropOff,
   getLastYearEmissionAndCompostingMetricsEvent,
   getParticipantActorType,
   getRulesMetadataEvent,
@@ -22,6 +25,7 @@ import {
 
 const {
   ACCREDITATION_CONTEXT,
+  ACTOR,
   DROP_OFF,
   EMISSION_AND_COMPOSTING_METRICS,
   PICK_UP,
@@ -251,6 +255,61 @@ describe('Document getters', () => {
 
       expect(result).toBe(undefined);
     });
+  });
+
+  describe('getFinalDropOff', () => {
+    const recyclerAddress = stubAddress();
+    const recycler = stubDocumentEvent({
+      address: recyclerAddress,
+      label: BoldDocumentEventLabel.RECYCLER,
+      name: ACTOR,
+    });
+    const recyclerDropOff = stubDocumentEvent({
+      address: recyclerAddress,
+      name: DROP_OFF,
+    });
+    const intermediateDropOff = stubDocumentEvent({ name: DROP_OFF });
+
+    it.each([
+      {
+        event: recyclerDropOff,
+        events: [intermediateDropOff, recyclerDropOff],
+        isAtRecycler: true,
+        recycler,
+        scenario: 'final drop-off matches the recycler',
+      },
+      {
+        event: intermediateDropOff,
+        events: [recyclerDropOff, intermediateDropOff],
+        isAtRecycler: false,
+        recycler,
+        scenario: 'an earlier drop-off matches the recycler',
+      },
+      {
+        event: recyclerDropOff,
+        events: [recyclerDropOff],
+        isAtRecycler: false,
+        recycler: undefined,
+        scenario: 'the recycler Actor is missing',
+      },
+      {
+        event: undefined,
+        events: undefined,
+        isAtRecycler: false,
+        recycler,
+        scenario: 'external events are missing',
+      },
+    ])(
+      '$scenario',
+      ({ event, events, isAtRecycler, recycler: recyclerActor }) => {
+        const document = stubDocument({ externalEvents: events }, false);
+
+        expect(getFinalDropOff(document, recyclerActor)).toEqual({
+          event,
+          isAtRecycler,
+        });
+      },
+    );
   });
 
   describe('getParticipantActorType', () => {
