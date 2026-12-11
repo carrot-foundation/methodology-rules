@@ -3,7 +3,7 @@ import type { BoldDocumentEvent } from '@carrot-fndn/shared/methodologies/bold/t
 import type { DocumentAddress } from '@carrot-fndn/shared/types';
 
 import { type ReviewReason } from '@carrot-fndn/shared/document-extractor';
-import { isNameMatch } from '@carrot-fndn/shared/helpers';
+import { isNameMatch, omitZeroStreetNumber } from '@carrot-fndn/shared/helpers';
 import { getEventAttributeValue } from '@carrot-fndn/shared/methodologies/bold/getters';
 import { BoldAttributeName } from '@carrot-fndn/shared/methodologies/bold/types';
 import BigNumber from 'bignumber.js';
@@ -97,8 +97,7 @@ export const normalizeTaxId = (taxId: string): string =>
 export const buildAddressString = (address: DocumentAddress): string =>
   [
     address.street,
-    // A participant registered without a street number carries "0"; documents print "S/N".
-    /^0+$/.test(address.number.trim()) ? undefined : address.number,
+    omitZeroStreetNumber(address.number),
     address.city,
     address.countryState,
   ]

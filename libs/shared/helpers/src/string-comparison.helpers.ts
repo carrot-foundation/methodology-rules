@@ -474,6 +474,11 @@ const HIGHWAY_STREET_TYPES: ReadonlySet<string> = new Set([
   'rua',
 ]);
 
+const HIGHWAY_CODE_STREET_TYPES: ReadonlySet<string> = new Set([
+  'estrada',
+  'rodovia',
+]);
+
 const STREET_TYPES: ReadonlySet<string> = new Set([
   'alameda',
   'avenida',
@@ -486,6 +491,36 @@ const STREET_TYPES: ReadonlySet<string> = new Set([
 
 // Three-letter connectors; "de", "da", "do" and "e" are already shorter than the anchor length.
 const NAME_CONNECTORS: ReadonlySet<string> = new Set(['das', 'dos']);
+
+// "Rodovia BR-123" normalizes to the tokens "rodovia", "br", "123".
+const highwayCodeAfterType = (
+  typed: string[],
+): [prefix: string, digits: string] | undefined => {
+  const [, prefix = '', digits = ''] = typed;
+  const [match] = [...`${prefix}-${digits}`.matchAll(HIGHWAY_CODE_PATTERN)];
+
+  return match && BRAZILIAN_HIGHWAY_PREFIXES.has(prefix.toUpperCase())
+    ? [prefix, digits]
+    : undefined;
+};
+
+const hasHighwayCode = (
+  tokens: string[],
+  [prefix, digits]: [string, string],
+): boolean =>
+  tokens.some((t, index) => t === prefix && tokens[index + 1] === digits);
+
+// A highway code ("BR-123") anchors a typed rodovia or estrada that has no 3-letter name word.
+const hasHighwayAnchor = (
+  typed: string[],
+  untypedStreet: string[],
+): boolean => {
+  const code = HIGHWAY_CODE_STREET_TYPES.has(typed[0]!)
+    ? highwayCodeAfterType(typed)
+    : undefined;
+
+  return code !== undefined && hasHighwayCode(untypedStreet, code);
+};
 
 const canDropStreetType = (
   typed: string[],
@@ -501,8 +536,9 @@ const canDropStreetType = (
   return (
     STREET_TYPES.has(typed[0]!) &&
     !untyped.some((t) => STREET_TYPES.has(t)) &&
-    firstNameWord !== undefined &&
-    untypedStreet.some((t) => isTokenMatch(firstNameWord, t))
+    ((firstNameWord !== undefined &&
+      untypedStreet.some((t) => isTokenMatch(firstNameWord, t))) ||
+      hasHighwayAnchor(typed, untypedStreet))
   );
 };
 
@@ -668,7 +704,7 @@ const matchAddresses = (
     const [streetType] = normalizeAddress(value).split(' ');
 
     if (
-      (streetType === 'rodovia' || streetType === 'estrada') &&
+      HIGHWAY_CODE_STREET_TYPES.has(streetType!) &&
       numbersOutsideKilometerMarkers(other).length === 0
     ) {
       numbersSource = numbersSource.replaceAll(

@@ -6,6 +6,7 @@ import {
   isNil,
   isSameCountryState,
   logger,
+  omitZeroStreetNumber,
 } from '@carrot-fndn/shared/helpers';
 import { getEventAttributeValue } from '@carrot-fndn/shared/methodologies/bold/getters';
 import {
@@ -79,7 +80,9 @@ export const evaluateAddressSimilarityResult = (
 export const buildAddressComparisonString = (
   address: DocumentAddress,
 ): string =>
-  [address.street, address.number, address.city].filter(Boolean).join(', ');
+  [address.street, omitZeroStreetNumber(address.number), address.city]
+    .filter(Boolean)
+    .join(', ');
 
 export const pickGpsComment = <Comment>(
   addressDistance: number | undefined,

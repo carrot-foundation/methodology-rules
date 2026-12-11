@@ -364,6 +364,76 @@ describe('string-comparison.helpers', () => {
       );
     });
 
+    it.each([
+      [
+        'Rodovia BR-123, Vila Inventada',
+        'BR 123, Km 45,6, S/N, Vila Inventada',
+      ],
+      ['Estrada BR-123, Vila Inventada', 'BR 123, Km 45,6, Vila Inventada'],
+      ['Rodovia SP-065, Vila Inventada', 'SP 65, Km 45,6, Vila Inventada'],
+      ['Rod. BR-123, Vila Inventada', 'BR 123, Km 45,6, Vila Inventada'],
+    ])(
+      'drops a leading highway type before the highway code when the other side has none: %s and %s',
+      (typed, untyped) => {
+        const withoutType = typed.replace(/^\S+\s/, '');
+
+        expect(isAddressMatch(typed, untyped, 0.75).score).toBe(
+          isAddressMatch(withoutType, untyped, 0.75).score,
+        );
+        expect(isAddressMatch(untyped, typed, 0.75).score).toBe(
+          isAddressMatch(untyped, withoutType, 0.75).score,
+        );
+        expect(
+          isAddressMatch(typed, untyped, 0.75).score,
+        ).toBeGreaterThanOrEqual(0.75);
+      },
+    );
+
+    it('does not drop a "rodovia" that is not at the start of the address', () => {
+      const first = 'BR-123 Rodovia, Vila Inventada';
+      const second = 'BR 123, Km 45,6, Vila Inventada';
+
+      expect(isAddressMatch(first, second).score).toBe(
+        diceCoefficient(normalizeAddress(first), normalizeAddress(second)),
+      );
+    });
+
+    it('does not drop a highway type before a code with an unknown prefix', () => {
+      const typed = 'Rodovia XX-123, Vila Inventada';
+      const untyped = 'XX 123, Km 45,6, Vila Inventada';
+
+      expect(isAddressMatch(typed, untyped, 0.75).score).toBe(
+        diceCoefficient(normalizeAddress(typed), normalizeAddress(untyped)),
+      );
+    });
+
+    it('does not drop a highway type when the highway codes differ', () => {
+      const typed = 'Rodovia BR-123, Vila Inventada';
+      const untyped = 'BR 124, Km 45,6, Vila Inventada';
+
+      expect(isAddressMatch(typed, untyped, 0.75).score).toBe(
+        diceCoefficient(normalizeAddress(typed), normalizeAddress(untyped)),
+      );
+    });
+
+    it('leaves a different city on the same highway and km to the score gate once the highway type is dropped', () => {
+      const typed = 'ROD BR 100 KM 200,5, S/N, Itaúna, RS';
+      const untyped = 'BR 100 km 200,5, n° S/N Bairro Industrial, Itapeva, RS';
+
+      expect(isAddressMatch(typed, untyped, 0.75).score).toBeLessThan(0.75);
+      expect(isAddressMatch(untyped, typed, 0.75).score).toBeLessThan(0.75);
+    });
+
+    it('does not match a highway address with a different street number', () => {
+      expect(
+        isAddressMatch(
+          'Rodovia BR-123, 10, Vila Inventada',
+          'BR 123, 20, Vila Inventada',
+          0.75,
+        ).isMatch,
+      ).toBe(false);
+    });
+
     it('keeps the highway alignment for a km marker with different highway types', () => {
       expect(
         isAddressMatch(
@@ -378,6 +448,11 @@ describe('string-comparison.helpers', () => {
         'road prefix, n° marker, one-sided district and OCR l/I swap in the city',
         'ROD BR 100 KM 200,5, S/N, Ijau, RS',
         'BR 100 km 200,5, n° S/N Bairro Industrial, ljau, RS',
+      ],
+      [
+        'road prefix without a state code, one-sided district and OCR l/I swap in the city',
+        'ROD XX 100 KM 200,5, S/N, Ijau, RS',
+        'XX 100 km 200,5, n° S/N Bairro Industrial, ljau, RS',
       ],
       [
         'road prefix, split km digits and placeholder number',
@@ -417,11 +492,6 @@ describe('string-comparison.helpers', () => {
         'same highway, different km',
         'ROD BR 100 KM 200,5, S/N, Itaúna, RS',
         'BR 100 km 201,5, n° S/N Bairro Industrial, Itaúna, RS',
-      ],
-      [
-        'same highway and km, different city',
-        'ROD BR 100 KM 200,5, S/N, Itaúna, RS',
-        'BR 100 km 200,5, n° S/N Bairro Industrial, Itapeva, RS',
       ],
       [
         'split km digit left as a street number the other side does not have',
