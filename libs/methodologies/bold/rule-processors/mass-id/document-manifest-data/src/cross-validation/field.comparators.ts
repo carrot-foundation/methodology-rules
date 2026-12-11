@@ -230,7 +230,19 @@ export const compareDateField = (
   return { debug, validation: [{ reviewReason: reasonWithComparedFields }] };
 };
 
-const BRASILIA_MIDNIGHT_UTC = /^\d{4}-\d{2}-\d{2}T03:00:00(?:\.000)?Z$/u;
+const ZONED_WHOLE_MINUTE =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?:(?::00)?|:00\.0+)(?:[Zz]|[+-]\d{2}:?\d{2})$/u;
+
+const isBrasiliaMidnight = (value: string): boolean => {
+  // Date truncates sub-millisecond precision. Require an exact minute before parsing.
+  if (!ZONED_WHOLE_MINUTE.test(value)) {
+    return false;
+  }
+
+  const instant = new Date(value);
+
+  return instant.getUTCHours() === 3 && instant.getUTCMinutes() === 0;
+};
 
 export const compareIssueDate = (
   field: ExtractedField<string> | undefined,
@@ -254,7 +266,7 @@ export const compareIssueDate = (
     timezone:
       (countryCode ?? 'BR') === 'BR' &&
       eventIssueDate !== undefined &&
-      BRASILIA_MIDNIGHT_UTC.test(eventIssueDate)
+      isBrasiliaMidnight(eventIssueDate)
         ? 'UTC'
         : getTimezoneFromAddress(
             countryCode ?? 'BR',
