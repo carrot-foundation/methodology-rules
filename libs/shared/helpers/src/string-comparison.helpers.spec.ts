@@ -384,6 +384,16 @@ describe('string-comparison.helpers', () => {
         'Est RST 100  KM26 4, Alfa do Sul, RS',
         'RST 100 km 26,40, n° 000, Alfa do Sul, RS',
       ],
+      [
+        'split km digits against another fraction of the same km',
+        'Rodovia Inventada, Km 26 4, Alfa do Sul, RS',
+        'Rodovia Inventada, Km 26,5, Alfa do Sul, RS',
+      ],
+      [
+        'km fraction written with and without the leading zero',
+        'Rodovia BR-999 Km 148,07, s/n, Alfa do Sul, RS',
+        'Rodovia BR-999 Km 148,7, n° S/N, Alfa do Sul, RS',
+      ],
     ])(
       'matches the same place written differently: %s',
       (_name, first, second) => {
@@ -414,7 +424,7 @@ describe('string-comparison.helpers', () => {
         'BR 100 km 200,5, n° S/N Bairro Industrial, Itapeva, RS',
       ],
       [
-        'split km digits that disagree with the other side',
+        'split km digit left as a street number the other side does not have',
         'Est RST 100 KM26 4, Alfa do Sul, RS',
         'RST 100 km 26,50, n° 000, Alfa do Sul, RS',
       ],
@@ -451,8 +461,8 @@ describe('string-comparison.helpers', () => {
       { expected: true, first: 'Km 42,0', second: 'Km 42' },
       { expected: true, first: 'Km 42.000', second: 'Km 42+000' },
       { expected: true, first: 'Km. 42,3', second: 'Km 42+300' },
-      { expected: false, first: 'Km 42,3', second: 'Km 42+400' },
-      { expected: false, first: 'Km 42+3', second: 'Km 42+333' },
+      { expected: true, first: 'Km 42,3', second: 'Km 42+400' },
+      { expected: true, first: 'Km 42+3', second: 'Km 42+333' },
       { expected: false, first: 'Km 42+300', second: 'Km 4242+300' },
       { expected: false, first: 'Km 42+300', second: 'Km 300+42' },
       { expected: false, first: 'Km 42+300', second: 'Km 42+300 Km 43+300' },
@@ -483,8 +493,8 @@ describe('string-comparison.helpers', () => {
       { expected: false, first: 'Km 42 .300', second: 'Km 42' },
       { expected: false, first: 'Km 42 -300', second: 'Km 42' },
       { expected: false, first: 'Km/42+300', second: 'Km 42,3' },
-      { expected: false, first: 'BR-999KM 42+3', second: 'BR-999 Km 42+33' },
-      { expected: false, first: 'BR-999KM42+3', second: 'BR-999 Km 42+33' },
+      { expected: true, first: 'BR-999KM 42+3', second: 'BR-999 Km 42+33' },
+      { expected: true, first: 'BR-999KM42+3', second: 'BR-999 Km 42+33' },
       { expected: true, first: 'BR-999KM42+300', second: 'BR-999 Km 42,3' },
       {
         expected: false,
@@ -505,8 +515,13 @@ describe('string-comparison.helpers', () => {
       { expected: true, first: 'Km 42,3', second: 'Km 42,3' },
       { expected: false, first: 'Km 42', second: 'Km 43' },
       { expected: false, first: 'Km 42', second: 'Km 43,3' },
-      { expected: false, first: 'Km 42,3', second: 'Km 42,5' },
-      { expected: false, first: 'Km 42,0', second: 'Km 42,3' },
+      { expected: true, first: 'Km 148,07', second: 'Km 148,7' },
+      { expected: true, first: 'Km 157,3', second: 'Km 157+300' },
+      { expected: false, first: 'Km 148,7', second: 'Km 149,7' },
+      { expected: false, first: 'Km 148', second: 'Km 149' },
+      { expected: false, first: 'Km 42,3 Km 42,5', second: 'Km 42,4' },
+      { expected: true, first: 'Km 42,3', second: 'Km 42,5' },
+      { expected: true, first: 'Km 42,0', second: 'Km 42,3' },
       { expected: true, first: 'Km 42, 300', second: 'Km 42,3, 300' },
       { expected: false, first: 'Km 42, 300', second: 'Km 42,3, 400' },
     ])(
@@ -597,10 +612,6 @@ describe('string-comparison.helpers', () => {
       [
         'RUA INVENTADA, KM 52 + 350 MTS., CIDADE INVENTADA, SP',
         'RODOVIA INVENTADA, KM 57, CIDADE INVENTADA, SP',
-      ],
-      [
-        'RODOVIA INVENTADA, KM 52 + 350 MTS., CIDADE INVENTADA, SP',
-        'RODOVIA INVENTADA, KM 52,4, CIDADE INVENTADA, SP',
       ],
       [
         'Rodovia Inventada, Km 52 + 350, Cidade, SP',
