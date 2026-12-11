@@ -49,6 +49,7 @@ import { GeolocationAndAddressPrecisionProcessorErrors } from './geolocation-and
 import { GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS } from './geolocation-and-address-precision.findings';
 import {
   evaluateAddressSimilarityResult,
+  findApprovedAddressEquivalence,
   getAccreditedAddressByParticipantIdAndActorType,
   getEventGpsGeolocation,
   getGpsExceptionsFromRecyclerAccreditation,
@@ -508,11 +509,21 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
     return this.aggregateResults(results);
   }
 
-  private evaluateTextualAddressWithoutCoordinates(
-    actorType: MassIDActorType,
-    eventAddress: DocumentAddress,
-    accreditedAddress: DocumentAddressWithCoordinates,
-  ): EvaluateResultOutput {
+  private evaluateTextualAddressWithoutCoordinates({
+    accreditedAddress,
+    actorType,
+    eventAddress,
+    eventName,
+    recyclerAccreditationDocument,
+  }: {
+    accreditedAddress: DocumentAddressWithCoordinates;
+    actorType: MassIDActorType;
+    eventAddress: DocumentAddress;
+    eventName:
+      | typeof BoldDocumentEventName.DROP_OFF
+      | typeof BoldDocumentEventName.PICK_UP;
+    recyclerAccreditationDocument: BoldDocument | undefined;
+  }): EvaluateResultOutput {
     if (!hasSameCountryAndState(eventAddress, accreditedAddress)) {
       return {
         ...GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS.result(
@@ -523,22 +534,53 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
       };
     }
 
-    return evaluateAddressSimilarityResult(eventAddress, accreditedAddress, {
-      failed: (similarityPercent) =>
-        GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS.result(
-          'FAILED.FAILED_ADDRESS_SIMILARITY_NO_EVENT_COORDINATES',
-          actorType,
-          similarityPercent,
-        ),
-      matched: (similarityPercent) => ({
-        resultComment:
-          RESULT_COMMENTS.passed.PASSED_WITH_ADDRESS_SIMILARITY_NO_EVENT_COORDINATES(
+    const similarityResult = evaluateAddressSimilarityResult(
+      eventAddress,
+      accreditedAddress,
+      {
+        failed: (similarityPercent) =>
+          GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS.result(
+            'FAILED.FAILED_ADDRESS_SIMILARITY_NO_EVENT_COORDINATES',
             actorType,
             similarityPercent,
           ),
-        resultStatus: 'PASSED',
-      }),
-    });
+        matched: (similarityPercent) => ({
+          resultComment:
+            RESULT_COMMENTS.passed.PASSED_WITH_ADDRESS_SIMILARITY_NO_EVENT_COORDINATES(
+              actorType,
+              similarityPercent,
+            ),
+          resultStatus: 'PASSED',
+        }),
+      },
+    );
+
+    if (
+      similarityResult.resultStatus !== 'FAILED' ||
+      actorType !== MassIDActorType.RECYCLER ||
+      eventName !== DROP_OFF
+    ) {
+      return similarityResult;
+    }
+
+    const approvedAddressEquivalence = findApprovedAddressEquivalence(
+      recyclerAccreditationDocument,
+      eventAddress,
+    );
+
+    if (isNil(approvedAddressEquivalence)) {
+      return similarityResult;
+    }
+
+    return {
+      resultComment:
+        RESULT_COMMENTS.passed.PASSED_WITH_APPROVED_ADDRESS_EQUIVALENCE_NO_EVENT_COORDINATES(
+          actorType,
+          approvedAddressEquivalence['Approved Address'],
+          approvedAddressEquivalence.Reason,
+        ),
+      resultStatus: 'PASSED',
+    };
   }
 
   private evaluateWithoutEventCoordinates({
@@ -558,11 +600,13 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
     gpsGeolocation: Geolocation | undefined;
     recyclerAccreditationDocument: BoldDocument | undefined;
   }): EvaluateResultOutput[] {
-    const textualResult = this.evaluateTextualAddressWithoutCoordinates(
+    const textualResult = this.evaluateTextualAddressWithoutCoordinates({
+      accreditedAddress,
       actorType,
       eventAddress,
-      accreditedAddress,
-    );
+      eventName,
+      recyclerAccreditationDocument,
+    });
 
     const gpsResults = this.evaluateGpsData({
       accreditedAddress,

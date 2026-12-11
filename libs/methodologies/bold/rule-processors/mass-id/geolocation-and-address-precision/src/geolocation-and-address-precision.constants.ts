@@ -1,4 +1,5 @@
 export const ADDRESS_SIMILARITY_THRESHOLD = 0.75;
+export const APPROVED_ADDRESS_EQUIVALENCE_ATTRIBUTE_NAME = 'Address';
 export const DISTANCE_THRESHOLD_PASS = 2000;
 export const DISTANCE_THRESHOLD_SIMILARITY = 30_000;
 export const GPS_MAX_ALLOWED_DISTANCE = 2000;
@@ -81,6 +82,12 @@ export const RESULT_COMMENTS = {
       similarityPercent: number,
     ): string =>
       `${compliantAddress(actorType)}: ${NO_EVENT_COORDINATES}; ${similarityMatchesAccredited(similarityPercent)}.`,
+    PASSED_WITH_APPROVED_ADDRESS_EQUIVALENCE_NO_EVENT_COORDINATES: (
+      actorType: string,
+      approvedAddress: string,
+      reason: string,
+    ): string =>
+      `${compliantAddress(actorType)}: ${NO_EVENT_COORDINATES}; the event address matches the approved address "${approvedAddress}", manually verified as the accredited facility (approved exception reason: ${reason}).`,
     PASSED_WITH_GPS: (
       actorType: string,
       addressDistance: number,
