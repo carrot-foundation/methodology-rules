@@ -152,7 +152,7 @@ if (nx === 'nx' && action === 'show' && selector === 'projects') {
   const mode = process.env.ARTIFACT_TEST_MODE;
   const inputs = mode === 'missing' ? selected.slice(1) : selected;
   if (mode === 'duplicate') inputs.push(selected[0]);
-  Promise.all(inputs.map((project) => new Promise((resolve) => {
+  const upload = (project) => new Promise((resolve) => {
     const child = spawn('bash', [
       process.env.ARTIFACT_UPLOAD_SCRIPT,
       'apps/methodologies/bold-carbon/rule-processors/mass-id/' + project,
@@ -162,7 +162,18 @@ if (nx === 'nx' && action === 'show' && selector === 'projects') {
       project,
     ], { stdio: 'inherit' });
     child.on('exit', resolve);
-  }))).then((statuses) => {
+  });
+  async function uploadSelected() {
+    if (mode !== 'failed') return Promise.all(inputs.map(upload));
+
+    // Let the first task fail before any independent upload starts.
+    const [first, ...remaining] = inputs;
+    const status = await upload(first);
+    const bail = args.some((arg) => /^--(?:nxBail|nx-bail)(?:=true)?$/.test(arg));
+    if (status !== 0 && bail) return [status];
+    return [status, ...await Promise.all(remaining.map(upload))];
+  }
+  uploadSelected().then((statuses) => {
     if (statuses.some((status) => status !== 0)) process.exitCode = 1;
   });
 } else {
