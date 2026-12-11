@@ -19,6 +19,8 @@ import { stubArray } from '@carrot-fndn/shared/testing';
 import { faker } from '@faker-js/faker';
 
 import {
+  buildAddressComparisonString,
+  evaluateAddressSimilarityResult,
   getAccreditedAddressByParticipantIdAndActorType,
   getEventGpsGeolocation,
   getGpsExceptionsFromRecyclerAccreditation,
@@ -588,6 +590,74 @@ describe('GeolocationAndAddressPrecisionHelpers', () => {
 
       expect(result.latitudeException).toBeUndefined();
       expect(result.longitudeException).toBeDefined();
+    });
+  });
+
+  describe('buildAddressComparisonString', () => {
+    const address = stubAddress({
+      city: 'Vila Inventada',
+      street: 'Rua Inventada',
+    });
+
+    it.each(['0', '000'])('omits an all-zero street number (%j)', (number) => {
+      expect(buildAddressComparisonString({ ...address, number })).toBe(
+        'Rua Inventada, Vila Inventada',
+      );
+    });
+
+    it.each(['105', '05', 'S/N'])(
+      'keeps a street number that is not all zeros (%j)',
+      (number) => {
+        expect(buildAddressComparisonString({ ...address, number })).toBe(
+          `Rua Inventada, ${number}, Vila Inventada`,
+        );
+      },
+    );
+  });
+
+  describe('evaluateAddressSimilarityResult', () => {
+    const templates = {
+      failed: (percent: number) => ({ resultComment: `failed ${percent}` }),
+      matched: (percent: number) => ({
+        resultComment: `matched ${percent}`,
+        resultStatus: 'PASSED' as const,
+      }),
+    } as unknown as Parameters<typeof evaluateAddressSimilarityResult>[2];
+
+    it('passes an accredited highway address that differs from the event only in format', () => {
+      const event = stubAddress({
+        city: 'Vila Inventada',
+        number: 'S/N',
+        street: 'BR 123, Km 45,6',
+      });
+      const accredited = stubAddress({
+        city: 'Vila Inventada',
+        number: '0',
+        street: 'Rodovia BR-123',
+      });
+
+      expect(
+        evaluateAddressSimilarityResult(event, accredited, templates)
+          .resultStatus,
+      ).toBe('PASSED');
+    });
+
+    it('fails when the accredited address has a different non-zero street number', () => {
+      const event = stubAddress({
+        city: 'Vila Inventada',
+        number: '10',
+        street: 'BR 123, Km 45,6',
+      });
+      const accredited = stubAddress({
+        city: 'Vila Inventada',
+        number: '20',
+        street: 'Rodovia BR-123',
+      });
+
+      expect(
+        evaluateAddressSimilarityResult(event, accredited, templates)
+          .resultStatus,
+      ).toBe('FAILED');
     });
   });
 });
