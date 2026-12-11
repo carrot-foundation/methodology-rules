@@ -105,18 +105,19 @@ export const signRequest = async (
 
 const sendRuleResults = async (
   ruleOutput: RuleOutput,
-  signal?: AbortSignal,
+  getAttemptBudgetMs: () => number,
 ): Promise<ReportFailure | undefined> => {
   const request = await signRequest({
     body: mapRuleOutputToPostProcessInput(ruleOutput),
     method: 'POST',
     url: new URL(ruleOutput.responseUrl),
   });
+  const signal = AbortSignal.timeout(getAttemptBudgetMs());
 
   try {
     const response = await fetch(ruleOutput.responseUrl, {
       ...request,
-      ...(signal && { signal }),
+      signal,
     });
 
     if (response.ok) {
@@ -133,8 +134,12 @@ const sendRuleResults = async (
       status: response.status,
     };
   } catch (error) {
-    // fetch rejects with a TypeError on a network error
-    return { error, retryable: error instanceof TypeError };
+    return {
+      error,
+      retryable:
+        error instanceof TypeError ||
+        (signal.aborted && error === signal.reason),
+    };
   }
 };
 
@@ -146,25 +151,32 @@ export const reportRuleResults = async (
 
   try {
     for (let attempt = 1; ; attempt += 1) {
-      const failure = await sendRuleResults(
-        ruleOutput,
-        attempt === 1
-          ? undefined
-          : AbortSignal.timeout(
-              Math.max(
-                0,
-                context.getRemainingTimeInMillis() - REPORT_ABORT_RESERVE_MS,
-              ),
-            ),
-      );
+      const attemptsLeft = MAX_REPORT_ATTEMPTS - attempt + 1;
+      const delayMs =
+        attemptsLeft > 1
+          ? randomInt(BASE_REPORT_RETRY_DELAY_MS * 2 ** (attempt - 1))
+          : 0;
+      const failure = await sendRuleResults(ruleOutput, () => {
+        const remainingMs = context.getRemainingTimeInMillis();
+        const callbackTimeMs = Math.max(
+          0,
+          remainingMs - REPORT_ABORT_RESERVE_MS,
+        );
+        const retryWindowMs = remainingMs - REPORT_TIME_MARGIN_MS - delayMs;
+        // Protect the next retry without reducing a healthy callback to a near-zero budget.
+        const timeToShareMs = Math.min(
+          callbackTimeMs,
+          Math.max(callbackTimeMs / 2, retryWindowMs),
+        );
+
+        return attemptsLeft === 1
+          ? callbackTimeMs
+          : Math.ceil(timeToShareMs / attemptsLeft);
+      });
 
       if (failure === undefined) {
         return;
       }
-
-      const delayMs = randomInt(
-        BASE_REPORT_RETRY_DELAY_MS * 2 ** (attempt - 1),
-      );
 
       if (
         !failure.retryable ||

@@ -1,3 +1,4 @@
+import { provideSmaugApiCredentials } from '@carrot-fndn/shared/aws-http';
 import { logger } from '@carrot-fndn/shared/helpers';
 import {
   RuleFindingSchema,
@@ -355,7 +356,9 @@ describe('reportRuleResults', () => {
         ...headers,
       },
       method: 'POST',
+      signal: expect.any(AbortSignal),
     });
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('should throw error when ruleOutput is not valid', async () => {
@@ -455,6 +458,136 @@ describe('reportRuleResults', () => {
       vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
     });
 
+    describe('when a callback attempt can time out', () => {
+      let deadline: number;
+      let remainingOnAbort: number;
+
+      beforeEach(() => {
+        vi.spyOn(AbortSignal, 'timeout').mockImplementation((duration) => {
+          const controller = new AbortController();
+
+          setTimeout(() => {
+            controller.abort(
+              new DOMException('Callback timed out', 'TimeoutError'),
+            );
+          }, duration);
+
+          return controller.signal;
+        });
+      });
+
+      const stallUntilAborted: typeof fetch = (_url, request) =>
+        new Promise((_resolve, reject) => {
+          const signal = request?.signal;
+          const deadlineTimer = setTimeout(
+            () => reject(new Error('Lambda deadline reached')),
+            deadline - Date.now(),
+          );
+
+          signal?.addEventListener(
+            'abort',
+            () => {
+              clearTimeout(deadlineTimer);
+              remainingOnAbort = deadline - Date.now();
+
+              const reason: unknown = signal.reason;
+
+              reject(
+                reason instanceof Error ? reason : new Error(String(reason)),
+              );
+            },
+            { once: true },
+          );
+        });
+
+      it.each([
+        [12_000, 999],
+        [6000, 500],
+        [5500, 0],
+        [6001, 200],
+      ])(
+        'should retry a stalled first callback with %i ms remaining and %i ms backoff',
+        async (remainingMs, backoffMs) => {
+          deadline = Date.now() + remainingMs;
+          vi.mocked(randomInt).mockImplementationOnce(() => backoffMs);
+          const fetchSpy = vi
+            .spyOn(globalThis, 'fetch')
+            .mockImplementationOnce(stallUntilAborted)
+            .mockResolvedValue(new Response());
+
+          const report = reportRuleResults(stubReportableRuleOutput(), {
+            getRemainingTimeInMillis: () => deadline - Date.now(),
+          });
+
+          await Promise.all([
+            expect(report).resolves.toBeUndefined(),
+            vi.advanceTimersByTimeAsync(remainingMs),
+          ]);
+
+          expect(fetchSpy).toHaveBeenCalledTimes(2);
+        },
+      );
+
+      it.each([0, 600])(
+        'should accept a fast first callback after signing takes %i ms',
+        async (signingDelayMs) => {
+          deadline = Date.now() + 6001;
+          vi.mocked(randomInt).mockImplementationOnce(() => 999);
+          vi.mocked(provideSmaugApiCredentials).mockReturnValueOnce(
+            () =>
+              new Promise((resolve) => {
+                setTimeout(
+                  () => resolve(provideStubSmaugCredentials()),
+                  signingDelayMs,
+                );
+              }),
+          );
+          const fetchSpy = vi
+            .spyOn(globalThis, 'fetch')
+            .mockImplementation(async (url, request) => {
+              request?.signal?.throwIfAborted();
+
+              return Promise.race([
+                stallUntilAborted(url, request),
+                new Promise<Response>((resolve) => {
+                  setTimeout(() => resolve(new Response()), 20);
+                }),
+              ]);
+            });
+
+          const report = reportRuleResults(stubReportableRuleOutput(), {
+            getRemainingTimeInMillis: () => deadline - Date.now(),
+          });
+
+          await Promise.all([
+            expect(report).resolves.toBeUndefined(),
+            vi.advanceTimersByTimeAsync(signingDelayMs + 20),
+          ]);
+
+          expect(fetchSpy).toHaveBeenCalledOnce();
+        },
+      );
+
+      it('should preserve the deadline reserve when every attempt stalls', async () => {
+        deadline = Date.now() + 60_000;
+        const fetchSpy = vi
+          .spyOn(globalThis, 'fetch')
+          .mockImplementation(stallUntilAborted);
+
+        const report = reportRuleResults(stubReportableRuleOutput(), {
+          getRemainingTimeInMillis: () => deadline - Date.now(),
+        });
+
+        await Promise.all([
+          expect(report).rejects.toHaveProperty('name', 'TimeoutError'),
+          vi.advanceTimersByTimeAsync(60_000),
+        ]);
+
+        expect(fetchSpy).toHaveBeenCalledTimes(4);
+        expect(remainingOnAbort).toBe(3000);
+      });
+    });
+
     it.each([408, 425, 429, 500, 502, 503, 504])(
       'should retry on %i and then succeed',
       async (status) => {
@@ -543,8 +676,7 @@ describe('reportRuleResults', () => {
       );
     });
 
-    it('should bound a retry so it fails before the Lambda deadline', async () => {
-      const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
+    it('should not retry a timeout unrelated to the callback budget', async () => {
       const timeout = new DOMException(
         'The operation timed out',
         'TimeoutError',
@@ -567,16 +699,13 @@ describe('reportRuleResults', () => {
       ]);
 
       expect(fetchSpy).toHaveBeenCalledTimes(2);
-      expect(fetchSpy.mock.calls[0]?.[1]?.signal).toBeUndefined();
-      expect(fetchSpy.mock.calls[1]?.[1]?.signal).toBeInstanceOf(AbortSignal);
-      expect(timeoutSpy).toHaveBeenCalledWith(17_000);
       expect(logger.error).toHaveBeenCalledWith(
         timeout,
         'Failed to report rule results',
       );
     });
 
-    it('should abort a retry at once when the deadline reserve is already spent', async () => {
+    it('should schedule a zero-delay abort when the deadline reserve is already spent', async () => {
       const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
 
       vi.spyOn(globalThis, 'fetch')
@@ -586,6 +715,7 @@ describe('reportRuleResults', () => {
       const report = reportRuleResults(stubReportableRuleOutput(), {
         getRemainingTimeInMillis: vi
           .fn()
+          .mockReturnValueOnce(60_000)
           .mockReturnValueOnce(60_000)
           .mockReturnValue(1000),
       });
@@ -631,6 +761,7 @@ describe('reportRuleResults', () => {
     it('should stop retrying when the remaining time leaves no margin', async () => {
       const getRemainingTimeInMillis = vi
         .fn()
+        .mockReturnValueOnce(60_000)
         .mockReturnValueOnce(60_000)
         .mockReturnValue(4999);
 
