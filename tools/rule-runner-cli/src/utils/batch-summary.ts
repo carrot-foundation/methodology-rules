@@ -16,30 +16,73 @@ interface ReasonCodeBreakdown {
   count: number;
 }
 
+const readCodes = (reasons: unknown): string[] =>
+  Array.isArray(reasons)
+    ? (reasons as unknown[]).flatMap((reason) =>
+        typeof reason === 'object' &&
+        reason !== null &&
+        'code' in reason &&
+        typeof reason.code === 'string'
+          ? [reason.code]
+          : [],
+      )
+    : [];
+
+// Dual-format rules can emit a catalog code for a more detailed legacy reason.
+// Keep this matching in sync with scripts/export-tsv.sh.
+const legacyFindingCodes = (code: string): string[] => {
+  const manifestCode = code
+    .replaceAll(/^BLANK_FIELD_.*/gu, 'BLANK_FIELD')
+    .replaceAll(/^LOW_CONFIDENCE_.*/gu, 'LOW_CONFIDENCE_FIELD');
+
+  const aliases = [
+    code,
+    `document-manifest-data.CROSS_VALIDATION.${code}`,
+    `document-manifest-data.DOCUMENT_EXTRACTION.${manifestCode}`,
+  ];
+
+  if (code.startsWith('PRIVACY_')) {
+    const key = code.replaceAll(/^PRIVACY_|_MISMATCH$/gu, '');
+    const prefix = 'privacy-flags.REVIEW_REQUIRED.';
+
+    aliases.push(`${prefix}${key}`);
+
+    if (key === 'EVENT_IS_PUBLIC') {
+      aliases.push(`${prefix}ACTOR_IS_PUBLIC`);
+    }
+
+    if (key === 'ACTOR_PRESERVE_SENSITIVE_DATA') {
+      aliases.push(`${prefix}EVENT_PRESERVE_SENSITIVE_DATA`);
+    }
+  }
+
+  return aliases;
+};
+
 export const buildReasonCodeBreakdown = (
   results: RuleResultEntry[],
   field: 'failReasons' | 'reviewReasons',
 ): ReasonCodeBreakdown[] => {
   const codeCounts = new Map<string, number>();
+  const findingStatus = field === 'failReasons' ? 'FAILED' : 'REVIEW_REQUIRED';
 
   for (const result of results) {
-    const reasons = result.resultContent?.[field];
+    const { resultContent, resultStatus } = result;
+    const failures = readCodes(resultContent?.['failReasons']);
+    const reviews = readCodes(resultContent?.['reviewReasons']);
+    const codes = field === 'failReasons' ? failures : reviews;
 
-    if (!Array.isArray(reasons)) {
-      continue;
+    if (resultStatus === findingStatus) {
+      const legacyCodes = new Set(
+        [...failures, ...reviews].flatMap((code) => legacyFindingCodes(code)),
+      );
+      const findings = new Set(readCodes(resultContent?.['findings']));
+
+      codes.push(...[...findings].filter((code) => !legacyCodes.has(code)));
     }
 
-    for (const reason of reasons as unknown[]) {
-      if (
-        typeof reason === 'object' &&
-        reason !== null &&
-        'code' in reason &&
-        typeof (reason as { code: unknown }).code === 'string'
-      ) {
-        const code = (reason as { code: string }).code;
-
-        codeCounts.set(code, (codeCounts.get(code) ?? 0) + 1);
-      }
+    for (const code of codes) {
+      codeCounts.set(code, (codeCounts.get(code) ?? 0) + 1);
     }
   }
 

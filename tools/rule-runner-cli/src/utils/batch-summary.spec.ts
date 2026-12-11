@@ -16,6 +16,94 @@ const mockMkdir = mkdir as vi.MockedFunction<typeof mkdir>;
 const mockWriteFile = writeFile as vi.MockedFunction<typeof writeFile>;
 
 describe('buildReasonCodeBreakdown', () => {
+  it('should count findings once per result under the matching status', () => {
+    const findings = [
+      { code: 'synthetic.RESULT.FAILURE', defaultOwner: 'CARROT' },
+      { code: 'synthetic.RESULT.FAILURE', defaultOwner: 'CARROT' },
+    ];
+    const results = [
+      { resultContent: { findings }, resultStatus: 'FAILED' },
+      { resultContent: { findings }, resultStatus: 'FAILED' },
+      { resultContent: { findings }, resultStatus: 'PASSED' },
+    ];
+
+    expect(buildReasonCodeBreakdown(results, 'failReasons')).toStrictEqual([
+      { code: 'synthetic.RESULT.FAILURE', count: 2 },
+    ]);
+    expect(buildReasonCodeBreakdown(results, 'reviewReasons')).toStrictEqual(
+      [],
+    );
+  });
+
+  it('should keep legacy reasons and append only distinct findings', () => {
+    const results = [
+      {
+        resultContent: {
+          failReasons: [{ code: 'MTR_NUMBER_NOT_IN_CDF' }],
+          findings: [
+            {
+              code: 'document-manifest-data.CROSS_VALIDATION.MTR_NUMBER_NOT_IN_CDF',
+              defaultOwner: 'INTEGRATOR',
+            },
+            {
+              code: 'document-manifest-data.DOCUMENT_EXTRACTION.BLANK_FIELD',
+              defaultOwner: 'RECYCLER',
+            },
+            { code: 'BLANK_FIELD_RECEIVING_DATE', defaultOwner: 'RECYCLER' },
+            {
+              code: 'document-manifest-data.RESULT.MISSING_EVENT',
+              defaultOwner: 'INTEGRATOR',
+            },
+          ],
+          reviewReasons: [{ code: 'BLANK_FIELD_RECEIVING_DATE' }],
+        },
+        resultStatus: 'FAILED',
+      },
+    ];
+
+    expect(buildReasonCodeBreakdown(results, 'failReasons')).toStrictEqual([
+      { code: 'MTR_NUMBER_NOT_IN_CDF', count: 1 },
+      { code: 'document-manifest-data.RESULT.MISSING_EVENT', count: 1 },
+    ]);
+    expect(buildReasonCodeBreakdown(results, 'reviewReasons')).toStrictEqual([
+      { code: 'BLANK_FIELD_RECEIVING_DATE', count: 1 },
+    ]);
+  });
+
+  it('should count unmatched review findings alongside legacy privacy reasons', () => {
+    const results = [
+      {
+        resultContent: {
+          findings: [
+            {
+              code: 'privacy-flags.REVIEW_REQUIRED.ACTOR_IS_PUBLIC',
+              defaultOwner: 'INTEGRATOR',
+            },
+            {
+              code: 'privacy-flags.REVIEW_REQUIRED.EVENT_PRESERVE_SENSITIVE_DATA',
+              defaultOwner: 'INTEGRATOR',
+            },
+            {
+              code: 'synthetic.RESULT.REVIEW',
+              defaultOwner: 'CARROT',
+            },
+          ],
+          reviewReasons: [
+            { code: 'PRIVACY_EVENT_IS_PUBLIC_MISMATCH' },
+            { code: 'PRIVACY_ACTOR_PRESERVE_SENSITIVE_DATA' },
+          ],
+        },
+        resultStatus: 'REVIEW_REQUIRED',
+      },
+    ];
+
+    expect(buildReasonCodeBreakdown(results, 'reviewReasons')).toStrictEqual([
+      { code: 'PRIVACY_EVENT_IS_PUBLIC_MISMATCH', count: 1 },
+      { code: 'PRIVACY_ACTOR_PRESERVE_SENSITIVE_DATA', count: 1 },
+      { code: 'synthetic.RESULT.REVIEW', count: 1 },
+    ]);
+  });
+
   it('should count reason codes from resultContent', () => {
     const results = [
       {
