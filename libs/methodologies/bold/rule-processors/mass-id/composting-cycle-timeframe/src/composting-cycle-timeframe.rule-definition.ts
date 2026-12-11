@@ -12,5 +12,5 @@ export const ruleDefinition = {
   ],
   name: 'Composting Cycle Timeframe',
   slug: 'composting-cycle-timeframe',
-  version: '1.1.0',
+  version: '1.1.1',
 } as const satisfies BaseRuleDefinition;

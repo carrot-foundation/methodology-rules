@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2 (2026-12-11)
+
+- fix(rule): evaluate every geolocation event (#561)
+
 ## 1.2.1 (2026-12-10)
 
 - fix(rule): pass geolocation when event has no coordinates and address matches textually
