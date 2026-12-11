@@ -502,9 +502,8 @@ describe('reportRuleResults', () => {
 
       it.each([
         [12_000, 999],
-        [6000, 500],
-        [5500, 0],
-        [6001, 200],
+        [7500, 500],
+        [7501, 500],
       ])(
         'should retry a stalled first callback with %i ms remaining and %i ms backoff',
         async (remainingMs, backoffMs) => {
@@ -528,11 +527,25 @@ describe('reportRuleResults', () => {
         },
       );
 
-      it.each([0, 600])(
-        'should accept a fast first callback after signing takes %i ms',
-        async (signingDelayMs) => {
-          deadline = Date.now() + 6001;
-          vi.mocked(randomInt).mockImplementationOnce(() => 999);
+      it.each([
+        { backoffMs: 0, remainingMs: 5500, responseMs: 500, signingDelayMs: 0 },
+        {
+          backoffMs: 999,
+          remainingMs: 6001,
+          responseMs: 20,
+          signingDelayMs: 0,
+        },
+        {
+          backoffMs: 999,
+          remainingMs: 9000,
+          responseMs: 20,
+          signingDelayMs: 2200,
+        },
+      ])(
+        'should accept a $responseMs ms first callback with $remainingMs ms remaining and $signingDelayMs ms signing',
+        async ({ backoffMs, remainingMs, responseMs, signingDelayMs }) => {
+          deadline = Date.now() + remainingMs;
+          vi.mocked(randomInt).mockImplementationOnce(() => backoffMs);
           vi.mocked(provideSmaugApiCredentials).mockReturnValueOnce(
             () =>
               new Promise((resolve) => {
@@ -550,7 +563,7 @@ describe('reportRuleResults', () => {
               return Promise.race([
                 stallUntilAborted(url, request),
                 new Promise<Response>((resolve) => {
-                  setTimeout(() => resolve(new Response()), 20);
+                  setTimeout(() => resolve(new Response()), responseMs);
                 }),
               ]);
             });
@@ -561,7 +574,7 @@ describe('reportRuleResults', () => {
 
           await Promise.all([
             expect(report).resolves.toBeUndefined(),
-            vi.advanceTimersByTimeAsync(signingDelayMs + 20),
+            vi.advanceTimersByTimeAsync(remainingMs),
           ]);
 
           expect(fetchSpy).toHaveBeenCalledOnce();

@@ -37,6 +37,7 @@ const BASE_REPORT_RETRY_DELAY_MS = 1000;
 const REPORT_TIME_MARGIN_MS = 5000;
 // leaves room for the failure log and Sentry's 2 s flush before the Lambda deadline
 const REPORT_ABORT_RESERVE_MS = 3000;
+const MIN_REPORT_ATTEMPT_MS = REPORT_TIME_MARGIN_MS - REPORT_ABORT_RESERVE_MS;
 
 interface ReportFailure {
   error: unknown;
@@ -163,15 +164,17 @@ export const reportRuleResults = async (
           remainingMs - REPORT_ABORT_RESERVE_MS,
         );
         const retryWindowMs = remainingMs - REPORT_TIME_MARGIN_MS - delayMs;
-        // Protect the next retry without reducing a healthy callback to a near-zero budget.
-        const timeToShareMs = Math.min(
-          callbackTimeMs,
-          Math.max(callbackTimeMs / 2, retryWindowMs),
-        );
 
-        return attemptsLeft === 1
-          ? callbackTimeMs
-          : Math.ceil(timeToShareMs / attemptsLeft);
+        // Only reserve a retry when this attempt can use the same minimum transport
+        // window that the retry gate guarantees for the next attempt.
+        if (attemptsLeft === 1 || retryWindowMs < MIN_REPORT_ATTEMPT_MS) {
+          return callbackTimeMs;
+        }
+
+        return Math.max(
+          MIN_REPORT_ATTEMPT_MS,
+          Math.ceil(retryWindowMs / attemptsLeft),
+        );
       });
 
       if (failure === undefined) {
