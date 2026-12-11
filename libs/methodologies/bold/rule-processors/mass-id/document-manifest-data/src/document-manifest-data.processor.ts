@@ -1,5 +1,8 @@
 import type { EvaluateResultOutput } from '@carrot-fndn/shared/rule/standard-data-processor';
-import type { RuleInput } from '@carrot-fndn/shared/rule/types';
+import type {
+  RuleExecutionContext,
+  RuleInput,
+} from '@carrot-fndn/shared/rule/types';
 
 import {
   getOrDefault,
@@ -140,6 +143,7 @@ export class DocumentManifestDataProcessor extends RuleStandardDataProcessor<
 
   protected override async evaluateResult(
     ruleSubject: RuleSubject,
+    execution?: RuleExecutionContext,
   ): Promise<EvaluateResultOutput> {
     if (!isNonEmptyArray(ruleSubject.documentManifestEvents)) {
       return {
@@ -184,6 +188,7 @@ export class DocumentManifestDataProcessor extends RuleStandardDataProcessor<
 
     const crossValidationResult = await crossValidateWithTextract({
       attachmentInfos: ruleSubject.attachmentInfos,
+      deadlineMs: execution?.textractDeadlineMs,
       documentManifestEvents: ruleSubject.documentManifestEvents,
       dropOffEvent: ruleSubject.dropOffEvent,
       haulerEvent: ruleSubject.haulerEvent,

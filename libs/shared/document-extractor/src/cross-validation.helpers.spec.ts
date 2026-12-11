@@ -472,8 +472,24 @@ describe('crossValidateAttachments', () => {
       },
     ];
 
-    const result = await crossValidateAttachments(inputs, config, extractor);
+    const deadlineMs = 10_000;
+    const result = await crossValidateAttachments(
+      inputs,
+      config,
+      extractor,
+      deadlineMs,
+    );
 
+    expect(extractor.extract).toHaveBeenNthCalledWith(
+      1,
+      { deadlineMs, s3Bucket: 'test-bucket', s3Key: 'test-key-att-1' },
+      expect.objectContaining({ documentType: 'recyclingManifest' }),
+    );
+    expect(extractor.extract).toHaveBeenNthCalledWith(
+      2,
+      { deadlineMs, s3Bucket: 'test-bucket', s3Key: 'test-key-att-2' },
+      expect.objectContaining({ documentType: 'transportManifest' }),
+    );
     expect(extractor.extract).toHaveBeenCalledTimes(2);
     expect(result.failMessages).toEqual(['Error from first']);
     expect(result.extractionMetadata['att-1']).toBeDefined();

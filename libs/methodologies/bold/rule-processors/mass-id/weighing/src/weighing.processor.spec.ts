@@ -1,5 +1,11 @@
+import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  DetectDocumentTextCommand,
+  TextractClient,
+} from '@aws-sdk/client-textract';
 import { spyOnDocumentQueryServiceLoad } from '@carrot-fndn/shared/methodologies/bold/io-helpers';
 import {
+  createBoldStubsForMassIDProcessor,
   createRuleTestFixture,
   expectRuleFindings,
   expectRuleOutput,
@@ -11,10 +17,16 @@ import {
   BoldAttributeName,
   BoldDocumentEventName,
 } from '@carrot-fndn/shared/methodologies/bold/types';
-import { stubRuleInput } from '@carrot-fndn/shared/testing';
+import * as ruleResult from '@carrot-fndn/shared/rule/result';
+import { stubContext, stubRuleInput } from '@carrot-fndn/shared/testing';
+import { sdkStreamMixin } from '@smithy/util-stream';
+import { mockClient } from 'aws-sdk-client-mock';
+import { Readable } from 'node:stream';
+import { PDFDocument } from 'pdf-lib';
 
 import * as scaleTicketVerification from './scale-ticket-verification/scale-ticket-verification.helpers';
 import { WEIGHING_FINDINGS } from './weighing.findings';
+import { weighingLambda } from './weighing.lambda';
 import { WeighingProcessor } from './weighing.processor';
 import {
   weighingErrorTestCases,
@@ -182,6 +194,88 @@ describe('WeighingProcessor', () => {
         },
       ],
     });
+  });
+
+  it('should reject the Lambda without reporting a finding when a Textract page misses the deadline', async () => {
+    verifyScaleTicketNetWeightSpy.mockRestore();
+
+    const testCase = findTestCase(
+      weighingTestCases,
+      `The "${WEIGHING}" event has a "${BoldAttachmentLabel.WEIGHING_TICKET}" that is still verified despite a scale ticket exception`,
+    );
+    const {
+      massIDAuditDocument,
+      massIDDocument,
+      participantsAccreditationDocuments,
+    } = createBoldStubsForMassIDProcessor({
+      accreditationDocuments: testCase.accreditationDocuments,
+      massIDActorParticipants: testCase.massIDActorParticipants,
+      massIDDocumentsParams: {
+        externalEventsMap: testCase.massIDDocumentEvents,
+      },
+    });
+
+    spyOnDocumentQueryServiceLoad(massIDAuditDocument, [
+      massIDDocument,
+      massIDAuditDocument,
+      ...participantsAccreditationDocuments.values(),
+    ]);
+
+    const pdf = await PDFDocument.create();
+
+    pdf.addPage();
+    pdf.addPage();
+
+    const pdfBytes = await pdf.save();
+    const textract = mockClient(TextractClient);
+    const s3 = mockClient(S3Client);
+    const report = vi
+      .spyOn(ruleResult, 'reportRuleResults')
+      .mockResolvedValue(undefined);
+
+    const slowPage = Promise.withResolvers<{ Blocks: [] }>();
+    const slowPageTimer = setTimeout(
+      () => slowPage.resolve({ Blocks: [] }),
+      2500,
+    );
+
+    try {
+      s3.on(GetObjectCommand).resolves({
+        Body: sdkStreamMixin(Readable.from([Buffer.from(pdfBytes)])),
+      });
+      textract
+        .on(DetectDocumentTextCommand)
+        .rejectsOnce(
+          Object.assign(new Error('Split fixture PDF'), {
+            name: 'UnsupportedDocumentException',
+          }),
+        )
+        .rejectsOnce(
+          Object.assign(new Error('Unreadable fixture page'), {
+            name: 'BadDocumentException',
+          }),
+        )
+        .callsFake(() => slowPage.promise);
+
+      await expect(
+        weighingLambda(
+          stubRuleInput({ documentId: massIDAuditDocument.id }),
+          { ...stubContext(), getRemainingTimeInMillis: () => 6000 },
+          () => {},
+        ),
+      ).rejects.toThrow('Textract extraction deadline exceeded');
+      expect(report).not.toHaveBeenCalled();
+      expect(textract.calls()).toHaveLength(3);
+      expect(textract.call(2).args.at(1)).toEqual({
+        abortSignal: expect.objectContaining({ aborted: true }),
+      });
+    } finally {
+      clearTimeout(slowPageTimer);
+      slowPage.resolve({ Blocks: [] });
+      textract.restore();
+      s3.restore();
+      report.mockRestore();
+    }
   });
 
   describe('WeighingProcessorErrors', () => {

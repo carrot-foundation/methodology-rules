@@ -74,6 +74,7 @@ const processInput = async <
   config: CrossValidationConfig<TEventData, TExtractedData, TCrossValidation>,
   extractor: DocumentExtractorService,
   result: CrossValidationResult,
+  deadlineMs?: number,
 ): Promise<void> => {
   const { attachmentInfo, eventData } = input;
 
@@ -93,7 +94,11 @@ const processInput = async <
     }
 
     const extractionResult = await extractor.extract<TExtractedData>(
-      { s3Bucket: attachmentInfo.s3Bucket, s3Key: attachmentInfo.s3Key },
+      {
+        ...(deadlineMs !== undefined && { deadlineMs }),
+        s3Bucket: attachmentInfo.s3Bucket,
+        s3Key: attachmentInfo.s3Key,
+      },
       extractorConfig,
     );
 
@@ -169,6 +174,7 @@ export const crossValidateAttachments = async <
   inputs: CrossValidationInput<TEventData>[],
   config: CrossValidationConfig<TEventData, TExtractedData, TCrossValidation>,
   extractor: DocumentExtractorService,
+  deadlineMs?: number,
 ): Promise<CrossValidationResult> => {
   const result: CrossValidationResult = {
     crossValidation: {},
@@ -182,7 +188,7 @@ export const crossValidateAttachments = async <
   };
 
   for (const input of inputs) {
-    await processInput(input, config, extractor, result);
+    await processInput(input, config, extractor, result, deadlineMs);
   }
 
   return result;

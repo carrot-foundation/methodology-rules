@@ -1,4 +1,7 @@
-import type { RuleOutput } from '@carrot-fndn/shared/rule/types';
+import type {
+  RuleExecutionContext,
+  RuleOutput,
+} from '@carrot-fndn/shared/rule/types';
 
 import {
   DocumentQueryService,
@@ -133,14 +136,17 @@ describe('DocumentManifestDataProcessor', () => {
     ).toThrow('Invalid documentManifestType "INVALID"');
   });
 
-  const processTestCase = async ({
-    crossValidationFailReasons: failReasons = [],
-    crossValidationObservations: observations = [],
-    crossValidationPassMessages: passMessages = [],
-    crossValidationReviewReasons: reviewReasons = [],
-    documentManifestType,
-    events,
-  }: DocumentManifestDataTestCase): Promise<{
+  const processTestCase = async (
+    {
+      crossValidationFailReasons: failReasons = [],
+      crossValidationObservations: observations = [],
+      crossValidationPassMessages: passMessages = [],
+      crossValidationReviewReasons: reviewReasons = [],
+      documentManifestType,
+      events,
+    }: DocumentManifestDataTestCase,
+    execution?: RuleExecutionContext,
+  ): Promise<{
     ruleInput: ReturnType<typeof stubRuleInput>;
     ruleOutput: RuleOutput;
   }> => {
@@ -166,7 +172,7 @@ describe('DocumentManifestDataProcessor', () => {
 
     const ruleOutput = await new DocumentManifestDataProcessor({
       documentManifestType,
-    }).process(ruleInput);
+    }).process(ruleInput, execution);
 
     return { ruleInput, ruleOutput };
   };
@@ -324,6 +330,20 @@ describe('DocumentManifestDataProcessor', () => {
       ).toEqual(expectedAttachments > 0 ? ['CDF'] : []);
     },
   );
+
+  it('should forward the invocation deadline to Textract cross-validation', async () => {
+    const testCase = findTestCase(
+      crossValidationTestCases,
+      'Cross-validation passes with an observation',
+    );
+    const deadlineMs = 10_000;
+
+    await processTestCase(testCase, { textractDeadlineMs: deadlineMs });
+
+    expect(crossValidateWithTextractMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ deadlineMs }),
+    );
+  });
 
   it('should return the extraction failure finding when the document extraction fails', async () => {
     const { ruleOutput } = await processTestCase(

@@ -14,6 +14,9 @@ import { RuleInputSchema } from '@carrot-fndn/shared/rule/types';
 import { AWSLambda, setTags } from '@sentry/serverless';
 import { randomUUID } from 'node:crypto';
 
+// Leave time for the audit callback, including its own abort reserve.
+const TEXTRACT_CALLBACK_RESERVE_MS = 5000;
+
 const mapEventToRuleInput = (event: MethodologyRuleEvent): RuleInput =>
   RuleInputSchema.parse(event);
 
@@ -72,7 +75,12 @@ export const wrapRuleIntoLambdaHandler = (
 
       const attemptId = randomUUID();
       const startedAt = new Date().toISOString();
-      const evaluatedOutput = await rule.process(ruleInput);
+      const evaluatedOutput = await rule.process(ruleInput, {
+        textractDeadlineMs:
+          Date.now() +
+          context.getRemainingTimeInMillis() -
+          TEXTRACT_CALLBACK_RESERVE_MS,
+      });
       const finishedAt = new Date().toISOString();
       const ruleOutput: RuleOutput = {
         ...evaluatedOutput,

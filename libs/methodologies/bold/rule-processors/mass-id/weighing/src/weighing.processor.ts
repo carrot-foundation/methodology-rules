@@ -39,6 +39,7 @@ import {
   type RenderedRuleFinding,
 } from '@carrot-fndn/shared/rule/result';
 import {
+  type RuleExecutionContext,
   type RuleInput,
   type RuleOutput,
 } from '@carrot-fndn/shared/rule/types';
@@ -79,7 +80,10 @@ interface DocumentPair {
 export class WeighingProcessor extends RuleDataProcessor {
   protected readonly processorErrors = new WeighingProcessorErrors();
 
-  async process(ruleInput: RuleInput): Promise<RuleOutput> {
+  async process(
+    ruleInput: RuleInput,
+    execution?: RuleExecutionContext,
+  ): Promise<RuleOutput> {
     try {
       const documentQuery = await this.generateDocumentQuery(ruleInput);
       const documentPair = await this.collectDocuments(documentQuery);
@@ -92,7 +96,10 @@ export class WeighingProcessor extends RuleDataProcessor {
           'ERROR.INVALID_RULE_SUBJECT',
         ),
       });
-      const evaluationResult = await this.evaluateResult(ruleSubject);
+      const evaluationResult = await this.evaluateResult(
+        ruleSubject,
+        execution,
+      );
 
       return mapToRuleOutput(ruleInput, evaluationResult.resultStatus, {
         resultComment: evaluationResult.resultComment,
@@ -178,12 +185,15 @@ export class WeighingProcessor extends RuleDataProcessor {
     return passMessage;
   }
 
-  protected async evaluateResult({
-    massIDDocumentId,
-    recyclerAccreditationDocument,
-    wasteGeneratorParticipantId,
-    weighingEvents,
-  }: WeighingRuleSubject): Promise<EvaluateResultOutput> {
+  protected async evaluateResult(
+    {
+      massIDDocumentId,
+      recyclerAccreditationDocument,
+      wasteGeneratorParticipantId,
+      weighingEvents,
+    }: WeighingRuleSubject,
+    execution?: RuleExecutionContext,
+  ): Promise<EvaluateResultOutput> {
     const isTwoStepWeighingEvent = weighingEvents.length === 2;
 
     if (isTwoStepWeighingEvent) {
@@ -226,6 +236,7 @@ export class WeighingProcessor extends RuleDataProcessor {
     );
 
     const scaleTicketValidationResult = await this.validateScaleTicket({
+      deadlineMs: execution?.textractDeadlineMs,
       expectedNetWeight: weighingValues.eventValue,
       massIDDocumentId,
       scaleTicketConfig,
@@ -289,12 +300,14 @@ export class WeighingProcessor extends RuleDataProcessor {
   }
 
   protected async validateScaleTicket({
+    deadlineMs,
     expectedNetWeight,
     massIDDocumentId,
     scaleTicketConfig,
     scaleTicketException,
     weighingEvent,
   }: {
+    deadlineMs?: number | undefined;
     expectedNetWeight: number | undefined;
     massIDDocumentId: NonEmptyString;
     scaleTicketConfig: AdditionalVerification | undefined;
@@ -319,6 +332,7 @@ export class WeighingProcessor extends RuleDataProcessor {
     const textExtractorInput = this.buildScaleTicketTextExtractorInput(
       weighingEvent,
       massIDDocumentId,
+      deadlineMs,
     );
 
     const scaleTicketValidation = await verifyScaleTicketNetWeight({
@@ -348,6 +362,7 @@ export class WeighingProcessor extends RuleDataProcessor {
   private buildScaleTicketTextExtractorInput(
     weighingEvent: BoldDocumentEvent,
     massIDDocumentId: NonEmptyString,
+    deadlineMs?: number,
   ): TextExtractionInput | undefined {
     const scaleTicketAttachment = this.findScaleTicketAttachment(weighingEvent);
 
@@ -371,6 +386,7 @@ export class WeighingProcessor extends RuleDataProcessor {
     );
 
     const textExtractorInput: TextExtractionInput = {
+      ...(deadlineMs !== undefined && { deadlineMs }),
       s3Bucket: bucket,
       s3Key: key,
     };
