@@ -152,26 +152,32 @@ const toUtcStartOfDay = (isoDate: NonEmptyString): Date => {
   return new UTCDate(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
 };
 
-// Pure "within the 2-year window?" predicate. Callers MUST pass parseable
-// dates: `getGeneratorCarbonCharacterization` validates `analysisDate` and the
-// resolver validates `pickUpDate` (a malformed date is bucketed as `missing`,
-// not silently treated as in-window).
+// The analysis day and the second anniversary both belong to the window.
 export const isCarbonCharacterizationValid = (
   analysisDate: NonEmptyString,
   pickUpDate: NonEmptyString,
-): boolean =>
-  !isAfter(
-    toUtcStartOfDay(pickUpDate),
-    addYears(toUtcStartOfDay(analysisDate), 2),
+): boolean => {
+  const analysisDay = toUtcStartOfDay(analysisDate);
+  const pickUpDay = toUtcStartOfDay(pickUpDate);
+
+  return (
+    isValid(analysisDay) &&
+    isValid(pickUpDay) &&
+    !isAfter(analysisDay, pickUpDay) &&
+    !isAfter(pickUpDay, addYears(analysisDay, 2))
   );
+};
 
 export const getGeneratorCarbonCharacterization = (
   wasteGeneratorAccreditationDocument: BoldDocument | undefined,
   normalizedLocalWasteClassificationId: NonEmptyString | undefined,
+  pickUpDate: NonEmptyString | undefined,
 ): GeneratorCarbonCharacterization | undefined => {
   if (
     isNil(wasteGeneratorAccreditationDocument) ||
-    !isNonEmptyString(normalizedLocalWasteClassificationId)
+    !isNonEmptyString(normalizedLocalWasteClassificationId) ||
+    !isNonEmptyString(pickUpDate) ||
+    !isValid(parseISO(pickUpDate))
   ) {
     return undefined;
   }
@@ -213,7 +219,10 @@ export const getGeneratorCarbonCharacterization = (
       continue;
     }
 
-    if (!isValid(parseISO(analysisDate))) {
+    if (
+      !isValid(parseISO(analysisDate)) ||
+      !isCarbonCharacterizationValid(analysisDate, pickUpDate)
+    ) {
       continue;
     }
 

@@ -364,9 +364,11 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
   });
 
   describe('getGeneratorCarbonCharacterization', () => {
+    const pickUpDate = '2026-06-01';
+
     it('returns undefined when the accreditation document is undefined', () => {
       expect(
-        getGeneratorCarbonCharacterization(undefined, '20 01 99'),
+        getGeneratorCarbonCharacterization(undefined, '20 01 99', pickUpDate),
       ).toBeUndefined();
     });
 
@@ -378,7 +380,7 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
       ]);
 
       expect(
-        getGeneratorCarbonCharacterization(document, undefined),
+        getGeneratorCarbonCharacterization(document, undefined, pickUpDate),
       ).toBeUndefined();
     });
 
@@ -389,7 +391,7 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
       };
 
       expect(
-        getGeneratorCarbonCharacterization(document, '20 01 99'),
+        getGeneratorCarbonCharacterization(document, '20 01 99', pickUpDate),
       ).toBeUndefined();
     });
 
@@ -401,7 +403,7 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
       ]);
 
       expect(
-        getGeneratorCarbonCharacterization(document, '20 01 99'),
+        getGeneratorCarbonCharacterization(document, '20 01 99', pickUpDate),
       ).toBeUndefined();
     });
 
@@ -412,7 +414,7 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
       ]);
 
       expect(
-        getGeneratorCarbonCharacterization(document, '20 01 99'),
+        getGeneratorCarbonCharacterization(document, '20 01 99', pickUpDate),
       ).toBeUndefined();
     });
 
@@ -423,7 +425,7 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
       ]);
 
       expect(
-        getGeneratorCarbonCharacterization(document, '20 01 99'),
+        getGeneratorCarbonCharacterization(document, '20 01 99', pickUpDate),
       ).toBeUndefined();
     });
 
@@ -435,7 +437,9 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
         [MOISTURE_FRACTION, '0.65'],
       ]);
 
-      expect(getGeneratorCarbonCharacterization(document, '20 01 99')).toEqual({
+      expect(
+        getGeneratorCarbonCharacterization(document, '20 01 99', pickUpDate),
+      ).toEqual({
         analysisDate: '2026-05-01',
         carbonFraction: '0.12',
         moistureFraction: '0.65',
@@ -450,7 +454,7 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
       ]);
 
       expect(
-        getGeneratorCarbonCharacterization(document, '20 01 99'),
+        getGeneratorCarbonCharacterization(document, '20 01 99', pickUpDate),
       ).toBeUndefined();
     });
 
@@ -465,7 +469,7 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
         ]);
 
         expect(
-          getGeneratorCarbonCharacterization(document, '20 01 99'),
+          getGeneratorCarbonCharacterization(document, '20 01 99', pickUpDate),
         ).toBeUndefined();
       },
     );
@@ -481,7 +485,7 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
         ]);
 
         expect(
-          getGeneratorCarbonCharacterization(document, '20 01 99'),
+          getGeneratorCarbonCharacterization(document, '20 01 99', pickUpDate),
         ).toBeUndefined();
       },
     );
@@ -497,7 +501,7 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
         ]);
 
         expect(
-          getGeneratorCarbonCharacterization(document, '20 01 99'),
+          getGeneratorCarbonCharacterization(document, '20 01 99', pickUpDate),
         ).toBeUndefined();
       },
     );
@@ -510,7 +514,9 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
         [MOISTURE_FRACTION, '0.65'],
       ]);
 
-      expect(getGeneratorCarbonCharacterization(document, '20 01 99')).toEqual({
+      expect(
+        getGeneratorCarbonCharacterization(document, '20 01 99', pickUpDate),
+      ).toEqual({
         analysisDate: '2026-05-01',
         carbonFraction: '0.12',
         moistureFraction: '0.65',
@@ -524,7 +530,7 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
           [
             [LOCAL_WASTE_CLASSIFICATION_ID, '20 01 99'],
             [CARBON_FRACTION, '0.10'],
-            [CARBON_ANALYSIS_DATE, '2024-01-01'],
+            [CARBON_ANALYSIS_DATE, '2025-01-01'],
             [MOISTURE_FRACTION, '0.50'],
           ],
           [
@@ -547,7 +553,7 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
           [
             [LOCAL_WASTE_CLASSIFICATION_ID, '20 01 99'],
             [CARBON_FRACTION, '0.10'],
-            [CARBON_ANALYSIS_DATE, '2024-01-01'],
+            [CARBON_ANALYSIS_DATE, '2025-01-01'],
             [MOISTURE_FRACTION, '0.50'],
           ],
         ] as MetadataAttributeParameter[][],
@@ -560,7 +566,7 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
         );
 
         expect(
-          getGeneratorCarbonCharacterization(document, '20 01 99'),
+          getGeneratorCarbonCharacterization(document, '20 01 99', pickUpDate),
         ).toEqual({
           analysisDate: '2026-01-01',
           carbonFraction: '0.20',
