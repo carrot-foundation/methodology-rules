@@ -9,6 +9,7 @@ import {
   expectRuleFindings,
   findTestCase,
   stubBoldMassIDRecyclingManifestEvent,
+  stubBoldMassIDTransportManifestEvent,
   stubDocument,
   stubDocumentEventAttachment,
 } from '@carrot-fndn/shared/methodologies/bold/testing';
@@ -17,6 +18,7 @@ import {
   BoldDocumentEventName,
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import { stubRuleInput } from '@carrot-fndn/shared/testing';
+import { DocumentEventAttributeFormat } from '@carrot-fndn/shared/types';
 
 import { RESULT_COMMENTS } from './document-manifest-data.constants';
 import { crossValidateWithTextract } from './document-manifest-data.extractor';
@@ -77,6 +79,70 @@ describe('DocumentManifestDataProcessor', () => {
     mockBucketName = undefined;
     vi.useRealTimers();
   });
+
+  it.each([
+    ...[
+      '',
+      null,
+      'no date',
+      '2026-99-99T12:00:00Z',
+      '2026-02-29T12:00:00Z',
+      '2026-02-29',
+    ].map((value) => ({ status: 'FAILED', value })),
+    ...[
+      '2024-02-29',
+      '20240229',
+      '29/02/2024',
+      '29-02-2024',
+      '2024-02-29T12:00:00',
+      '2024-02-29T12:00Z',
+      '2024-02-29T12:00:00-0300',
+      '2024-02-29T12:00:00z',
+      '2024-02-29 12:00:00Z',
+    ].map((value) => ({ status: 'PASSED', value })),
+  ])(
+    'should return $status for declared issue date $value',
+    async ({ status, value }) => {
+      const { massIDDocument } = new BoldStubsBuilder()
+        .createMassIDDocuments({
+          externalEventsMap: {
+            [TRANSPORT_MANIFEST]: stubBoldMassIDTransportManifestEvent({
+              metadataAttributes: [
+                {
+                  format: DocumentEventAttributeFormat.DATE,
+                  name: BoldAttributeName.ISSUE_DATE,
+                  value,
+                },
+              ],
+            }),
+          },
+        })
+        .build();
+
+      documentLoaderService.mockResolvedValueOnce(massIDDocument);
+      const output = await new DocumentManifestDataProcessor({
+        documentManifestType: TRANSPORT_MANIFEST,
+      }).process(stubRuleInput());
+
+      const expectedFindings =
+        status === 'FAILED'
+          ? [
+              {
+                code: 'document-manifest-data.RESULT.INVALID_ISSUE_DATE_VALUE',
+                defaultOwner: 'INTEGRATOR',
+              },
+            ]
+          : [];
+
+      expect(output.resultStatus).toBe(status);
+      expect(output.resultContent?.['findings'] ?? []).toEqual(
+        expectedFindings,
+      );
+      expect(crossValidateWithTextractMock).toHaveBeenCalledTimes(
+        status === 'PASSED' ? 1 : 0,
+      );
+    },
+  );
 
   it.each(approvedIssueDateExceptionTestCases)(
     'should handle missing Issue Date with $scenario',

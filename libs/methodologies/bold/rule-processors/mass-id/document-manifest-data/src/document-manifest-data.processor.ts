@@ -62,6 +62,7 @@ import {
   type EventAttributeValueType,
   getAttachmentInfos,
   hasRecyclingManifestException,
+  isValidDeclaredIssueDate,
   type ManifestAttachments,
 } from './document-manifest-data.helpers';
 
@@ -599,6 +600,12 @@ export class DocumentManifestDataProcessor extends RuleStandardDataProcessor<
         DOCUMENT_MANIFEST_DATA_FINDINGS.render(
           'RESULT.INVALID_ISSUE_DATE_FORMAT',
           issueDateAttribute.format as string,
+        ),
+      );
+    } else if (!isValidDeclaredIssueDate(issueDateAttribute.value)) {
+      failures.push(
+        DOCUMENT_MANIFEST_DATA_FINDINGS.render(
+          'RESULT.INVALID_ISSUE_DATE_VALUE',
         ),
       );
     }
