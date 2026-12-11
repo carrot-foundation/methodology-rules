@@ -3,7 +3,10 @@ import { stubObject } from '@carrot-fndn/shared/testing';
 import { faker } from '@faker-js/faker';
 import { z } from 'zod';
 
-import { S3BucketRepository } from './s3-bucket.repository';
+import {
+  InvalidS3ObjectJsonError,
+  S3BucketRepository,
+} from './s3-bucket.repository';
 import {
   assertS3BucketTestData,
   stubS3BucketTestData,
@@ -111,7 +114,29 @@ describe('S3BucketRepository', () => {
         repository.readFromS3(faker.string.uuid(), (input: unknown) =>
           z.unknown().parse(input),
         ),
-      ).rejects.toThrow('"undefined" is not valid JSON');
+      ).rejects.toThrow('S3 did not return an object body');
+    });
+
+    it('identifies malformed JSON after the object body loads', async () => {
+      vi.spyOn(S3ClientMock, 'send').mockResolvedValueOnce({
+        Body: { transformToString: () => 'invalid json' },
+      } as never);
+
+      await expect(
+        repository.readFromS3('test-document', assertNumber),
+      ).rejects.toBeInstanceOf(InvalidS3ObjectJsonError);
+    });
+
+    it('propagates an error while reading the object body', async () => {
+      const error = new SyntaxError('Synthetic object body read failure');
+
+      vi.spyOn(S3ClientMock, 'send').mockResolvedValueOnce({
+        Body: { transformToString: () => Promise.reject(error) },
+      } as never);
+
+      await expect(
+        repository.readFromS3('test-document', assertNumber),
+      ).rejects.toBe(error);
     });
 
     it('should throw error if stored data is invalid', async () => {

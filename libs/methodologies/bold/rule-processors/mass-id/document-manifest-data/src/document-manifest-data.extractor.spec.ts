@@ -345,6 +345,7 @@ describe('crossValidateWithTextract', () => {
         documentNumber: { confidence: 'high', parsed: '123' },
         extractionConfidence: 'high',
         issueDate: { confidence: 'high', parsed: '2024-01-01' },
+        lowConfidenceFields: [],
       },
       reviewReasons: [
         { code: 'SOME_REVIEW_CODE', description: 'Some review reason' },
@@ -410,7 +411,7 @@ describe('crossValidateWithTextract', () => {
     },
   );
 
-  it('should fail when extraction errors occur', async () => {
+  it('should record a finding when OCR cannot read the document', async () => {
     const attachmentInfos: AttachmentInfo[] = [
       { attachmentId: 'att-1', s3Bucket: 'bucket', s3Key: 'key' },
     ];
@@ -428,7 +429,10 @@ describe('crossValidateWithTextract', () => {
       },
     ];
 
-    mockExtract.mockRejectedValue(new Error('Extraction failed'));
+    const error = new Error('Extraction failed');
+
+    error.name = 'BadDocumentException';
+    mockExtract.mockRejectedValue(error);
 
     const result = await crossValidateWithTextract({
       attachmentInfos,
@@ -448,7 +452,7 @@ describe('crossValidateWithTextract', () => {
     ]);
   });
 
-  it('should fail with unknown error for non-Error exceptions', async () => {
+  it('should propagate non-Error exceptions', async () => {
     const attachmentInfos: AttachmentInfo[] = [
       { attachmentId: 'att-1', s3Bucket: 'bucket', s3Key: 'key' },
     ];
@@ -468,13 +472,13 @@ describe('crossValidateWithTextract', () => {
 
     mockExtract.mockRejectedValue('string error');
 
-    const result = await crossValidateWithTextract({
-      attachmentInfos,
-      documentManifestEvents,
-      ...noRelatedEvents,
-    });
-
-    expect(result.failMessages[0]).toContain('Unknown error');
+    await expect(
+      crossValidateWithTextract({
+        attachmentInfos,
+        documentManifestEvents,
+        ...noRelatedEvents,
+      }),
+    ).rejects.toBe('string error');
   });
 
   describe('when MTR fields are blank on the document', () => {

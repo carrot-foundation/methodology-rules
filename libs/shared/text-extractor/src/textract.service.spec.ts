@@ -13,6 +13,7 @@ import { Readable } from 'node:stream';
 import type { TextExtractionResult } from './text-extractor.types';
 
 import { splitPdfPages } from './pdf-splitter.helpers';
+import { UnreadableDocumentError } from './text-extraction.errors';
 import { TextractService } from './textract.service';
 
 vi.mock('node:fs/promises', () => ({
@@ -190,9 +191,9 @@ describe('TextractService', () => {
   it('should throw when Textract returns no blocks', async () => {
     textractClientMock.on(DetectDocumentTextCommand).resolves({});
 
-    await expect(service.extractText({ filePath: 'file.pdf' })).rejects.toThrow(
-      'No blocks returned from Textract',
-    );
+    await expect(
+      service.extractText({ filePath: 'file.pdf' }),
+    ).rejects.toBeInstanceOf(UnreadableDocumentError);
   });
 
   it('should throw when Textract returns no blocks for S3 object', async () => {
@@ -200,7 +201,7 @@ describe('TextractService', () => {
 
     await expect(
       service.extractText({ s3Bucket: 'bucket', s3Key: 'key' }),
-    ).rejects.toThrow('No blocks returned from Textract');
+    ).rejects.toBeInstanceOf(UnreadableDocumentError);
   });
 
   it('should log and rethrow when Textract call fails for local file', async () => {
@@ -346,7 +347,7 @@ describe('TextractService', () => {
       service.extractText({
         filePath: 'no-line-blocks.pdf',
       }),
-    ).rejects.toThrow('No LINE blocks returned from Textract');
+    ).rejects.toBeInstanceOf(UnreadableDocumentError);
   });
 
   describe('page-splitting fallback on UnsupportedDocumentException', () => {
@@ -366,6 +367,44 @@ describe('TextractService', () => {
     const page2Blocks: Block[] = [
       { BlockType: BlockType.LINE, Id: '2', Text: 'Page 2 line' },
     ];
+
+    const unreadablePage = Object.assign(new Error('Unreadable page'), {
+      name: 'BadDocumentException',
+    });
+    const throttledPage = Object.assign(new Error('OCR request throttled'), {
+      name: 'ThrottlingException',
+    });
+
+    it.each([
+      {
+        errors: [unreadablePage, throttledPage],
+        expected: throttledPage,
+        scenario: 'OCR throttles after an unreadable page',
+      },
+      {
+        errors: [throttledPage, unreadablePage],
+        expected: throttledPage,
+        scenario: 'OCR throttles before an unreadable page',
+      },
+      {
+        errors: [unreadablePage, unreadablePage],
+        expected: unreadablePage,
+        scenario: 'both pages are unreadable',
+      },
+    ])(
+      'should reject with the correct error when $scenario',
+      async ({ errors, expected }) => {
+        const failures = [unsupportedError, ...errors];
+
+        textractClientMock.on(DetectDocumentTextCommand).callsFake(() => {
+          throw failures.shift() ?? new Error('Unexpected mocked OCR request');
+        });
+
+        await expect(
+          service.extractText({ filePath: 'multi-page.pdf' }),
+        ).rejects.toBe(expected);
+      },
+    );
 
     it('should fallback to page splitting for local file input', async () => {
       let callCount = 0;

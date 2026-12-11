@@ -1,11 +1,11 @@
 import type { NonEmptyString } from '@carrot-fndn/shared/types';
 import type { Mocked } from 'vitest';
 
-import { logger } from '@carrot-fndn/shared/helpers';
 import {
   stubTextExtractionResult,
   type TextExtractionResult,
   type TextExtractor,
+  UnreadableDocumentError,
 } from '@carrot-fndn/shared/text-extractor';
 
 import type {
@@ -460,26 +460,34 @@ describe('DocumentExtractor', () => {
     it.each([
       {
         error: Object.assign(new Error('no text'), { name: 'ZodError' }),
-        level: 'info',
       },
       {
         error: Object.assign(new Error('not a PDF'), {
           name: 'InvalidPDFException',
         }),
-        level: 'info',
       },
-      { error: new Error('access denied'), level: 'warn' },
-      { error: 'not an error', level: 'warn' },
-    ] as const)(
-      'should log a text-layer failure at $level and keep the OCR-only output',
-      async ({ error, level }) => {
-        const warn = vi.spyOn(logger, 'warn');
-
-        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- a non-Error rejection must be handled too
+      { error: new UnreadableDocumentError('Unreadable document') },
+    ])(
+      'should keep OCR-only output for an unusable text layer ($error)',
+      async ({ error }) => {
         expect(await extractWithTextLayer(Promise.reject(error))).toEqual(
           await extractOcrOnly(),
         );
-        expect(warn).toHaveBeenCalledTimes(level === 'warn' ? 1 : 0);
+      },
+    );
+
+    it.each([
+      new Error('Storage request timed out'),
+      'Unexpected text-layer rejection',
+    ])(
+      'should propagate unexpected text-layer failures (%s)',
+      async (error) => {
+        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- exercise non-Error rejections as well
+        const textLayerFailure = Promise.reject(error);
+
+        await expect(extractWithTextLayer(textLayerFailure)).rejects.toBe(
+          error,
+        );
       },
     );
 

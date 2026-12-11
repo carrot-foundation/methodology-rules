@@ -354,24 +354,20 @@ describe('scale-ticket-verification', () => {
     });
   });
 
-  it('should return an extraction failed error when text extractor throws', async () => {
-    vi.spyOn(textExtractor, 'extractText').mockRejectedValue(new Error('boom'));
+  it('should propagate an unexpected text extraction error', async () => {
+    const error = new Error('OCR request timed out');
+    vi.spyOn(textExtractor, 'extractText').mockRejectedValueOnce(error);
 
-    const result = await verifyScaleTicketNetWeight({
-      config: {
-        'Layout IDs': ['layout-1'],
-        'Verification Type': 'Scale Ticket',
-      },
-      expectedNetWeight: 100,
-      textExtractorInput: { filePath: 'dummy-path' },
-    });
-
-    expect(result.errors.length).toBeGreaterThan(0);
-    expect(result.errors[0]?.message).toContain('could not be processed');
-    expect(result.errors[0]?.finding).toEqual({
-      code: 'weighing.INVALID.SCALE_TICKET_EXTRACTION_FAILED',
-      defaultOwner: 'CARROT',
-    });
+    await expect(
+      verifyScaleTicketNetWeight({
+        config: {
+          'Layout IDs': ['layout-1'],
+          'Verification Type': 'Scale Ticket',
+        },
+        expectedNetWeight: 100,
+        textExtractorInput: { filePath: 'dummy-path' },
+      }),
+    ).rejects.toBe(error);
   });
 
   it('should build a scale ticket verification context', () => {

@@ -1,6 +1,7 @@
 export * from './multi-page.helpers';
 export * from './pdf-text-layer.stubs';
 export * from './table-extraction.helpers';
+export * from './text-extraction.errors';
 export {
   pdfTextLayerExtractor,
   textExtractor,

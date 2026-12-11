@@ -5,6 +5,7 @@ import type { AdditionalVerification } from '@carrot-fndn/shared/types';
 import {
   createDocumentExtractor,
   type DocumentExtractorService,
+  getDocumentExtractionInputError,
   NoMatchingLayoutError,
 } from '@carrot-fndn/shared/document-extractor';
 import '@carrot-fndn/shared/document-extractor-scale-ticket';
@@ -104,6 +105,10 @@ export const verifyScaleTicketNetWeight = async ({
   } catch (error) {
     if (error instanceof NoMatchingLayoutError) {
       return layoutNotRecognizedResult();
+    }
+
+    if (!getDocumentExtractionInputError(error)) {
+      throw error;
     }
 
     logger.error(
