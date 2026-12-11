@@ -440,6 +440,14 @@ describe('PreventedEmissionsProcessor', () => {
       analysisDate: '2026-06-01T22:00:00.000Z',
       carbonFraction: '0.14',
     };
+    const dateOnlyReport = {
+      analysisDate: '2026-06-01',
+      carbonFraction: '0.16',
+    };
+    const previousDayReport = {
+      analysisDate: '2026-05-31T23:30:00.000Z',
+      carbonFraction: '0.18',
+    };
 
     it.each([
       ['within two years', [latestReport], latestReport],
@@ -457,6 +465,11 @@ describe('PreventedEmissionsProcessor', () => {
         'analysis on the collection date',
         [collectionDateReport],
         collectionDateReport,
+      ],
+      [
+        'mixed date-only and timestamp reports ordered in UTC',
+        [dateOnlyReport, previousDayReport],
+        dateOnlyReport,
       ],
       [
         'collection exactly two years after analysis',

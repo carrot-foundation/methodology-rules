@@ -366,6 +366,23 @@ describe('PreventedEmissionsOthersOrganicHelpers', () => {
   describe('getGeneratorCarbonCharacterization', () => {
     const pickUpDate = '2026-06-01';
 
+    it('retains the report as audit evidence when the pickup date is missing', () => {
+      const document = buildWasteGeneratorAccreditationDocument([
+        [LOCAL_WASTE_CLASSIFICATION_ID, '20 01 99'],
+        [CARBON_FRACTION, '0.12'],
+        [CARBON_ANALYSIS_DATE, '2026-05-01'],
+        [MOISTURE_FRACTION, '0.65'],
+      ]);
+
+      expect(
+        getGeneratorCarbonCharacterization(document, '20 01 99', undefined),
+      ).toEqual({
+        analysisDate: '2026-05-01',
+        carbonFraction: '0.12',
+        moistureFraction: '0.65',
+      });
+    });
+
     it('returns undefined when the accreditation document is undefined', () => {
       expect(
         getGeneratorCarbonCharacterization(undefined, '20 01 99', pickUpDate),
