@@ -575,6 +575,12 @@ const STREET_NAME_CONNECTORS: ReadonlySet<string> = new Set([
   'do',
 ]);
 
+const STREET_TITLE_ABBREVIATIONS = new Map([
+  ['dr', 'doutor'],
+  ['dra', 'doutora'],
+  ['eng', 'engenheiro'],
+]);
+
 interface StreetNameSegment {
   flat: boolean;
   remainder: string;
@@ -617,7 +623,7 @@ const beforeKilometerMarker = (tokens: string[]): string[] => {
 
 const normalizeStreetNameTokens = (tokens: string[]): string[] =>
   normalizeAddressTokens(
-    tokens.map((token) => (token === 'dr' ? 'doutor' : token)),
+    tokens.map((token) => STREET_TITLE_ABBREVIATIONS.get(token) ?? token),
     true,
   );
 
@@ -625,15 +631,13 @@ const streetNameOf = (address: string): StreetNameSegment => {
   const [street = '', next = ''] = address.split(',', 2);
   const [segment = ''] = street.split(NO_NUMBER_MARKER_PATTERN, 1);
   const tokens = addressTokens(segment);
+  const [first = ''] = tokens;
   // A leading R. is a type. After the type, R. can be a name initial.
-  const firstWord = tokens.findIndex(
-    (token, index) =>
-      (index > 0 && token.length === 1) ||
-      !STREET_TYPES_FOR_NAME.has(
-        BRAZILIAN_ADDRESS_ABBREVIATIONS.get(token) ?? token,
-      ),
-  );
-  const leadingTypes = firstWord === -1 ? tokens.length : firstWord;
+  const leadingTypes = STREET_TYPES_FOR_NAME.has(
+    BRAZILIAN_ADDRESS_ABBREVIATIONS.get(first) ?? first,
+  )
+    ? 1
+    : 0;
   const name = normalizeStreetNameTokens(tokens.slice(leadingTypes));
   const beforeMarker = beforeKilometerMarker(name);
   const flat = segment === address && beforeMarker === name;
@@ -732,6 +736,7 @@ const streetNamesMatch = (
   a: string,
   b: string,
   comparedKilometers: boolean,
+  sameNormalizedAddress: boolean,
   threshold: number,
 ): boolean => {
   const first = streetNameOf(a);
@@ -742,6 +747,7 @@ const streetNamesMatch = (
   }
 
   if (
+    sameNormalizedAddress ||
     nameIncludesAddressRemainder(first, second) ||
     nameIncludesAddressRemainder(second, first)
   ) {
@@ -985,6 +991,7 @@ const matchAddresses = (
       ignoreHighwayCodeA ? withoutHighwayCodes(a) : a,
       ignoreHighwayCodeB ? withoutHighwayCodes(b) : b,
       comparedKilometers,
+      normalizedA === normalizedB,
       threshold,
     )
   ) {
