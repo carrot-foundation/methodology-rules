@@ -81,21 +81,25 @@ describe('DocumentManifestDataProcessor', () => {
   });
 
   it.each([
-    { status: 'FAILED', value: '' },
-    { status: 'FAILED', value: null },
-    { status: 'FAILED', value: 'no date' },
-    { status: 'FAILED', value: '2026-99-99T12:00:00Z' },
-    { status: 'FAILED', value: '2026-02-29T12:00:00Z' },
-    { status: 'FAILED', value: '2026-02-29' },
-    { status: 'PASSED', value: '2024-02-29' },
-    { status: 'PASSED', value: '20240229' },
-    { status: 'PASSED', value: '29/02/2024' },
-    { status: 'PASSED', value: '29-02-2024' },
-    { status: 'PASSED', value: '2024-02-29T12:00:00' },
-    { status: 'PASSED', value: '2024-02-29T12:00Z' },
-    { status: 'PASSED', value: '2024-02-29T12:00:00-0300' },
-    { status: 'PASSED', value: '2024-02-29T12:00:00z' },
-    { status: 'PASSED', value: '2024-02-29 12:00:00Z' },
+    ...[
+      '',
+      null,
+      'no date',
+      '2026-99-99T12:00:00Z',
+      '2026-02-29T12:00:00Z',
+      '2026-02-29',
+    ].map((value) => ({ status: 'FAILED', value })),
+    ...[
+      '2024-02-29',
+      '20240229',
+      '29/02/2024',
+      '29-02-2024',
+      '2024-02-29T12:00:00',
+      '2024-02-29T12:00Z',
+      '2024-02-29T12:00:00-0300',
+      '2024-02-29T12:00:00z',
+      '2024-02-29 12:00:00Z',
+    ].map((value) => ({ status: 'PASSED', value })),
   ])(
     'should return $status for declared issue date $value',
     async ({ status, value }) => {
