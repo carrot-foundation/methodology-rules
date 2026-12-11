@@ -143,31 +143,40 @@ export const calculateOthersIfOrganicFactor = (
   return BigNumber.max(computed, 0).toNumber();
 };
 
-const toUtcStartOfDay = (isoDate: NonEmptyString): Date => {
-  // `UTCDate` reads a date-only string as UTC midnight (unlike date-fns
-  // `parseISO`, which uses local midnight), so the day cannot shift on
-  // non-UTC hosts.
-  const parsed = new UTCDate(isoDate);
+const parseUtcDate = (isoDate: NonEmptyString): UTCDate =>
+  parseISO(isoDate, { in: (value) => new UTCDate(value) });
 
-  return new UTCDate(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+const toUtcStartOfDay = (date: UTCDate): UTCDate => {
+  const day = new UTCDate(date);
+
+  day.setHours(0, 0, 0, 0);
+
+  return day;
 };
 
-// Pure "within the 2-year window?" predicate. Callers MUST pass parseable
-// dates: `getGeneratorCarbonCharacterization` validates `analysisDate` and the
-// resolver validates `pickUpDate` (a malformed date is bucketed as `missing`,
-// not silently treated as in-window).
+// The analysis day and the second anniversary both belong to the window.
+const isWithinCharacterizationWindow = (
+  analysisDay: UTCDate,
+  pickUpDay: UTCDate,
+): boolean =>
+  isValid(analysisDay) &&
+  isValid(pickUpDay) &&
+  !isAfter(analysisDay, pickUpDay) &&
+  !isAfter(pickUpDay, addYears(analysisDay, 2));
+
 export const isCarbonCharacterizationValid = (
   analysisDate: NonEmptyString,
   pickUpDate: NonEmptyString,
 ): boolean =>
-  !isAfter(
-    toUtcStartOfDay(pickUpDate),
-    addYears(toUtcStartOfDay(analysisDate), 2),
+  isWithinCharacterizationWindow(
+    toUtcStartOfDay(parseUtcDate(analysisDate)),
+    toUtcStartOfDay(parseUtcDate(pickUpDate)),
   );
 
 export const getGeneratorCarbonCharacterization = (
   wasteGeneratorAccreditationDocument: BoldDocument | undefined,
   normalizedLocalWasteClassificationId: NonEmptyString | undefined,
+  pickUpDate: NonEmptyString | undefined,
 ): GeneratorCarbonCharacterization | undefined => {
   if (
     isNil(wasteGeneratorAccreditationDocument) ||
@@ -189,7 +198,11 @@ export const getGeneratorCarbonCharacterization = (
       ) === normalizeString(normalizedLocalWasteClassificationId),
   );
 
+  const pickUpDay = isNonEmptyString(pickUpDate)
+    ? toUtcStartOfDay(parseUtcDate(pickUpDate))
+    : undefined;
   let newest: GeneratorCarbonCharacterization | undefined;
+  let newestEligible: GeneratorCarbonCharacterization | undefined;
 
   for (const candidate of candidates) {
     const carbonFractionRaw = getEventAttributeValue(
@@ -213,7 +226,9 @@ export const getGeneratorCarbonCharacterization = (
       continue;
     }
 
-    if (!isValid(parseISO(analysisDate))) {
+    const analysis = parseUtcDate(analysisDate);
+
+    if (!isValid(analysis)) {
       continue;
     }
 
@@ -225,19 +240,29 @@ export const getGeneratorCarbonCharacterization = (
       continue;
     }
 
+    const characterization = {
+      analysisDate,
+      carbonFraction: carbonFraction.data,
+      moistureFraction: moistureFraction.data,
+    };
+
+    if (isNil(newest) || isAfter(analysis, parseUtcDate(newest.analysisDate))) {
+      newest = characterization;
+    }
+
     if (
-      isNil(newest) ||
-      isAfter(parseISO(analysisDate), parseISO(newest.analysisDate))
+      pickUpDay &&
+      isWithinCharacterizationWindow(toUtcStartOfDay(analysis), pickUpDay) &&
+      (isNil(newestEligible) ||
+        isAfter(analysis, parseUtcDate(newestEligible.analysisDate)))
     ) {
-      newest = {
-        analysisDate,
-        carbonFraction: carbonFraction.data,
-        moistureFraction: moistureFraction.data,
-      };
+      newestEligible = characterization;
     }
   }
 
-  return newest;
+  // Keep the latest rejected report as audit evidence when none is eligible.
+  // The resolver checks validity before using that report in a calculation.
+  return newestEligible ?? newest;
 };
 
 export const resolveOthersIfOrganicCarbonFraction = (
@@ -293,12 +318,6 @@ export const resolveOthersIfOrganicCarbonFraction = (
   }
 
   if (generatorCharacterization && isNonEmptyString(pickUpDate)) {
-    // An unparseable pick-up date can't establish a validity window.
-    // `analysisDate` is already validated in `getGeneratorCarbonCharacterization`.
-    if (!isValid(parseISO(pickUpDate))) {
-      return { resolved: false };
-    }
-
     if (
       isCarbonCharacterizationValid(
         generatorCharacterization.analysisDate,

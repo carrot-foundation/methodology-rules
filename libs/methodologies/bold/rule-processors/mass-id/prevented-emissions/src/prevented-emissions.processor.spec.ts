@@ -6,7 +6,6 @@ import {
   expectRuleOutput,
   findTestCase,
   listAccreditationDependencies,
-  type MetadataAttributeParameter,
   type StubBoldDocumentParameters,
   stubBoldEmissionAndCompostingMetricsEvent,
   stubBoldMassIDPickUpEvent,
@@ -274,7 +273,7 @@ describe('PreventedEmissionsProcessor', () => {
     const referenceYear = getYear(new Date());
 
     const makeAccreditationDocuments = (
-      carbonCharacterizationAttributes?: MetadataAttributeParameter[],
+      reports: { analysisDate: string; carbonFraction: string }[] = [],
     ): Map<string, StubBoldDocumentParameters> => {
       const accreditationDocuments = new Map<
         string,
@@ -304,14 +303,21 @@ describe('PreventedEmissionsProcessor', () => {
         ],
       ]);
 
-      if (carbonCharacterizationAttributes) {
+      if (reports.length > 0) {
         accreditationDocuments.set(WASTE_GENERATOR, {
-          externalEventsMap: {
-            [BoldDocumentEventName.ORGANIC_WASTE_CARBON_CHARACTERIZATION]:
+          externalEventsMap: new Map(
+            reports.map(({ analysisDate, carbonFraction }) => [
+              analysisDate,
               stubBoldOrganicWasteCarbonCharacterizationEvent({
-                metadataAttributes: carbonCharacterizationAttributes,
+                metadataAttributes: [
+                  [LOCAL_WASTE_CLASSIFICATION_ID, '20 01 99'],
+                  [CARBON_FRACTION, carbonFraction],
+                  [CARBON_ANALYSIS_DATE, analysisDate],
+                  [MOISTURE_FRACTION, '0.65'],
+                ],
               }),
-          },
+            ]),
+          ),
         });
       }
 
@@ -412,53 +418,124 @@ describe('PreventedEmissionsProcessor', () => {
       });
     });
 
-    it('PASSES via a valid generator characterization with source "generator"', async () => {
-      const ruleOutput = await runOthersCase({
-        accreditationDocuments: makeAccreditationDocuments([
-          [LOCAL_WASTE_CLASSIFICATION_ID, '20 01 99'],
-          [CARBON_FRACTION, '0.12'],
-          [CARBON_ANALYSIS_DATE, '2026-05-01'],
-          [MOISTURE_FRACTION, '0.65'],
-        ]),
-        massIDDocumentsParams: makeMassIDDocumentsParameters(
-          '20 01 99',
-          '2026-06-01T00:00:00.000Z',
-        ),
-      });
+    const earlierReport = {
+      analysisDate: '2026-04-01',
+      carbonFraction: '0.10',
+    };
+    const latestReport = { analysisDate: '2026-05-01', carbonFraction: '0.12' };
+    const futureReport = { analysisDate: '2026-08-01', carbonFraction: '0.30' };
+    const nextDayReport = {
+      analysisDate: '2026-06-02',
+      carbonFraction: '0.28',
+    };
+    const expiredReport = {
+      analysisDate: '2023-06-01',
+      carbonFraction: '0.24',
+    };
+    const boundaryReport = {
+      analysisDate: '2024-06-01',
+      carbonFraction: '0.22',
+    };
+    const collectionDateReport = {
+      analysisDate: '2026-06-01T22:00:00.000Z',
+      carbonFraction: '0.14',
+    };
+    const dateOnlyReport = {
+      analysisDate: '2026-06-01',
+      carbonFraction: '0.16',
+    };
+    const previousDayReport = {
+      analysisDate: '2026-05-31T23:30:00.000Z',
+      carbonFraction: '0.18',
+    };
 
-      expect(ruleOutput.resultStatus).toBe('PASSED');
-      expect(
-        (ruleOutput.resultContent as AnyObject)['othersIfOrganicAudit'],
-      ).toMatchObject({
-        analysisDate: '2026-05-01',
-        moistureFraction: '0.65',
-        source: 'generator',
-      });
-    });
+    it.each([
+      ['within two years', [latestReport], latestReport],
+      [
+        'earlier valid report plus a future report',
+        [latestReport, futureReport],
+        latestReport,
+      ],
+      [
+        'newest of several eligible reports',
+        [latestReport, earlierReport],
+        latestReport,
+      ],
+      [
+        'analysis on the collection date',
+        [collectionDateReport],
+        collectionDateReport,
+      ],
+      [
+        'mixed date-only and timestamp reports ordered in UTC',
+        [dateOnlyReport, previousDayReport],
+        dateOnlyReport,
+      ],
+      [
+        'collection exactly two years after analysis',
+        [boundaryReport],
+        boundaryReport,
+      ],
+    ] as const)(
+      'PASSES via the generator characterization for %s',
+      async (_scenario, reports, selectedReport) => {
+        const ruleOutput = await runOthersCase({
+          accreditationDocuments: makeAccreditationDocuments([...reports]),
+          massIDDocumentsParams: makeMassIDDocumentsParameters(
+            '20 01 99',
+            '2026-06-01T00:00:00.000Z',
+          ),
+        });
 
-    it('returns FAILED when no fraction', async () => {
-      const ruleOutput = await runOthersCase({
-        accreditationDocuments: makeAccreditationDocuments(),
-        massIDDocumentsParams: makeMassIDDocumentsParameters(
-          '20 01 99',
-          '2026-06-01T00:00:00.000Z',
-        ),
-      });
+        expect(ruleOutput.resultStatus).toBe('PASSED');
+        expect(
+          (ruleOutput.resultContent as AnyObject)['othersIfOrganicAudit'],
+        ).toMatchObject({
+          ...selectedReport,
+          moistureFraction: '0.65',
+          source: 'generator',
+        });
+      },
+    );
 
-      expect(ruleOutput.resultStatus).toBe('FAILED');
-      expect(ruleOutput.resultComment).toBe(
-        RESULT_COMMENTS.failed.OTHERS_IF_ORGANIC_NO_CARBON_FRACTION('20 01 99'),
-      );
-      expect(ruleOutput.resultContent?.['findings']).toEqual([
-        {
-          code: 'prevented-emissions.FAILED.OTHERS_IF_ORGANIC_NO_CARBON_FRACTION',
-          defaultOwner: 'RECYCLER',
-        },
-      ]);
-      expect(ruleOutput.resultContent?.['crossValidation']).toStrictEqual({
-        localWasteClassificationId: '20 01 99',
-      });
-    });
+    it.each([
+      ['only a future report', [futureReport]],
+      ['collection one day before analysis', [nextDayReport]],
+      ['only an expired report', [expiredReport]],
+      [
+        'collection one day past two years',
+        [{ analysisDate: '2024-05-31', carbonFraction: '0.22' }],
+      ],
+      ['expired and future reports', [expiredReport, futureReport]],
+      ['no reports', []],
+    ] as const)(
+      'returns the missing-characterization finding for %s',
+      async (_scenario, reports) => {
+        const ruleOutput = await runOthersCase({
+          accreditationDocuments: makeAccreditationDocuments([...reports]),
+          massIDDocumentsParams: makeMassIDDocumentsParameters(
+            '20 01 99',
+            '2026-06-01T00:00:00.000Z',
+          ),
+        });
+
+        expect(ruleOutput.resultStatus).toBe('FAILED');
+        expect(ruleOutput.resultComment).toBe(
+          RESULT_COMMENTS.failed.OTHERS_IF_ORGANIC_NO_CARBON_FRACTION(
+            '20 01 99',
+          ),
+        );
+        expect(ruleOutput.resultContent?.['findings']).toEqual([
+          {
+            code: 'prevented-emissions.FAILED.OTHERS_IF_ORGANIC_NO_CARBON_FRACTION',
+            defaultOwner: 'RECYCLER',
+          },
+        ]);
+        expect(ruleOutput.resultContent?.['crossValidation']).toStrictEqual({
+          localWasteClassificationId: '20 01 99',
+        });
+      },
+    );
   });
 });
 
