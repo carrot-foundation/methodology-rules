@@ -73,16 +73,26 @@ const parseDate = (
     return undefined;
   }
 
+  const dayNumber = Number(day);
+  const monthIndex = Number(month) - 1;
+  const fullYear = Number(year);
+  const hourNumber = Number(hours);
+  const minuteNumber = Number(minutes);
   const date = new Date(
-    Number(year),
-    Number(month) - 1,
-    Number(day),
-    Number(hours),
-    Number(minutes),
+    fullYear,
+    monthIndex,
+    dayNumber,
+    hourNumber,
+    minuteNumber,
   );
 
-  // v8 ignore next -- defensive check; JS Date rolls over invalid values
-  return Number.isNaN(date.getTime()) ? undefined : date;
+  return date.getFullYear() === fullYear &&
+    date.getMonth() === monthIndex &&
+    date.getDate() === dayNumber &&
+    date.getHours() === hourNumber &&
+    date.getMinutes() === minuteNumber
+    ? date
+    : undefined;
 };
 
 const extractTimestamp = (
