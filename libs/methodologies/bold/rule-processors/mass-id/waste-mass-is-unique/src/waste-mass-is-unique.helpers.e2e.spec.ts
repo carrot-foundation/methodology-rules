@@ -131,7 +131,7 @@ describe('Waste Mass Is Unique Helpers E2E', () => {
       );
     });
 
-    it('should return a list of similar documents when a v1 document is similar to a v2 document', async () => {
+    it('should find a similar v1 document with a padded license plate', async () => {
       const v1DocumentStub = stubDocument({
         category: 'Mass',
         currentValue: v2DocumentStub.currentValue,
@@ -145,7 +145,7 @@ describe('Waste Mass Is Unique Helpers E2E', () => {
             [
               [
                 'vehicle-license-plate' as BoldAttributeName,
-                vehicleLicensePlate,
+                ' \u00A0abc-1d23\t ',
               ],
             ],
           ),
