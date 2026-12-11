@@ -330,6 +330,33 @@ describe('string-comparison.helpers', () => {
   describe('isAddressMatch', () => {
     it.each([
       [
+        'Rua Zunva, 123, Cidade Fictícia, SP',
+        'Avenida Kepno, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua Zunva, 123, Cidade Fictícia, SP',
+        'Rua Kepno, 123, Cidade Fictícia, SP',
+      ],
+      ['Rua Zunva 123, Cidade Fictícia, SP', 'Kepno 123, Cidade Fictícia, SP'],
+      ['Rua Zunva 123 Cidade Fictícia SP', 'Rua Kepno 123 Cidade Fictícia SP'],
+    ])(
+      'rejects different street names despite a shared number and locality: %s and %s',
+      (first, second) => {
+        expect(isAddressMatch(first, second).isMatch).toBe(false);
+        expect(isAddressMatch(second, first).isMatch).toBe(false);
+      },
+    );
+
+    it('matches the same short street name across street types and number formatting', () => {
+      const first = 'Rua Zunva 123, Cidade Fictícia, SP';
+      const second = 'Avenida Zunva, 123, Cidade Fictícia, SP';
+
+      expect(isAddressMatch(first, second).isMatch).toBe(true);
+      expect(isAddressMatch(second, first).isMatch).toBe(true);
+    });
+
+    it.each([
+      [
         'Rua Inventada Norte, 10, Cidade, SP',
         'Avenida Inventada Norte, 10, Cidade, SP',
       ],

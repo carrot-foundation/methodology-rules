@@ -546,6 +546,19 @@ const canDropStreetType = (
 const streetSegmentTokens = (value: string): string[] =>
   normalizeAddress(value.split(',')[0]!).split(' ');
 
+const normalizeStreetName = (address: string): string => {
+  const [segment = ''] = address.split(NO_NUMBER_MARKER_PATTERN);
+  const tokens = streetSegmentTokens(segment);
+  const [first = ''] = tokens;
+  const name = STREET_TYPES.has(first) ? tokens.slice(1) : tokens;
+  // OCR can omit the comma before the house number. A leading number can name the street.
+  const boundary = name.findIndex(
+    (token, index) => token === 'km' || (index > 0 && isNumericToken(token)),
+  );
+
+  return (boundary === -1 ? name : name.slice(0, boundary)).join(' ');
+};
+
 // A document often omits the street type: drop it when the other side names no type and starts the same street name.
 const dropUnmatchedStreetType = (
   tokensA: string[],
@@ -725,6 +738,12 @@ const matchAddresses = (
     return { isMatch: false, score };
   }
 
+  if (
+    diceCoefficient(normalizeStreetName(a), normalizeStreetName(b)) < threshold
+  ) {
+    return { isMatch: false, score };
+  }
+
   if (score >= threshold) {
     return { isMatch: true, score };
   }
@@ -742,7 +761,8 @@ const matchAddresses = (
 /**
  * Checks whether two addresses match using address-specific normalization
  * (abbreviation expansion + OCR dedup) followed by Dice coefficient and
- * token subset matching. Numeric tokens (street numbers) must match exactly.
+ * token subset matching. The street names must also reach the threshold on
+ * their own, and numeric tokens (street numbers) must match exactly.
  * A pair that fails is retried once with OCR I/l look-alikes folded, so the
  * swap is tolerated only when every other part still matches.
  */
