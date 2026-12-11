@@ -273,33 +273,43 @@ describe('Document getters', () => {
     it.each([
       {
         event: recyclerDropOff,
-        events: [recycler, intermediateDropOff, recyclerDropOff],
+        events: [intermediateDropOff, recyclerDropOff],
         isAtRecycler: true,
+        recycler,
         scenario: 'final drop-off matches the recycler',
       },
       {
         event: intermediateDropOff,
-        events: [recycler, recyclerDropOff, intermediateDropOff],
+        events: [recyclerDropOff, intermediateDropOff],
         isAtRecycler: false,
+        recycler,
         scenario: 'an earlier drop-off matches the recycler',
       },
       {
         event: recyclerDropOff,
-        events: [stubDocumentEvent({ name: ACTOR }), recyclerDropOff],
+        events: [recyclerDropOff],
         isAtRecycler: false,
+        recycler: undefined,
         scenario: 'the recycler Actor is missing',
       },
       {
         event: undefined,
         events: undefined,
         isAtRecycler: false,
+        recycler,
         scenario: 'external events are missing',
       },
-    ])('$scenario', ({ event, events, isAtRecycler }) => {
-      const document = stubDocument({ externalEvents: events }, false);
+    ])(
+      '$scenario',
+      ({ event, events, isAtRecycler, recycler: recyclerActor }) => {
+        const document = stubDocument({ externalEvents: events }, false);
 
-      expect(getFinalDropOff(document)).toEqual({ event, isAtRecycler });
-    });
+        expect(getFinalDropOff(document, recyclerActor)).toEqual({
+          event,
+          isAtRecycler,
+        });
+      },
+    );
   });
 
   describe('getParticipantActorType', () => {

@@ -5,17 +5,26 @@ import {
   getEventAttributeValue,
   getFinalDropOff,
 } from '@carrot-fndn/shared/methodologies/bold/getters';
+import {
+  and,
+  eventLabelIsAnyOf,
+  eventNameIsAnyOf,
+} from '@carrot-fndn/shared/methodologies/bold/predicates';
 import { ParentDocumentRuleProcessor } from '@carrot-fndn/shared/methodologies/bold/processors';
 import {
   BoldAttributeName,
   type BoldDocument,
   type BoldDocumentEvent,
+  BoldDocumentEventLabel,
+  BoldDocumentEventName,
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import { type BoldAttributeValue } from '@carrot-fndn/shared/types';
 
 import { RESULT_COMMENTS } from './drop-off-at-recycler.constants';
 import { DROP_OFF_AT_RECYCLER_FINDINGS } from './drop-off-at-recycler.findings';
 
+const { ACTOR } = BoldDocumentEventName;
+const { RECYCLER } = BoldDocumentEventLabel;
 const { RECEIVING_OPERATOR_IDENTIFIER } = BoldAttributeName;
 
 interface RuleSubject {
@@ -68,7 +77,13 @@ export class DropOffAtRecyclerProcessor extends ParentDocumentRuleProcessor<Rule
   }
 
   protected override getRuleSubject(document: BoldDocument): RuleSubject {
-    const { event: lastDropOffEvent, isAtRecycler } = getFinalDropOff(document);
+    const recycler = document.externalEvents?.find(
+      and(eventLabelIsAnyOf([RECYCLER]), eventNameIsAnyOf([ACTOR])),
+    );
+    const { event: lastDropOffEvent, isAtRecycler } = getFinalDropOff(
+      document,
+      recycler,
+    );
 
     return {
       isAtRecycler,

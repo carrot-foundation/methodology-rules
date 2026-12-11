@@ -3,7 +3,6 @@ import {
   BoldAttributeName,
   type BoldDocument,
   type BoldDocumentEvent,
-  BoldDocumentEventLabel,
   BoldDocumentEventName,
   MassIDActorType,
 } from '@carrot-fndn/shared/methodologies/bold/types';
@@ -11,13 +10,8 @@ import { NonZeroPositiveInt } from '@carrot-fndn/shared/types';
 
 import { getEventAttributeValue } from './event.getters';
 
-const {
-  ACTOR,
-  DROP_OFF,
-  EMISSION_AND_COMPOSTING_METRICS,
-  PICK_UP,
-  RULES_METADATA,
-} = BoldDocumentEventName;
+const { DROP_OFF, EMISSION_AND_COMPOSTING_METRICS, PICK_UP, RULES_METADATA } =
+  BoldDocumentEventName;
 const { PROCESSOR, RECYCLER, WASTE_GENERATOR } = MassIDActorType;
 
 interface LastYearEmissionAndCompostingMetricsEventParameters {
@@ -62,15 +56,12 @@ export const getRulesMetadataEvent = (
     (event) => event.name === RULES_METADATA.toString(),
   );
 
-export const getFinalDropOff = (document: BoldDocument) => {
-  const events = document.externalEvents;
-  const lastDropOffEvent = events?.findLast(
+export const getFinalDropOff = (
+  document: BoldDocument,
+  recycler: BoldDocumentEvent | undefined,
+) => {
+  const lastDropOffEvent = document.externalEvents?.findLast(
     (event) => event.name === DROP_OFF.toString(),
-  );
-  const recycler = events?.find(
-    (event) =>
-      event.name === ACTOR.toString() &&
-      event.label === BoldDocumentEventLabel.RECYCLER.toString(),
   );
 
   return {
