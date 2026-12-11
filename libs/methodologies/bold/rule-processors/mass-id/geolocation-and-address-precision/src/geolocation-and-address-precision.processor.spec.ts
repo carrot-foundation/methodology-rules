@@ -25,6 +25,7 @@ import { RESULT_COMMENTS } from './geolocation-and-address-precision.constants';
 import { GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS } from './geolocation-and-address-precision.findings';
 import { GeolocationAndAddressPrecisionProcessor } from './geolocation-and-address-precision.processor';
 import {
+  createRecyclerDistanceTestCase,
   createSameRoleEventTestCase,
   geolocationAndAddressPrecisionErrorTestCases,
   type GeolocationAndAddressPrecisionTestCase,
@@ -169,6 +170,45 @@ describe('GeolocationAndAddressPrecisionProcessor', () => {
         },
       ],
     });
+  });
+
+  describe('item 22 recycler GPS and address distance', () => {
+    const similarity =
+      'REVIEW_REQUIRED.REVIEW_REQUIRED_WITH_ADDRESS_SIMILARITY';
+    const invalidGps = 'FAILED.INVALID_GPS_DISTANCE';
+    const invalidAddress = 'FAILED.INVALID_ADDRESS_DISTANCE';
+
+    it.each([
+      [2000, 2001, false, 'FAILED', [invalidGps]],
+      [2001, undefined, false, 'REVIEW_REQUIRED', [similarity]],
+      [2001, 2000, false, 'REVIEW_REQUIRED', [similarity]],
+      [2001, 2001, false, 'FAILED', [similarity, invalidGps]],
+      [2001, 2001, true, 'REVIEW_REQUIRED', [similarity]],
+      [30_000, 2001, false, 'FAILED', [similarity, invalidGps]],
+      [30_001, 2001, false, 'FAILED', [invalidAddress]],
+    ] as const)(
+      'evaluates an address at %i m with captured GPS at %s m and an exception status of %s',
+      async (addressMeters, gpsMeters, hasException, status, findings) => {
+        const { addressDistance, gpsDistance, testCase } =
+          createRecyclerDistanceTestCase(
+            addressMeters,
+            gpsMeters,
+            hasException,
+          );
+
+        expect(addressDistance).toBe(addressMeters);
+        expect(gpsDistance).toBe(gpsMeters);
+
+        const { ruleOutput } = await processTestCase(testCase);
+
+        expect(ruleOutput.resultStatus).toBe(status);
+        expect(ruleOutput.resultContent).toEqual({
+          findings: findings.map((code) =>
+            GEOLOCATION_AND_ADDRESS_PRECISION_FINDINGS.finding(code),
+          ),
+        });
+      },
+    );
   });
 
   it('should report one finding per non-passing actor message, none dependent on an accreditation', async () => {
