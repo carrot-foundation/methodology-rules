@@ -1,16 +1,26 @@
 import type { TextExtractionResult } from '@carrot-fndn/shared/text-extractor';
 
+import { formatAsJson } from '@carrot-fndn/shared/cli';
 import {
   clearRegistry,
+  createDocumentExtractor,
   registerParser,
 } from '@carrot-fndn/shared/document-extractor';
+import {
+  type MtrExtractedData,
+  MtrSinfatParser,
+} from '@carrot-fndn/shared/document-extractor-transport-manifest';
 import { logger } from '@carrot-fndn/shared/helpers';
 import {
   computeFileHash,
   computeLocalFileCacheKey,
   computeStringHash,
   loadCachedResult,
+  pdfTextLayerExtractor,
   saveCachedResult,
+  stubPdfWithLines,
+  stubTextExtractionResult,
+  textExtractor,
 } from '@carrot-fndn/shared/text-extractor';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -72,7 +82,7 @@ const options = {
   layout: 'synthetic',
 } as const;
 
-describe('local file OCR caching', () => {
+describe('extract command', () => {
   let directory: string;
   let filePath: string;
   const originalExitCode = process.exitCode;
@@ -127,6 +137,71 @@ describe('local file OCR caching', () => {
     expect(fixture.extractText).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    { cache: true, cached: false, scenario: 'cold cache' },
+    { cache: true, cached: true, scenario: 'warm cache' },
+    { cache: false, cached: false, scenario: 'cache disabled' },
+  ])(
+    'matches manifest Lambda extraction with $scenario',
+    async ({ cache, cached }) => {
+      registerParser('transportManifest', 'mtr-sinfat', MtrSinfatParser);
+      const lines = [
+        'Manifesto de Transporte de Residuos',
+        'Fundacao Estadual de Protecao Ambiental',
+        'MTR nº 0000000001',
+      ];
+      const ocr = stubTextExtractionResult(lines.join('\n'));
+      const pdf = await stubPdfWithLines(
+        [...lines, 'Data de Emissao: 15/03/2024'].map((text) => ({ text })),
+      );
+
+      await writeFile(filePath, pdf);
+
+      if (cached) {
+        const key = await computeLocalFileCacheKey(pdf);
+
+        await saveCachedResult(fixture.cacheDirectory, key, ocr);
+      } else {
+        const replacement = await stubPdfWithLines(
+          [...lines, 'Data de Emissao: 16/03/2024'].map((text) => ({ text })),
+        );
+
+        fixture.extractText.mockImplementationOnce(async () => {
+          await writeFile(filePath, replacement);
+
+          return ocr;
+        });
+      }
+
+      fixture.extractS3Text.mockResolvedValueOnce(ocr);
+
+      const expected = await createDocumentExtractor(
+        textExtractor,
+        pdfTextLayerExtractor,
+      ).extract<MtrExtractedData>(
+        { filePath },
+        { documentType: 'transportManifest', layouts: ['mtr-sinfat'] },
+      );
+
+      expect(expected.data.issueDate?.parsed).toBe('15/03/2024');
+      expect(expected.data.lowConfidenceFields).not.toContain('issueDate');
+
+      const extractOptions = {
+        ...options,
+        cache,
+        documentType: 'transportManifest',
+        layout: 'mtr-sinfat',
+      } as const;
+      const expectedOutput = formatAsJson(expected);
+
+      await handleExtract([filePath], extractOptions);
+
+      expect(logger.info).toHaveBeenCalledWith(expectedOutput);
+      expect(process.exitCode).toBe(expected.reviewRequired ? 2 : undefined);
+      expect(fixture.extractText).toHaveBeenCalledTimes(cached ? 0 : 1);
+    },
+  );
+
   const s3Text = { blocks: [], rawText: 'remote snapshot' };
   const s3Hash = computeStringHash('s3://example-bucket/source.pdf');
 
@@ -136,19 +211,27 @@ describe('local file OCR caching', () => {
   ])(
     'keeps the configured S3 extractor when the CLI cache is $cache',
     async ({ cache, reads, writes }) => {
+      registerParser('transportManifest', 'mtr-sinfat', MtrSinfatParser);
+      const readTextLayer = vi
+        .spyOn(pdfTextLayerExtractor, 'extractText')
+        .mockRejectedValue(new Error('unexpected S3 PDF read'));
+
       fixture.extractS3Text.mockResolvedValueOnce(s3Text);
 
       await handleExtract(['s3://example-bucket/source.pdf'], {
         ...options,
         cache,
+        documentType: 'transportManifest',
+        layout: 'mtr-sinfat',
       });
 
-      expect(process.exitCode).toBeUndefined();
+      expect(process.exitCode).toBe(2);
       expect(fixture.extractS3Text).toHaveBeenCalledWith({
         s3Bucket: 'example-bucket',
         s3Key: 'source.pdf',
       });
       expect(fixture.extractText).not.toHaveBeenCalled();
+      expect(readTextLayer).not.toHaveBeenCalled();
       expect(loadCachedResult).toHaveBeenCalledTimes(reads);
       expect(
         vi.mocked(saveCachedResult).mock.calls.map(([, hash, result]) => ({
@@ -183,7 +266,10 @@ describe('local file OCR caching', () => {
     );
 
     expect(process.exitCode).toBeUndefined();
-    expect(fixture.extractText).toHaveBeenCalledWith({ filePath });
+    expect(fixture.extractText).toHaveBeenCalledWith(
+      { filePath },
+      Buffer.from('fresh'),
+    );
     expect(loadCachedResult).not.toHaveBeenCalled();
     expect(saveCachedResult).not.toHaveBeenCalled();
   });
