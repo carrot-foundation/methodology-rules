@@ -584,6 +584,7 @@ const STREET_TITLE_ABBREVIATIONS = new Map([
 interface StreetNameSegment {
   flat: boolean;
   remainder: string;
+  standaloneType: string | undefined;
   tokens: string[];
 }
 
@@ -633,11 +634,8 @@ const streetNameOf = (address: string): StreetNameSegment => {
   const tokens = addressTokens(segment);
   const [first = ''] = tokens;
   // A leading R. is a type. After the type, R. can be a name initial.
-  const leadingTypes = STREET_TYPES_FOR_NAME.has(
-    BRAZILIAN_ADDRESS_ABBREVIATIONS.get(first) ?? first,
-  )
-    ? 1
-    : 0;
+  const firstWord = BRAZILIAN_ADDRESS_ABBREVIATIONS.get(first) ?? first;
+  const leadingTypes = STREET_TYPES_FOR_NAME.has(firstWord) ? 1 : 0;
   const name = normalizeStreetNameTokens(tokens.slice(leadingTypes));
   const beforeMarker = beforeKilometerMarker(name);
   const flat = segment === address && beforeMarker === name;
@@ -665,6 +663,8 @@ const streetNameOf = (address: string): StreetNameSegment => {
     )
       .slice(streetTokens.length)
       .join(' '),
+    standaloneType:
+      tokens.length === 1 && leadingTypes === 1 ? firstWord : undefined,
     tokens: streetTokens,
   };
 };
@@ -743,7 +743,14 @@ const streetNamesMatch = (
   const second = streetNameOf(b);
 
   if (first.tokens.length === 0 || second.tokens.length === 0) {
-    return comparedKilometers && first.tokens.length === second.tokens.length;
+    // A word used as a type can also be the entire name, as in "Ladeira".
+    const firstName = first.standaloneType ?? first.tokens.join(' ');
+    const secondName = second.standaloneType ?? second.tokens.join(' ');
+
+    return (
+      (comparedKilometers && first.tokens.length === second.tokens.length) ||
+      (firstName !== '' && firstName === secondName)
+    );
   }
 
   if (

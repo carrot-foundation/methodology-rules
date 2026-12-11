@@ -401,6 +401,14 @@ describe('string-comparison.helpers', () => {
       expect(isAddressMatch(second, first).isMatch).toBe(true);
     });
 
+    it('does not use differing lone street types as evidence of the same name', () => {
+      const first = 'Rua, 123, Cidade Fictícia, SP';
+      const second = 'Avenida, 123, Cidade Fictícia, SP';
+
+      expect(isAddressMatch(first, second).isMatch).toBe(false);
+      expect(isAddressMatch(second, first).isMatch).toBe(false);
+    });
+
     it.each([
       ['Rua Zunva', 'Avenida Zunva'],
       ['Praça da Rô', 'Praça da Rô'],
@@ -427,6 +435,14 @@ describe('string-comparison.helpers', () => {
       [
         'Rua Ladeira, 123, Cidade Fictícia, SP',
         'R. Ladeira, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Ladeira, 123, Cidade Fictícia, SP',
+        'Ladeira, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua Ladeira, 123, Cidade Fictícia, SP',
+        'Ladeira, 123, Cidade Fictícia, SP',
       ],
       [
         'Rua Ladeira Zunva, 123, Cidade Fictícia, SP',
@@ -471,6 +487,10 @@ describe('string-comparison.helpers', () => {
       ],
       [
         'Rodovia BR-999, Km 90, Cidade Fictícia, SP',
+        'Rodovia, Km 90, Cidade Fictícia, SP',
+      ],
+      [
+        'Estrada, Km 90, Cidade Fictícia, SP',
         'Rodovia, Km 90, Cidade Fictícia, SP',
       ],
       [
