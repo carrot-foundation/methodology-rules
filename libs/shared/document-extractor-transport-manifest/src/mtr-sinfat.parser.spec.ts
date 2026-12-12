@@ -2,6 +2,9 @@ import {
   clearRegistry,
   createBlankField,
   createLowConfidenceField,
+  getDefaultLayouts,
+  registerParser,
+  selectBestParser,
 } from '@carrot-fndn/shared/document-extractor';
 import {
   stubTextExtractionResult,
@@ -9,7 +12,9 @@ import {
 } from '@carrot-fndn/shared/text-extractor';
 
 import { toWasteTypeEntryData } from './mtr-shared.helpers';
+import { MtrSigorParser } from './mtr-sigor.parser';
 import { MtrSinfatParser } from './mtr-sinfat.parser';
+import { MtrSinirParser } from './mtr-sinir.parser';
 
 const sinfatWithHaulerValues = (values: string[]) =>
   [
@@ -1026,6 +1031,139 @@ Tecnologia: Compostagem`;
       expect(result.data.wasteTypes?.map(toWasteTypeEntryData)).toEqual([
         expectedWasteX,
       ]);
+    });
+  });
+
+  describe('IMA/SC manifest', () => {
+    type ImaLine = [text: string, left: number, top: number, width: number];
+
+    // Text order and geometry follow the printed form; every value is fictitious.
+    const imaLines: ImaLine[] = [
+      [
+        'IMA - Instituto de Meio Ambiente do Estado de Santa Catarina',
+        0.192,
+        0.066,
+        0.6,
+      ],
+      ['Página 1 de 1', 0.82, 0.096, 0.1],
+      ['MANIFESTO DE TRANSPORTE DE RESÍDUOS E REJEITOS', 0.113, 0.13, 0.5],
+      ['MTR nº 9900000001', 0.787, 0.13, 0.17],
+      ['Identificação do Gerador', 0.037, 0.22, 0.22],
+      ['Razão Social: GERADORA FICTICIA LTDA - 1234', 0.037, 0.245, 0.35],
+      ['CPF/CNPJ: 12.345.678/0001-90', 0.714, 0.245, 0.22],
+      ['data da emissão: 10/03/2024', 0.718, 0.264, 0.2],
+      ['Endereço: Rua Exemplo, nº.100', 0.037, 0.269, 0.25],
+      ['Telefone: (00) 0000-0000', 0.492, 0.269, 0.16],
+      ['Município: Cidade Origem', 0.037, 0.288, 0.15],
+      ['Estado: SC', 0.378, 0.288, 0.07],
+      ['Fax/Tel:', 0.499, 0.288, 0.05],
+      ['Identificação do Transportador', 0.037, 0.333, 0.27],
+      ['Razão Social: TRANSPORTES FICTICIOS LTDA - 5678', 0.037, 0.358, 0.38],
+      ['CPF/CNPJ: 98.765.432/0001-10', 0.714, 0.358, 0.22],
+      ['data do transporte: 11/03/2024', 0.718, 0.377, 0.2],
+      ['Endereço: Avenida Modelo, nº.200', 0.037, 0.382, 0.26],
+      ['Telefone: (00) 0000-0000', 0.492, 0.382, 0.16],
+      ['Município: Cidade Rota', 0.037, 0.401, 0.15],
+      ['Estado: SC', 0.378, 0.401, 0.07],
+      ['Fax/Tel:', 0.499, 0.401, 0.05],
+      ['Nome do Motorista', 0.037, 0.413, 0.1],
+      ['Placa do Veículo', 0.479, 0.413, 0.09],
+      ['nome e assinatura do responsável', 0.733, 0.425, 0.18],
+      ['FULANO', 0.037, 0.43, 0.06],
+      ['ABC1D23', 0.479, 0.43, 0.06],
+      ['Identificação do Destinador', 0.037, 0.446, 0.25],
+      ['Razão Social: COMPOSTAGEM FICTICIA LTDA - 9012', 0.037, 0.471, 0.38],
+      ['CPF/CNPJ: 11.222.333/0001-44', 0.714, 0.471, 0.22],
+      ['data do recebimento: 12/03/2024', 0.718, 0.489, 0.2],
+      ['Endereço: Estrada Teste, nº.300', 0.037, 0.496, 0.25],
+      ['Telefone : (00) 0000-0000', 0.496, 0.496, 0.16],
+      ['Município: Cidade Destino', 0.037, 0.522, 0.15],
+      ['Estado: SC', 0.378, 0.522, 0.07],
+      ['Fax/Tel :', 0.503, 0.522, 0.05],
+      ['Observações do Gerador', 0.037, 0.58, 0.2],
+      ['Identificação dos Resíduos', 0.037, 0.628, 0.22],
+      ['Item. Código IBAMA e Denominação', 0.037, 0.6523, 0.177],
+      ['Acondicionamento', 0.5353, 0.6523, 0.091],
+      ['Estado Físico', 0.4025, 0.6565, 0.066],
+      ['Classe', 0.4888, 0.6565, 0.033],
+      ['Qtde', 0.6532, 0.6565, 0.023],
+      ['Unidade', 0.7163, 0.6565, 0.04],
+      ['Tecnologia', 0.8414, 0.6565, 0.053],
+      [
+        '1. 020202 - Resíduos de exemplo com nome (parte um,',
+        0.037,
+        0.6767,
+        0.33,
+      ],
+      ['E08 - Caçamba', 0.5456, 0.6767, 0.07],
+      ['Sólido', 0.4213, 0.6808, 0.028],
+      ['IIA', 0.4989, 0.6808, 0.012],
+      ['1,23000', 0.6465, 0.6808, 0.036],
+      ['Tonelada', 0.7151, 0.6808, 0.042],
+      ['Compostagem', 0.8336, 0.6808, 0.066],
+      ['parte dois, etc.)', 0.037, 0.685, 0.115],
+      ['Aberta', 0.5658, 0.685, 0.03],
+      ['ONU', 0.037, 0.6951, 0.022],
+      ['Observação do Recebimento dos Residuos', 0.037, 0.7165, 0.35],
+      ['Observações Gerais do Destinador', 0.037, 0.7485, 0.17],
+    ];
+
+    const extraction = stubTextExtractionResultWithBlocks(
+      imaLines.map(([text]) => text).join('\n'),
+      imaLines.map(([text, left, top, width]) => ({
+        boundingBox: { height: 0.0066, left, top, width },
+        text,
+      })),
+    );
+
+    it('should select the SINFAT layout over SIGOR and SINIR', () => {
+      registerParser('transportManifest', 'mtr-sinir', MtrSinirParser);
+      registerParser('transportManifest', 'mtr-sigor', MtrSigorParser);
+      registerParser('transportManifest', 'mtr-sinfat', MtrSinfatParser);
+
+      const match = selectBestParser(
+        extraction,
+        'transportManifest',
+        getDefaultLayouts('transportManifest'),
+      );
+
+      expect(match?.parser.layoutId).toBe('mtr-sinfat');
+    });
+
+    it('should read a waste row whose description and packaging wrap', () => {
+      const { data, reviewRequired } = parser.parse(extraction);
+
+      expect(data.wasteTypes?.map(toWasteTypeEntryData)).toEqual([
+        {
+          classification: 'IIA',
+          code: '020202',
+          description:
+            'Resíduos de exemplo com nome (parte um, parte dois, etc.)',
+          quantity: 1.23,
+          unit: 'Tonelada',
+        },
+      ]);
+      expect(reviewRequired).toBe(false);
+    });
+
+    it('should read the header fields', () => {
+      const { data } = parser.parse(extraction);
+
+      expect(data.documentNumber?.parsed).toBe('9900000001');
+      expect(data.issueDate?.parsed).toBe('10/03/2024');
+      expect(data.transportDate?.parsed).toBe('11/03/2024');
+      expect(data.receivingDate?.parsed).toBe('12/03/2024');
+      expect(data.generator?.name.parsed).toBe('GERADORA FICTICIA LTDA');
+      expect(data.generator?.taxId.parsed).toBe('12.345.678/0001-90');
+      expect(data.hauler?.name.parsed).toBe('TRANSPORTES FICTICIOS LTDA');
+      expect(data.hauler?.taxId.parsed).toBe('98.765.432/0001-10');
+      expect(data.receiver?.name.parsed).toBe('COMPOSTAGEM FICTICIA LTDA');
+      expect(data.receiver?.taxId.parsed).toBe('11.222.333/0001-44');
+      expect(data.receiver?.address.parsed).toBe('Estrada Teste, nº.300');
+      expect(data.receiver?.city.parsed).toBe('Cidade Destino');
+      expect(data.receiver?.state.parsed).toBe('SC');
+      expect(data.driverName?.parsed).toBe('FULANO');
+      expect(data.vehiclePlate?.parsed).toBe('ABC1D23');
     });
   });
 
