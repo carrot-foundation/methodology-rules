@@ -56,7 +56,7 @@ const SIGNATURE_PATTERNS = [
 
 const ALL_SECTION_PATTERNS = Object.values(SECTION_PATTERNS);
 
-const TAX_ID_LABEL_PATTERN = /\bCPF\/CNPJ\b/i;
+const TAX_ID_LABEL_PATTERN = /\b(?:CPF\s*\/\s*)?CNPJ\b/i;
 
 const LABELED_CPF_PATTERN =
   /\bCPF\/CNPJ[ \t]*:\s*(\d{3}[.,]\d{3}[.,]\d{3}-\d{2})(?![\d./-])/i;
