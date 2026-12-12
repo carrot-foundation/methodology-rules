@@ -521,7 +521,27 @@ describe('string-comparison.helpers', () => {
       [
         'km number held in the street number field, different km',
         'BR-999, s/nº KM, 42, Cidade Inventada, PR',
-        'BR-999, s/n° KM 43 Colonia Bela Vista, Cidade Inventada, PR',
+        'BR-999, s/n° KM 43, Cidade Inventada, PR',
+      ],
+      [
+        'km number held in the street number field, different highway',
+        'BR-999, KM, 42, Cidade Inventada, PR',
+        'BR-998, KM 42, Cidade Inventada, PR',
+      ],
+      [
+        'km number held in the street number field, different road without a highway code',
+        'Estrada Velha, KM, 10, Cidade Inventada, PR',
+        'Estrada Nova, km 10, Cidade Inventada, PR',
+      ],
+      [
+        'km fraction held in the street number field, highway code on one side only',
+        'BR-999, km 3, 4, Cidade Inventada, PR',
+        'Rua Alfa, km 3,4, Cidade Inventada, PR',
+      ],
+      [
+        'street number with a thousands separator after the km label',
+        'BR-999, KM, 1.234, Cidade Inventada, PR',
+        'BR-999, KM 1, Cidade Inventada, PR',
       ],
       [
         'street number after a whole km that differs from the other side',

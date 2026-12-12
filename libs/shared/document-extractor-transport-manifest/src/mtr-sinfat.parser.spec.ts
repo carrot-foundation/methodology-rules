@@ -193,6 +193,28 @@ UF: RS`;
       expect(data.generator?.taxId.parsed).toBe('12.345.678/0001-90');
     });
 
+    it.each(['', '22.333.4A4/0001-55'])(
+      'should not read a later CPF as the hauler tax ID when its own reads "%s"',
+      (taxId) => {
+        const text = `Manifesto de Transporte de Resíduos
+Fundação Estadual de Proteção Ambiental
+MTR nº 0124048986
+
+Identificação do Transportador
+Razão Social: TRANSPORTES LTDA
+CPF/CNPJ: ${taxId}
+Endereço: Linha Modelo, n° 1
+Município: Cidade Interior
+UF: RS
+Nome do Motorista: PESSOA MOTORISTA
+CPF/CNPJ: 111.111.111-11`;
+
+        const { data } = parser.parse(stubTextExtractionResult(text));
+
+        expect(data.hauler?.taxId).toEqual(createLowConfidenceField(''));
+      },
+    );
+
     it('should leave a wrapped CPF under review when the generator name is blank', () => {
       const text = `Identificação do Gerador
 Razão Social:

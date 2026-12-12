@@ -56,6 +56,8 @@ const SIGNATURE_PATTERNS = [
 
 const ALL_SECTION_PATTERNS = Object.values(SECTION_PATTERNS);
 
+const TAX_ID_LABEL_PATTERN = /\bCPF\/CNPJ\b/i;
+
 const LABELED_CPF_PATTERN =
   /\bCPF\/CNPJ[ \t]*:\s*(\d{3}[.,]\d{3}[.,]\d{3}-\d{2})(?![\d./-])/i;
 
@@ -74,7 +76,12 @@ const extractSinfatEntity = (text: string, sectionPattern: RegExp) => {
   const section = extractSection(text, sectionPattern, ALL_SECTION_PATTERNS);
   const cpf = section === undefined ? null : LABELED_CPF_PATTERN.exec(section);
 
-  if (section === undefined || cpf === null) {
+  // A CPF under a later label belongs to someone else printed in the section.
+  if (
+    section === undefined ||
+    cpf === null ||
+    section.search(TAX_ID_LABEL_PATTERN) !== cpf.index
+  ) {
     return entity;
   }
 

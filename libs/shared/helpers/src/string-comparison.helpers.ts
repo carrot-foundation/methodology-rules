@@ -83,12 +83,6 @@ const SPACED_METER_OFFSET_PATTERN =
 const joinMeterOffsets = (value: string): string =>
   value.replaceAll(SPACED_METER_OFFSET_PATTERN, '$1+$2');
 
-// An event with street "BR-999, KM" and number "42" is joined as "KM, 42".
-const SEPARATED_KILOMETER_PATTERN = /(?<![\p{L}_])(km)\s*,\s*(?=\d)/giu;
-
-const joinSeparatedKilometers = (value: string): string =>
-  value.replaceAll(SEPARATED_KILOMETER_PATTERN, '$1 ');
-
 // "do km 10 ao km 13" names a stretch of road, not two conflicting markers.
 const KILOMETER_RANGE_PATTERN =
   /(?<![\p{L}_])km\.?\s*\d[\d.,+]*\s+(?:a|ao|ate|até)\s+km\.?\s*\d/iu;
@@ -466,6 +460,26 @@ const BRAZILIAN_HIGHWAY_PREFIXES: ReadonlySet<string> = new Set([
 
 const HIGHWAY_CODE_PATTERN = /(?<![\p{L}\p{N}])(\p{L}{2})-(\d{2,3})(?!\p{N})/gu;
 
+const highwayCodesOf = (value: string): string[] =>
+  [...value.matchAll(HIGHWAY_CODE_PATTERN)]
+    .filter(([, prefix]) =>
+      BRAZILIAN_HIGHWAY_PREFIXES.has(prefix!.toUpperCase()),
+    )
+    .map(([code]) => code.toUpperCase());
+
+const NUMBER_FIELD_KILOMETER_PATTERN =
+  /(?<![\p{L}_])(km\.?(?:\s*\d+)?),\s+(?=\d{1,3}(?![\p{L}\p{N}]|[.,]\d))/giu;
+
+// An event can hold the km, or its fraction, as the street number: "BR-999, KM, 42" and "BR-999, km 42, 4".
+// Only a highway code on both sides says the number belongs to the km.
+const joinNumberFieldKilometer = (value: string, other: string): string => {
+  const otherCodes = highwayCodesOf(other);
+
+  return highwayCodesOf(value).some((code) => otherCodes.includes(code))
+    ? value.replaceAll(NUMBER_FIELD_KILOMETER_PATTERN, '$1 ')
+    : value;
+};
+
 const withoutKilometerDistances = (value: string): string =>
   joinMeterOffsets(value).replaceAll(KILOMETER_MARKER_PATTERN, ' km ');
 
@@ -597,9 +611,9 @@ const alignHighwayStreetTypes = (
 };
 
 const SPLIT_KILOMETER_FRACTION_PATTERN =
-  /(?<![\p{L}_])(km\.?\s*\d+)(?:\s+|,\s+)(\d{1,3})(?![\p{L}\p{N}])/giu;
+  /(?<![\p{L}_])(km\.?\s*\d+)\s+(\d{1,3})(?![\p{L}\p{N}])/giu;
 
-// OCR can print "km 26,4" as "km 26 4", and an event can hold the fraction as the street number ("km 26, 4"); it is read as a fraction only when the other side's marker says so.
+// OCR can drop the comma of "km 26,4" and print "km 26 4"; it is read as a fraction only when the other side's marker says so.
 const joinSplitKilometerFraction = (value: string, other: string): string => {
   const joined = value.replaceAll(SPLIT_KILOMETER_FRACTION_PATTERN, '$1,$2');
 
@@ -757,8 +771,8 @@ export const isAddressMatch = (
   b: string,
   threshold = DEFAULT_NAME_MATCH_THRESHOLD,
 ): { isMatch: boolean; score: number } => {
-  const joinedA = joinSeparatedKilometers(a);
-  const joinedB = joinSeparatedKilometers(b);
+  const joinedA = joinNumberFieldKilometer(a, b);
+  const joinedB = joinNumberFieldKilometer(b, a);
   const first = joinSplitKilometerFraction(joinedA, joinedB);
   const second = joinSplitKilometerFraction(joinedB, joinedA);
   const direct = matchAddresses(first, second, threshold);
