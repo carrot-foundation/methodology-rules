@@ -469,6 +469,16 @@ describe('string-comparison.helpers', () => {
         'Rodovia BR-999 Km 148,07, s/n, Alfa do Sul, RS',
         'Rodovia BR-999 Km 148,7, n° S/N, Alfa do Sul, RS',
       ],
+      [
+        'km number held in the street number field, one-sided district',
+        'BR-999, s/nº KM, 42, Cidade Inventada, PR',
+        'BR-999, s/n° KM 42 Colonia Bela Vista, Cidade Inventada, PR',
+      ],
+      [
+        'km fraction held in the street number field, one-sided district',
+        'BR-999, km 42, 4, Cidade Inventada, PR',
+        'BR-999, km 42,4 s/n Colonia Bela Vista, Cidade Inventada, PR',
+      ],
     ])(
       'matches the same place written differently: %s',
       (_name, first, second) => {
@@ -507,6 +517,16 @@ describe('string-comparison.helpers', () => {
         'street number equal to the highway code that the joined digit would hide',
         'BR 100 km 26 4, Alfa do Sul, RS',
         'BR 100 km 26,4, n° 100, Alfa do Sul, RS',
+      ],
+      [
+        'km number held in the street number field, different km',
+        'BR-999, s/nº KM, 42, Cidade Inventada, PR',
+        'BR-999, s/n° KM 43 Colonia Bela Vista, Cidade Inventada, PR',
+      ],
+      [
+        'street number after a whole km that differs from the other side',
+        'BR-999, km 42, 5, Cidade Inventada, PR',
+        'BR-999, km 42, 6, Cidade Inventada, PR',
       ],
       [
         'OCR l/I swap in the city but a different street number',

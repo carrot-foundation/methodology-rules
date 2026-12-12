@@ -1025,8 +1025,8 @@ describe('transport-manifest-cross-validation.helpers', () => {
       const extractionResult = createExtractionResult({
         issueDate: {
           confidence: 'high' as const,
-          parsed: '2024-01-02' as never,
-          rawMatch: '02/01/2024',
+          parsed: '2024-01-03' as never,
+          rawMatch: '03/01/2024',
         },
       });
 
@@ -1043,7 +1043,7 @@ describe('transport-manifest-cross-validation.helpers', () => {
 
       expect(result.failMessages).toHaveLength(1);
       expect(result.failMessages[0]).toContain('2024-01-01T12:00:00.000Z');
-      expect(result.failMessages[0]).toContain('2024-01-02');
+      expect(result.failMessages[0]).toContain('2024-01-03');
     });
 
     it('should add review reason when event has issueDateAttribute but issue date was not extracted', () => {

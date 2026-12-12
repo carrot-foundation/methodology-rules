@@ -166,6 +166,33 @@ CPF/CNPJ: 98.765.432/0001-10`;
       },
     );
 
+    it('should read the hauler CPF', () => {
+      const text = `Manifesto de Transporte de Resíduos
+Fundação Estadual de Proteção Ambiental
+MTR nº 0124048986
+
+Identificação do Gerador
+Razão Social: GERADORA LTDA
+CPF/CNPJ: 12.345.678/0001-90
+
+Identificação do Transportador
+Razão Social: PESSOA TRANSPORTADORA - 12345    CPF/CNPJ: 111.111.111-11
+Endereço: Linha Modelo, n° S/N
+Município: Cidade Interior
+UF: RS`;
+
+      const { data } = parser.parse(stubTextExtractionResult(text));
+
+      expect(data.hauler?.taxId).toMatchObject({
+        confidence: 'high',
+        parsed: '111.111.111-11',
+      });
+      expect(data.hauler?.name.parsed).toBe('PESSOA TRANSPORTADORA');
+      expect(data.hauler?.address.parsed).toBe('Linha Modelo, n° S/N');
+      expect(data.lowConfidenceFields).not.toContain('hauler.taxId');
+      expect(data.generator?.taxId.parsed).toBe('12.345.678/0001-90');
+    });
+
     it('should leave a wrapped CPF under review when the generator name is blank', () => {
       const text = `Identificação do Gerador
 Razão Social:

@@ -14,6 +14,7 @@ import {
 import {
   compareDateField,
   compareEntity,
+  compareIssueDate,
   compareStringField,
   type DayDifferenceWindow,
 } from './field.comparators';
@@ -408,6 +409,26 @@ describe('cross-validation field comparators', () => {
         comparedFields: [{ field: 'date', similarity: '1 days' }],
       });
     });
+
+    it.each([
+      { expected: 'fail', extracted: '2024-01-13' },
+      { expected: 'review', extracted: '2024-01-14' },
+      { expected: 'review', extracted: '2024-01-16' },
+      { expected: 'fail', extracted: '2024-01-17' },
+    ])(
+      'should $expected an issue date of $extracted declared as 2024-01-15',
+      ({ expected, extracted }) => {
+        const result = compareIssueDate(
+          highConfidenceDate(extracted),
+          '2024-01-15T12:00:00Z',
+          'America/Sao_Paulo',
+        );
+
+        expect(result.validation.map((item) => toOutcome(item))).toEqual([
+          expected,
+        ]);
+      },
+    );
 
     it('should report the local date it compared and the timezone it used', () => {
       const result = compareDateField(

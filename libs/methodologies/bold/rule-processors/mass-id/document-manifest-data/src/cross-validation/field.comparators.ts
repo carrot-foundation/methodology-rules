@@ -244,7 +244,7 @@ export const compareIssueDate = (
         eventIssueDate: event,
         extractedIssueDate: extracted,
       }),
-    reviewWindow: { max: 0, min: 0 },
+    reviewWindow: { max: 1, min: -1 },
     timezone,
   });
 
