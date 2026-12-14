@@ -144,6 +144,86 @@ describe('CdfSinfatParser', () => {
       },
     );
 
+    const [, taxId, street, continuation, city, state] = wrappedAddress as [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+    ];
+    const name = 'Razão Social: UNIDADE MODELO - EMPRESA EXEMPLO DE';
+    const nameTail = 'SANEAMENTO S.A.';
+
+    // Table cells put each wrapped half on its own line, in an order OCR picks.
+    it.each([
+      [name, nameTail, taxId, street, continuation, city, state],
+      [name, taxId, nameTail, street, continuation, city, state],
+      [name, nameTail, taxId, street, city, continuation, state],
+      [`${name} ${taxId}`, nameTail, street, continuation, city, state],
+    ])(
+      'should read the address when the generator name also wraps: %#',
+      (...generatorLines) => {
+        const streetIndex = generatorLines.indexOf(street);
+        const input = withGeneratorLines(generatorLines);
+        const streetBox = input.blocks[streetIndex + 2]!.boundingBox!;
+        const blocks = input.blocks.map((block) =>
+          block.text === continuation
+            ? {
+                ...block,
+                boundingBox: { ...streetBox, top: streetBox.top + 0.012 },
+              }
+            : block,
+        );
+
+        const { data } = parser.parse({ ...input, blocks });
+
+        expect(data.generator).toMatchObject({
+          address: {
+            confidence: 'high',
+            parsed:
+              'Avenida dos Ipes, nº 840 RESTAURANTE INTERNO BLOCO DE SERVICOS',
+          },
+          city: { confidence: 'high', parsed: 'Cidade Interior' },
+          state: { confidence: 'high', parsed: 'RS' },
+        });
+      },
+    );
+
+    it.each([
+      [name, nameTail, 'OUTRA LINHA', taxId],
+      [name, taxId, taxId],
+      [name, nameTail],
+      [name, 'Nome Fantasia: UNIDADE', taxId],
+    ])(
+      'should abstain when the identity lines are ambiguous: %#',
+      (...identity) => {
+        const { data } = parser.parse(
+          withGeneratorLines([...identity, ...wrappedAddress.slice(2)]),
+        );
+
+        expect(data.generator?.address.confidence ?? 'low').toBe('low');
+      },
+    );
+
+    it('should abstain when no identity line precedes the street', () => {
+      const input = withGeneratorLines(wrappedAddress.slice(2));
+      const { data } = parser.parse({
+        ...input,
+        rawText: `${input.rawText}\n${wrappedAddress.slice(0, 2).join('\n')}`,
+      });
+
+      expect(data.generator?.address.confidence).toBe('low');
+    });
+
+    it('should abstain when the address tail is missing', () => {
+      const { data } = parser.parse(
+        withGeneratorLines(wrappedAddress.slice(0, 3)),
+      );
+
+      expect(data.generator?.address.confidence).toBe('low');
+    });
+
     it('should abstain when a combined identity line has a blank name', () => {
       const { data } = parser.parse(
         withGeneratorLines([

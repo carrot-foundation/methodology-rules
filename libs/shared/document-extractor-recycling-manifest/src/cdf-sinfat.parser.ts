@@ -24,7 +24,7 @@ const SIGNATURE_PATTERNS = [
 ];
 
 // OCR can omit a field label's colon, so reject label text as well as punctuation.
-const ADDRESS_CONTINUATION =
+const LINE_CONTINUATION =
   /^(?!(?:Bairro|CEP|CNPJ|Complemento|CPF|Endereco|Identificacao|Municipio|UF)\b)[a-z][^:]*$/i;
 const GENERATOR_TAX_ID_LABEL = /(?:^|\s)CPF\/CNPJ\s*:\s*\d/i;
 
@@ -41,19 +41,37 @@ const recoverWrappedGeneratorAddress: NonNullable<
     /^Identificacao do Gerador$/i.test(text),
   );
 
-  if (heading === -1) {
+  const streetIndex = lines.findIndex(
+    ({ text }, index) => index > heading && /^Endereco:/i.test(text),
+  );
+  const nextHeading = lines.findIndex(
+    ({ text }, index) =>
+      index > streetIndex && /^Identificacao dos Residuos$/i.test(text),
+  );
+
+  if (heading === -1 || streetIndex === -1 || nextHeading === -1) {
     return;
   }
 
-  const nameLine = lines[heading + 1]?.text ?? '';
-  const taxIdOnNameLine = GENERATOR_TAX_ID_LABEL.exec(nameLine);
-  const name = nameLine.slice(0, taxIdOnNameLine?.index ?? nameLine.length);
-  const addressStart = heading + (taxIdOnNameLine ? 2 : 3);
-  const [streetLine, continuation, cityLine, stateLine, nextHeading] =
-    lines.slice(addressStart, addressStart + 5);
-  const street = /^Endereco:([^:]+)$/i
-    .exec(streetLine?.text ?? '')?.[1]
-    ?.trim();
+  // The generator name may wrap too, before or after a tax ID on its own line.
+  const [nameLine, ...identity] = lines.slice(heading + 1, streetIndex);
+  const nameText = nameLine?.text ?? '';
+  const taxIdOnNameLine = GENERATOR_TAX_ID_LABEL.exec(nameText);
+  const name = nameText.slice(0, taxIdOnNameLine?.index ?? nameText.length);
+  const nameContinuations = identity.filter(
+    ({ text }) => GENERATOR_TAX_ID_LABEL.exec(text)?.index !== 0,
+  );
+  const taxIdLines = identity.length - nameContinuations.length;
+
+  const [streetLine, ...addressLines] = lines.slice(streetIndex, nextHeading);
+  const continuations = addressLines.filter(({ text }) =>
+    LINE_CONTINUATION.test(text),
+  );
+  const [continuation] = continuations;
+  const [cityLine, stateLine] = addressLines.filter(
+    (line) => line !== continuation,
+  );
+  const street = /^Endereco:([^:]+)$/i.exec(streetLine!.text)?.[1]?.trim();
   const city = /^Municipio:\s*([a-z][a-z .'-]*)$/i.exec(
     cityLine?.text ?? '',
   )?.[1];
@@ -61,21 +79,21 @@ const recoverWrappedGeneratorAddress: NonNullable<
 
   if (
     !/^Razao Social:\s*\S/i.test(name) ||
-    (!taxIdOnNameLine &&
-      GENERATOR_TAX_ID_LABEL.exec(lines[heading + 2]?.text ?? '')?.index !==
-        0) ||
-    !street ||
+    taxIdLines !== (taxIdOnNameLine ? 0 : 1) ||
+    nameContinuations.length > 1 ||
+    !nameContinuations.every(({ text }) => LINE_CONTINUATION.test(text)) ||
+    addressLines.length !== 3 ||
+    continuations.length !== 1 ||
     !continuation ||
-    !ADDRESS_CONTINUATION.test(continuation.text) ||
+    !street ||
     !city ||
     !state ||
-    !isBrazilianStateCode(state) ||
-    !/^Identificacao dos Residuos$/i.test(nextHeading?.text ?? '')
+    !isBrazilianStateCode(state)
   ) {
     return;
   }
 
-  const streetBox = streetLine?.boundingBox;
+  const streetBox = streetLine!.boundingBox;
   const continuationBox = continuation.boundingBox;
 
   // A continuation starts directly below the street in the same column.
