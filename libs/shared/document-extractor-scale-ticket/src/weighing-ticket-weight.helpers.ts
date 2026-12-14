@@ -7,7 +7,6 @@ import {
   type ExtractionOutput,
   finalizeExtraction,
   MATCH_THRESHOLDS,
-  parseBrazilianNumber,
 } from '@carrot-fndn/shared/document-extractor';
 
 import type {
@@ -15,7 +14,7 @@ import type {
   WeightData,
 } from './scale-ticket.types';
 
-const WHOLE_WEIGHT = /^(?:\d+|\d{1,3}(?:\.\d\d\d)+)$/;
+import { readWholeKilograms } from './scale-ticket-weight.helpers';
 
 export interface WeightReading {
   lowConfidence: boolean;
@@ -31,12 +30,9 @@ export const readWeighingTicketWeight = (
   text: string,
   confidence?: number,
 ): undefined | WeightReading => {
-  const numericText = text.trim().replace(/kg$/i, '').trimEnd();
-  const valueInKg = WHOLE_WEIGHT.test(numericText)
-    ? parseBrazilianNumber(numericText)
-    : undefined;
+  const reading = readWholeKilograms(text);
 
-  if (typeof valueInKg !== 'number' || !Number.isSafeInteger(valueInKg)) {
+  if (!reading) {
     return undefined;
   }
 
@@ -44,8 +40,7 @@ export const readWeighingTicketWeight = (
     lowConfidence:
       confidence !== undefined &&
       confidence < MATCH_THRESHOLDS.textractConfidence,
-    rawMatch: text,
-    valueInKg,
+    ...reading,
   };
 };
 
