@@ -582,8 +582,11 @@ const STREET_TITLE_ABBREVIATIONS = new Map([
 ]);
 
 interface StreetNameSegment {
+  canHaveInlineComplement: boolean;
   flat: boolean;
+  houseNumber: string | undefined;
   remainder: string;
+  separateNumber: string | undefined;
   standaloneType: string | undefined;
   tokens: string[];
 }
@@ -640,16 +643,29 @@ const streetNameOf = (address: string): StreetNameSegment => {
   const beforeMarker = beforeKilometerMarker(name);
   const flat = segment === address && beforeMarker === name;
   const nextSegment = next.trimStart();
+  const rawSeparateNumber = /^\d+/.exec(
+    nextSegment.replace(/^n(?:[°º.]|o\b)/i, '').trimStart(),
+  )?.[0];
+  const separateNumber =
+    rawSeparateNumber === undefined
+      ? undefined
+      : stripLeadingZeros(rawSeparateNumber);
   const hasSeparateNumber =
-    /^\d/.test(nextSegment.replace(/^n(?:[°º.]|o\b)/i, '').trimStart()) ||
+    separateNumber !== undefined ||
     nextSegment.search(NO_NUMBER_MARKER_PATTERN) === 0;
+  const startsWithHighwayCode =
+    BRAZILIAN_HIGHWAY_PREFIXES.has(name[0]?.toUpperCase() ?? '') &&
+    isNumericToken(name[1] ?? '');
+  const canHaveInlineComplement =
+    !startsWithHighwayCode &&
+    segment === street &&
+    street !== address &&
+    beforeMarker === name &&
+    (!hasSeparateNumber || separateNumber !== undefined);
   let streetTokens = beforeMarker;
 
   // The numeric check already handles the number in a leading highway code.
-  if (
-    BRAZILIAN_HIGHWAY_PREFIXES.has(name[0]?.toUpperCase() ?? '') &&
-    isNumericToken(name[1] ?? '')
-  ) {
+  if (startsWithHighwayCode) {
     streetTokens = name.slice(0, 1);
   } else if (!flat && !hasSeparateNumber) {
     // An inline house number can end the street segment. Keep digits inside a name.
@@ -657,16 +673,62 @@ const streetNameOf = (address: string): StreetNameSegment => {
   }
 
   return {
+    canHaveInlineComplement,
     flat,
+    houseNumber:
+      separateNumber ??
+      (canHaveInlineComplement && streetTokens !== name
+        ? name.at(-1)
+        : undefined),
     remainder: normalizeStreetNameTokens(
       addressTokens(address).slice(leadingTypes),
     )
       .slice(streetTokens.length)
       .join(' '),
+    separateNumber,
     standaloneType:
       tokens.length === 1 && leadingTypes === 1 ? firstWord : undefined,
     tokens: streetTokens,
   };
+};
+
+// A number followed by words can belong to the street name. Check the other address's house number first.
+const withoutInlineAddressComplement = (
+  { canHaveInlineComplement, separateNumber, tokens }: StreetNameSegment,
+  other: StreetNameSegment,
+): string[] => {
+  const { houseNumber } = other;
+
+  if (
+    !canHaveInlineComplement ||
+    houseNumber === undefined ||
+    (separateNumber !== undefined &&
+      !numericTokensMatch([separateNumber], [houseNumber]))
+  ) {
+    return tokens;
+  }
+
+  const otherStreetNumbers = extractNumericTokens(other.tokens);
+  const numberIndex = tokens.findIndex((token, index) => {
+    if (
+      index === 0 ||
+      index === tokens.length - 1 ||
+      !isNumericToken(token) ||
+      !numericTokensMatch([token], [houseNumber])
+    ) {
+      return false;
+    }
+
+    // An earlier unmatched number may be a different house number.
+    const streetNumbers = extractNumericTokens(tokens.slice(0, index));
+
+    return (
+      streetNumbers.length === otherStreetNumbers.length &&
+      numericTokensMatch(streetNumbers, otherStreetNumbers)
+    );
+  });
+
+  return numberIndex === -1 ? tokens : tokens.slice(0, numberIndex);
 };
 
 // A comma can move locality or complement words between the name and the rest of the address.
@@ -732,6 +794,36 @@ const matchStreetInitials = (first: string[], second: string[]): boolean =>
     );
   });
 
+const streetNameTokensMatch = (
+  tokensA: string[],
+  tokensB: string[],
+  threshold: number,
+): boolean => {
+  const wordsA = tokensA.filter((token) => !STREET_NAME_CONNECTORS.has(token));
+  const wordsB = tokensB.filter((token) => !STREET_NAME_CONNECTORS.has(token));
+
+  return (
+    wordsA.length > 0 &&
+    wordsB.length > 0 &&
+    (diceCoefficient(wordsA.join(' '), wordsB.join(' ')) >= threshold ||
+      matchStreetInitials(wordsA, wordsB))
+  );
+};
+
+const streetNamesMatchWithoutComplements = (
+  first: StreetNameSegment,
+  second: StreetNameSegment,
+  threshold: number,
+): boolean => {
+  const trimmedA = withoutInlineAddressComplement(first, second);
+  const trimmedB = withoutInlineAddressComplement(second, first);
+
+  return (
+    (trimmedA !== first.tokens || trimmedB !== second.tokens) &&
+    streetNameTokensMatch(trimmedA, trimmedB, threshold)
+  );
+};
+
 const streetNamesMatch = (
   a: string,
   b: string,
@@ -796,14 +888,9 @@ const streetNamesMatch = (
     }
   }
 
-  const wordsA = tokensA.filter((token) => !STREET_NAME_CONNECTORS.has(token));
-  const wordsB = tokensB.filter((token) => !STREET_NAME_CONNECTORS.has(token));
-
   return (
-    wordsA.length > 0 &&
-    wordsB.length > 0 &&
-    (diceCoefficient(wordsA.join(' '), wordsB.join(' ')) >= threshold ||
-      matchStreetInitials(wordsA, wordsB))
+    streetNameTokensMatch(tokensA, tokensB, threshold) ||
+    streetNamesMatchWithoutComplements(first, second, threshold)
   );
 };
 

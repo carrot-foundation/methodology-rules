@@ -401,6 +401,72 @@ describe('string-comparison.helpers', () => {
       expect(isAddressMatch(second, first).isMatch).toBe(true);
     });
 
+    it.each([
+      [
+        'Rua Zunva, 123, Cidade Fictícia do Vale, SP',
+        'Rua Zunva 123 Galpão, Cidade Fictícia do Vale, SP',
+      ],
+      [
+        'Rua Zunva 123, Cidade Fictícia do Vale, SP',
+        'Rua Zunva 123 Complemento Galpão Industrial, Cidade Fictícia do Vale, SP',
+      ],
+      [
+        'Rua Zunva, 123, Cidade Fictícia do Vale, SP',
+        'Rua Zunva 123 Galpão, 123, Cidade Fictícia do Vale, SP',
+      ],
+      [
+        'Rua Zunva, 123, Cidade Fictícia do Vale, SP',
+        'Rua Zunva 123 Galpão 4, Cidade Fictícia do Vale, SP',
+      ],
+    ])('ignores words after the house number in %s and %s', (first, second) => {
+      expect([
+        isAddressMatch(first, second).isMatch,
+        isAddressMatch(second, first).isMatch,
+      ]).toEqual([true, true]);
+    });
+
+    it.each([
+      [
+        'Rua Linha 5 Zunva, 123, Cidade Fictícia do Vale, SP',
+        'Rua Linha 5 Kepno 123 Galpão, Cidade Fictícia do Vale, SP',
+      ],
+      [
+        'Rua Zunva, 123, Cidade Fictícia do Vale, SP',
+        'Rua Zunva 124 Galpão, Cidade Fictícia do Vale, SP',
+      ],
+      [
+        'Rua Zunva, 123, Cidade Fictícia do Vale, SP',
+        'Rua Zunva 123 Galpão, 124, Cidade Fictícia do Vale, SP',
+      ],
+      [
+        'Rua Zunvanna Palmeiral Cedro, 123, Cidade Fictícia do Vale, SP',
+        'Rua Zunvanna Palmeiral Cedro 124 Bloco 123 Anexo, Cidade Fictícia do Vale, SP',
+      ],
+    ])(
+      'still checks the street name and house number in %s and %s',
+      (first, second) => {
+        expect([
+          isAddressMatch(first, second).isMatch,
+          isAddressMatch(second, first).isMatch,
+        ]).toEqual([false, false]);
+      },
+    );
+
+    it.each([
+      'Rua Linha 5 Zunva, Cidade Fictícia do Vale, SP',
+      'Rua da Linha 5 Zunva, Cidade Fictícia do Vale, SP',
+    ])(
+      'keeps a number inside the street name when it also appears as a house number in %s',
+      (first) => {
+        const second = 'Rua Linha 5 Zunva, 5, Cidade Fictícia do Vale, SP';
+
+        expect([
+          isAddressMatch(first, second).isMatch,
+          isAddressMatch(second, first).isMatch,
+        ]).toEqual([true, true]);
+      },
+    );
+
     it('does not use differing lone street types as evidence of the same name', () => {
       const first = 'Rua, 123, Cidade Fictícia, SP';
       const second = 'Avenida, 123, Cidade Fictícia, SP';
