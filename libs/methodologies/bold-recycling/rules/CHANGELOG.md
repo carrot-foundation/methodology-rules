@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.9 (2026-12-14)
+
+### Rule updates
+
+- geolocation-and-address-precision: 1.2.4 → 1.2.5 (patch)
+
 ## 1.3.8 (2026-12-14)
 
 ### Rule updates
