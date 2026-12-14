@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.7 (2026-12-14)
+
+- Fail a manifest whose waste code differs from the event (#600)
+
 ## 1.1.6 (2026-12-14)
 
 - Preserve manifest audit comparisons for every attachment (#572)

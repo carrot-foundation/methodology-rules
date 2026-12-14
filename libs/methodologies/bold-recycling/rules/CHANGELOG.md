@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.10 (2026-12-14)
+
+### Rule updates
+
+- transport-manifest-data: 1.1.6 → 1.1.7 (patch)
+- recycling-manifest-data: 1.1.6 → 1.1.7 (patch)
+
 ## 1.3.9 (2026-12-14)
 
 ### Rule updates
