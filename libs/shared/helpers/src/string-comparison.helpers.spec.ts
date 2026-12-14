@@ -578,6 +578,125 @@ describe('string-comparison.helpers', () => {
       expect(isAddressMatch(second, first).isMatch).toBe(true);
     });
 
+    it.each(['BR-999', 'BR 999', 'BR999'])(
+      'matches the same kilometre with or without the highway code %s',
+      (code) => {
+        const address = `Rodovia ${code}, Km 90, Cidade Fictícia`;
+        const sameCode = 'Rodovia BR-999, Km 90, Cidade Fictícia';
+        const withoutCode = 'Rodovia, Km 90, Cidade Fictícia';
+        const markerOnly = 'Km 90, Cidade Fictícia';
+
+        for (const other of [sameCode, withoutCode, markerOnly]) {
+          expect(isAddressMatch(address, other).isMatch).toBe(true);
+          expect(isAddressMatch(other, address).isMatch).toBe(true);
+        }
+      },
+    );
+
+    it('matches a code-only highway name to a road type at the same kilometre', () => {
+      expect(isAddressMatch('BR-999 Km 90', 'Rodovia Km 90').isMatch).toBe(
+        true,
+      );
+      expect(isAddressMatch('Rodovia Km 90', 'BR-999 Km 90').isMatch).toBe(
+        true,
+      );
+    });
+
+    it.each([
+      [
+        'Rua Zunva, 123, Cidade Fictícia, SP',
+        'Rua Zunva 123 Galpão Cidade Fictícia SP',
+      ],
+      [
+        'Rua Zun nº 123 Galpão, Cidade Fictícia',
+        'Rua Zun, 123, Cidade Fictícia',
+      ],
+      ['Rua Zun nº 123, Cidade Fictícia', 'Rua Zun, 123, Cidade Fictícia'],
+      ['Rua N. 123 Galpão, Cidade Fictícia', 'Rua N., 123, Cidade Fictícia'],
+      [
+        'Rua Zunva 123 Galpão, Cidade Fictícia',
+        'Rua Zunva 123 Complemento Galpão, Cidade Fictícia',
+      ],
+      [
+        'Rua Complemento Zunva 123 Galpão, Cidade Fictícia',
+        'Rua Complemento Zunva 123 Complemento Galpão, Cidade Fictícia',
+      ],
+      [
+        'Rua Ladeira Zunva, 123, Cidade Fictícia',
+        'Ladeira Zunva, 123 Bairro Norte, Cidade Fictícia',
+      ],
+      [
+        'Rua Prof. Zunva, 123, Cidade Fictícia',
+        'Rua Professor Zunva, 123, Cidade Fictícia',
+      ],
+      [
+        'Rua Cel. Zunva, 123, Cidade Fictícia',
+        'Rua Coronel Zunva, 123, Cidade Fictícia',
+      ],
+      [
+        'Alameda Zunla, 123, Cidade Fictícia',
+        'Al. ZunIa, 123, Cidade Fictícia',
+      ],
+      [
+        'Rua Zunva 123 Bairro Norte Cidade Fictícia do Vale',
+        'Rua Zunva, 123, Cidade Fictícia do Vale, AL',
+      ],
+      [
+        'Rua Zunva 123 Bairro Norte Cidade Fictícia do Vale',
+        'Rua Zunva, 123, Cidade Fictícia do Vale, BR-SP',
+      ],
+      [
+        'Rua Zunva 123 Bairro Norte Cidade Fictícia SP Brasil',
+        'Rua Zunva, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua J. Zunva 123 Cidade Fictícia SP',
+        'Rua João Zunva 123 Cidade Fictícia SP',
+      ],
+      [
+        'Rua Zunva 123 Cidade Fictícia do Vale SP',
+        'Rua Zunva, Cidade Fictícia do Vale, SP',
+      ],
+      ['Rua Zunva', 'Rua Zunva 123'],
+    ])('matches equivalent address layouts in %s and %s', (first, second) => {
+      expect(isAddressMatch(first, second).isMatch).toBe(true);
+      expect(isAddressMatch(second, first).isMatch).toBe(true);
+    });
+
+    it.each([
+      [
+        'Rua Zunva, 123, Cidade Fictícia, SP',
+        'Rua Kepno 123 Galpão Cidade Fictícia SP',
+      ],
+      [
+        'Rua Zunva, 123, Cidade Fictícia, SP',
+        'Rua Zunva 124 Galpão Cidade Fictícia SP',
+      ],
+      [
+        'Rua Zunva 123 Galpão, Cidade Fictícia',
+        'Rua Zunva 124 Complemento Galpão, Cidade Fictícia',
+      ],
+      [
+        'Rua Prof. Zunva, 123, Cidade Fictícia',
+        'Rua Professor Kepno, 123, Cidade Fictícia',
+      ],
+      [
+        'Rua Cel. Zunva, 123, Cidade Fictícia',
+        'Rua Coronel Kepno, 123, Cidade Fictícia',
+      ],
+      ['Rodovia BR 999, Km 91, Cidade Fictícia', 'Km 90, Cidade Fictícia'],
+      ['Rodovia BR999, Km 90, Cidade Fictícia', 'Km 90, 123, Cidade Fictícia'],
+      ['XX-999 Km 90', 'Rodovia Km 90'],
+      ['Rua Zunva Kepno', 'Rua Zunva'],
+      ['123', '456'],
+    ])(
+      'retains different street or number information in %s and %s',
+      (first, second) => {
+        expect(isAddressMatch(first, second).isMatch).toBe(false);
+        expect(isAddressMatch(second, first).isMatch).toBe(false);
+      },
+    );
+
     it('reports the whole-address score when the street names do not match', () => {
       const { isMatch, score } = isAddressMatch(
         'Rua Zunva, 123, Cidade Fictícia, SP',
