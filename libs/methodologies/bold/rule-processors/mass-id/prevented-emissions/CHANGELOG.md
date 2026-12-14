@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 (2026-12-14)
+
+- Select the carbon characterization valid at collection (#588)
+
 ## 1.3.0 (2026-12-11)
 
 - feat(shared): tag findings with a report section in the finding catalog

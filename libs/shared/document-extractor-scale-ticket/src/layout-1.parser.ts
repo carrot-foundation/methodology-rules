@@ -73,16 +73,28 @@ const parseDate = (
     return undefined;
   }
 
+  const dayNumber = Number(day);
+  const monthIndex = Number(month) - 1;
+  const fullYear = Number(year);
+  const hourNumber = Number(hours);
+  const minuteNumber = Number(minutes);
+  if (hourNumber > 23 || minuteNumber > 59) {
+    return undefined;
+  }
+
   const date = new Date(
-    Number(year),
-    Number(month) - 1,
-    Number(day),
-    Number(hours),
-    Number(minutes),
+    fullYear,
+    monthIndex,
+    dayNumber,
+    hourNumber,
+    minuteNumber,
   );
 
-  // v8 ignore next -- defensive check; JS Date rolls over invalid values
-  return Number.isNaN(date.getTime()) ? undefined : date;
+  return date.getFullYear() === fullYear &&
+    date.getMonth() === monthIndex &&
+    date.getDate() === dayNumber
+    ? date
+    : undefined;
 };
 
 const extractTimestamp = (
@@ -107,6 +119,11 @@ const extractTimestamp = (
   return parseDate(dateTimeMatch[1], dateTimeMatch[2]);
 };
 
+const BRAZILIAN_WEIGHT_TOKEN = /^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d+)?$/;
+
+const parseWeightToken = (token: string): number | undefined =>
+  BRAZILIAN_WEIGHT_TOKEN.test(token) ? parseBrazilianNumber(token) : undefined;
+
 const extractWeightWithTimestamp = (
   text: string,
   weightPattern: RegExp,
@@ -118,7 +135,7 @@ const extractWeightWithTimestamp = (
     return undefined;
   }
 
-  const numericValue = parseBrazilianNumber(weightMatch[1]);
+  const numericValue = parseWeightToken(weightMatch[1]);
 
   if (numericValue === undefined) {
     return undefined;
@@ -146,7 +163,7 @@ const extractNetWeight = (
     return undefined;
   }
 
-  const numericValue = parseBrazilianNumber(match[1]);
+  const numericValue = parseWeightToken(match[1]);
 
   if (numericValue === undefined) {
     return undefined;

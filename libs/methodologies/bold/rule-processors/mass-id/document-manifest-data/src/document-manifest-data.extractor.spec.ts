@@ -86,12 +86,9 @@ const cdfManifestEvent: DocumentManifestEventSubject = {
   documentType: 'CDF',
 };
 
-const recyclingManifests = {
-  attachmentInfos: [
-    { attachmentId: 'att-cdf', s3Bucket: 'bucket', s3Key: 'cdf-key' },
-  ],
-  documentManifestEvents: [cdfManifestEvent],
-};
+const cdfAttachmentInfos = [
+  { attachmentId: 'att-cdf', s3Bucket: 'bucket', s3Key: 'cdf-key' },
+];
 
 const cdfExtraction = (data: Record<string, unknown> = {}) => ({
   data: {
@@ -123,13 +120,15 @@ const cdfExtraction = (data: Record<string, unknown> = {}) => ({
 
 const runWithExtraction = async ({
   cdf,
+  cdfIssueDate = '2024-01-01',
   data,
   pickUpAttributes = [],
-  recyclingManifestAttachments = recyclingManifests.attachmentInfos,
+  recyclingManifestAttachments = cdfAttachmentInfos,
   reviewReasons,
   weighingEvents = [],
 }: {
   cdf?: Error | ReturnType<typeof cdfExtraction> | undefined;
+  cdfIssueDate?: string;
   data: Record<string, unknown>;
   pickUpAttributes?: { name: string; value: string }[];
   recyclingManifestAttachments?: AttachmentInfo[];
@@ -180,8 +179,17 @@ const runWithExtraction = async ({
     } as unknown as BoldDocumentEvent,
     ...(cdf && {
       recyclingManifests: {
-        ...recyclingManifests,
         attachmentInfos: recyclingManifestAttachments,
+        documentManifestEvents: [
+          {
+            ...cdfManifestEvent,
+            issueDateAttribute: {
+              isPublic: true,
+              name: 'Issue Date',
+              value: cdfIssueDate,
+            },
+          },
+        ],
       },
     }),
     weighingEvents,
@@ -345,6 +353,7 @@ describe('crossValidateWithTextract', () => {
         documentNumber: { confidence: 'high', parsed: '123' },
         extractionConfidence: 'high',
         issueDate: { confidence: 'high', parsed: '2024-01-01' },
+        lowConfidenceFields: [],
       },
       reviewReasons: [
         { code: 'SOME_REVIEW_CODE', description: 'Some review reason' },
@@ -410,7 +419,7 @@ describe('crossValidateWithTextract', () => {
     },
   );
 
-  it('should fail when extraction errors occur', async () => {
+  it('should record a finding when OCR cannot read the document', async () => {
     const attachmentInfos: AttachmentInfo[] = [
       { attachmentId: 'att-1', s3Bucket: 'bucket', s3Key: 'key' },
     ];
@@ -428,7 +437,10 @@ describe('crossValidateWithTextract', () => {
       },
     ];
 
-    mockExtract.mockRejectedValue(new Error('Extraction failed'));
+    const error = new Error('Extraction failed');
+
+    error.name = 'BadDocumentException';
+    mockExtract.mockRejectedValue(error);
 
     const result = await crossValidateWithTextract({
       attachmentInfos,
@@ -448,7 +460,7 @@ describe('crossValidateWithTextract', () => {
     ]);
   });
 
-  it('should fail with unknown error for non-Error exceptions', async () => {
+  it('should propagate non-Error exceptions', async () => {
     const attachmentInfos: AttachmentInfo[] = [
       { attachmentId: 'att-1', s3Bucket: 'bucket', s3Key: 'key' },
     ];
@@ -468,13 +480,13 @@ describe('crossValidateWithTextract', () => {
 
     mockExtract.mockRejectedValue('string error');
 
-    const result = await crossValidateWithTextract({
-      attachmentInfos,
-      documentManifestEvents,
-      ...noRelatedEvents,
-    });
-
-    expect(result.failMessages[0]).toContain('Unknown error');
+    await expect(
+      crossValidateWithTextract({
+        attachmentInfos,
+        documentManifestEvents,
+        ...noRelatedEvents,
+      }),
+    ).rejects.toBe('string error');
   });
 
   describe('when MTR fields are blank on the document', () => {
@@ -727,6 +739,24 @@ describe('crossValidateWithTextract', () => {
           proof: 'a CDF that passes cross-validation',
         },
         {
+          cdf: cdfExtraction(),
+          cdfIssueDate: '2026-99-99T12:00:00Z',
+          expectedFindings: [
+            'document-manifest-data.DOCUMENT_EXTRACTION.BLANK_FIELD',
+          ],
+          expectedObservations: [],
+          proof: 'a CDF with an impossible declared issue date',
+        },
+        {
+          cdf: cdfExtraction(),
+          cdfIssueDate: 'no date',
+          expectedFindings: [
+            'document-manifest-data.DOCUMENT_EXTRACTION.BLANK_FIELD',
+          ],
+          expectedObservations: [],
+          proof: 'a CDF with a free-text declared issue date',
+        },
+        {
           cdf: cdfExtraction({
             documentNumber: { confidence: 'high', parsed: 'CDF-001/2024' },
           }),
@@ -787,6 +817,7 @@ describe('crossValidateWithTextract', () => {
         'should report the expected findings with $proof',
         async ({
           cdf,
+          cdfIssueDate,
           expectedFindings,
           expectedObservations,
           recyclingManifestAttachments,
@@ -794,6 +825,7 @@ describe('crossValidateWithTextract', () => {
           const result = await runWithExtraction({
             ...blankReceivingDate,
             ...(cdf && { cdf }),
+            ...(cdfIssueDate && { cdfIssueDate }),
             ...(recyclingManifestAttachments && {
               recyclingManifestAttachments,
             }),

@@ -421,7 +421,8 @@ describe('cross-validation field comparators', () => {
         const result = compareIssueDate(
           highConfidenceDate(extracted),
           '2024-01-15T12:00:00Z',
-          'America/Sao_Paulo',
+          'BR',
+          undefined,
         );
 
         expect(result.validation.map((item) => toOutcome(item))).toEqual([
@@ -500,6 +501,27 @@ describe('cross-validation field comparators', () => {
       expect(result.debug.isMatch).toBeNull();
       expect(result.validation).toEqual([]);
     });
+
+    it.each([
+      { extracted: highConfidenceDate('2026-01-01'), scenario: 'present' },
+      { extracted: undefined, scenario: 'missing' },
+    ])(
+      'should leave an impossible event timestamp uncompared when the extracted date is $scenario',
+      ({ extracted }) => {
+        const result = compareDateField(extracted, '2026-99-99T12:00:00Z', {
+          ...dateWindows,
+          notExtractedReason,
+          onMismatch: onDateMismatch,
+        });
+
+        expect(result.debug).toMatchObject({
+          event: '2026-99-99T12:00:00Z',
+          eventLocalDate: null,
+          isMatch: null,
+        });
+        expect(result.validation).toEqual([]);
+      },
+    );
   });
 
   describe('compareEntity', () => {

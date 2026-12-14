@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.3.8 (2026-12-14)
+
+### Rule updates
+
+- waste-mass-is-unique: 1.2.0 → 1.2.1 (patch)
+
+## 1.3.7 (2026-12-14)
+
+### Rule updates
+
+- transport-manifest-data: 1.1.5 → 1.1.6 (patch)
+- recycling-manifest-data: 1.1.5 → 1.1.6 (patch)
+
+## 1.3.6 (2026-12-14)
+
+### Rule updates
+
+- transport-manifest-data: 1.1.4 → 1.1.5 (patch)
+- recycling-manifest-data: 1.1.4 → 1.1.5 (patch)
+- weighing: 1.1.0 → 1.1.1 (patch)
+
 ## 1.3.5 (2026-12-11)
 
 ### Rule updates

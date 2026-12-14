@@ -5,6 +5,7 @@ import type {
 } from '@carrot-fndn/shared/text-extractor';
 
 import { logger } from '@carrot-fndn/shared/helpers';
+import { getUnreadableDocumentError } from '@carrot-fndn/shared/text-extractor';
 
 import type {
   BaseExtractedData,
@@ -44,6 +45,8 @@ export interface DocumentExtractorService {
   ): Promise<ExtractionOutput<T>>;
 }
 
+class DocumentExtractionInputError extends Error {}
+
 export class DocumentExtractor implements DocumentExtractorService {
   constructor(
     private readonly textExtractor: TextExtractor,
@@ -65,7 +68,9 @@ export class DocumentExtractor implements DocumentExtractorService {
       const bestMatch = selectBestParserGlobal<T>(extractionResult);
 
       if (!bestMatch) {
-        throw new Error('No matching parser found across any document type');
+        throw new DocumentExtractionInputError(
+          'No matching parser found across any document type',
+        );
       }
 
       return this.parseWithTextLayer(bestMatch.parser, input, extractionResult);
@@ -79,7 +84,9 @@ export class DocumentExtractor implements DocumentExtractorService {
             .map((l) => l.layoutId);
 
     if (resolvedLayouts.length === 0) {
-      throw new Error(`No layouts found for document type "${documentType}"`);
+      throw new DocumentExtractionInputError(
+        `No layouts found for document type "${documentType}"`,
+      );
     }
 
     if (resolvedLayouts.length === 1) {
@@ -93,7 +100,7 @@ export class DocumentExtractor implements DocumentExtractorService {
       const parser = getParser<T>({ documentType, layoutId });
 
       if (!parser) {
-        throw new Error(
+        throw new DocumentExtractionInputError(
           `No parser found for document type "${documentType}" with layout "${layoutId}"`,
         );
       }
@@ -113,7 +120,7 @@ export class DocumentExtractor implements DocumentExtractorService {
       );
 
       if (hasUnregisteredLayout) {
-        throw new Error(
+        throw new DocumentExtractionInputError(
           `No parser found for document type "${documentType}" with layouts: ${resolvedLayouts.join(', ')}`,
         );
       }
@@ -166,26 +173,23 @@ export class DocumentExtractor implements DocumentExtractorService {
       return applyTextLayerMerge(output, merge);
     } catch (error) {
       if (
-        error instanceof Error &&
-        EXPECTED_TEXT_LAYER_ERRORS.has(error.name)
+        !getUnreadableDocumentError(error) &&
+        !(error instanceof Error && EXPECTED_TEXT_LAYER_ERRORS.has(error.name))
       ) {
-        logger.info(
-          { err: error, input },
-          'No usable PDF text layer, using OCR only',
-        );
-      } else {
-        logger.warn(
-          { err: error, input },
-          'PDF text layer failed, using OCR only',
-        );
+        throw error;
       }
+
+      logger.info(
+        { err: error, input },
+        'No usable PDF text layer, using OCR only',
+      );
 
       return output;
     }
   }
 }
 
-export class NoMatchingLayoutError extends Error {
+export class NoMatchingLayoutError extends DocumentExtractionInputError {
   constructor(documentType: string, layouts: string[]) {
     super(
       `No matching parser found for document type "${documentType}" among layouts: ${layouts.join(', ')}`,
@@ -193,6 +197,13 @@ export class NoMatchingLayoutError extends Error {
     this.name = 'NoMatchingLayoutError';
   }
 }
+
+export const getDocumentExtractionInputError = (
+  error: unknown,
+): Error | undefined =>
+  error instanceof DocumentExtractionInputError
+    ? error
+    : getUnreadableDocumentError(error);
 
 export const createDocumentExtractor = (
   textExtractor: TextExtractor,

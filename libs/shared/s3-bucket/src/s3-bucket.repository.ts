@@ -1,5 +1,12 @@
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 
+export class InvalidS3ObjectJsonError extends SyntaxError {
+  constructor(cause: unknown) {
+    super('Stored S3 object is not valid JSON', { cause });
+    this.name = 'InvalidS3ObjectJsonError';
+  }
+}
+
 export abstract class S3BucketRepository {
   private client?: S3Client;
   private readonly S3_BUCKET_NAME: string;
@@ -34,9 +41,18 @@ export abstract class S3BucketRepository {
       }),
     );
 
-    const body: unknown = JSON.parse(
-      (await Body?.transformToString()) as string,
-    );
+    if (!Body) {
+      throw new Error('S3 did not return an object body');
+    }
+
+    const bodyText = await Body.transformToString();
+    let body: unknown;
+
+    try {
+      body = JSON.parse(bodyText);
+    } catch (error) {
+      throw new InvalidS3ObjectJsonError(error);
+    }
 
     return assertBody(body);
   }

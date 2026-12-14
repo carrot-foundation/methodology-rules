@@ -230,6 +230,9 @@ describe('waste-mass-is-unique.helpers', () => {
       expect(pattern.test('A-BC1234')).toBe(true);
       expect(pattern.test('ABC-1234')).toBe(true);
       expect(pattern.test('A B C 1 2 3 4')).toBe(true);
+      expect(pattern.test(' \u00A0aBc-1234\t ')).toBe(true);
+      expect(pattern.test('-ABC1234-')).toBe(true);
+      expect(pattern.test(' ABC1234 extra ')).toBe(false);
       expect(pattern.test('ABC12')).toBe(false);
       expect(pattern.test('ABCD1234')).toBe(false);
     });

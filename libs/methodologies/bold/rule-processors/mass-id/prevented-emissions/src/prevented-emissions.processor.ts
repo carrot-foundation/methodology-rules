@@ -263,6 +263,7 @@ export class PreventedEmissionsProcessor extends RuleDataProcessor {
       ? getGeneratorCarbonCharacterization(
           wasteGeneratorAccreditationDocument,
           normalizedLocalWasteClassificationId,
+          pickUpDate,
         )
       : undefined;
 

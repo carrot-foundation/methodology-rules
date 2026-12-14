@@ -63,6 +63,7 @@ import {
   type EventAttributeValueType,
   getAttachmentInfos,
   hasRecyclingManifestException,
+  isValidDeclaredIssueDate,
   type ManifestAttachments,
 } from './document-manifest-data.helpers';
 
@@ -196,7 +197,13 @@ export class DocumentManifestDataProcessor extends RuleStandardDataProcessor<
       weighingEvents: ruleSubject.weighingEvents,
     });
 
-    const { extractionMetadata } = crossValidationResult;
+    const { crossValidation, crossValidationByAttachment, extractionMetadata } =
+      crossValidationResult;
+    const resultContent = {
+      crossValidation,
+      ...(crossValidationByAttachment && { crossValidationByAttachment }),
+      extractionMetadata,
+    };
 
     if (crossValidationResult.failMessages.length > 0) {
       const { failReasons, reviewReasons } = crossValidationResult;
@@ -207,8 +214,7 @@ export class DocumentManifestDataProcessor extends RuleStandardDataProcessor<
             ? `${crossValidationResult.failMessages.join(' ')} Review required: ${reviewReasons.map((r) => r.description).join('; ')}`
             : crossValidationResult.failMessages.join(' '),
         resultContent: {
-          crossValidation: crossValidationResult.crossValidation,
-          extractionMetadata,
+          ...resultContent,
           failReasons,
           ...(reviewReasons.length > 0 && { reviewReasons }),
         },
@@ -228,8 +234,7 @@ export class DocumentManifestDataProcessor extends RuleStandardDataProcessor<
       return {
         resultComment: `${resultComment} Review required: ${crossValidationResult.reviewReasons.map((r) => r.description).join('; ')}`,
         resultContent: {
-          crossValidation: crossValidationResult.crossValidation,
-          extractionMetadata,
+          ...resultContent,
           reviewReasons: crossValidationResult.reviewReasons,
         },
         resultFindings: crossValidationResult.reviewReasons.map((reason) =>
@@ -240,16 +245,19 @@ export class DocumentManifestDataProcessor extends RuleStandardDataProcessor<
     }
 
     // An exemption without attachment extracts nothing; an empty resultContent is stored as an attribute without a value
-    const resultContent = {
-      ...(isNonEmptyObject(crossValidationResult.crossValidation) && {
-        crossValidation: crossValidationResult.crossValidation,
+    const passedResultContent = {
+      ...(isNonEmptyObject(crossValidation) && { crossValidation }),
+      ...(isNonEmptyObject(crossValidationByAttachment) && {
+        crossValidationByAttachment,
       }),
       ...(isNonEmptyObject(extractionMetadata) && { extractionMetadata }),
     };
 
     return {
       resultComment,
-      ...(isNonEmptyObject(resultContent) && { resultContent }),
+      ...(isNonEmptyObject(passedResultContent) && {
+        resultContent: passedResultContent,
+      }),
       resultFindings: crossValidationResult.observations.map((reason) =>
         toCrossValidationFinding(reason),
       ),
@@ -605,6 +613,12 @@ export class DocumentManifestDataProcessor extends RuleStandardDataProcessor<
         DOCUMENT_MANIFEST_DATA_FINDINGS.render(
           'RESULT.INVALID_ISSUE_DATE_FORMAT',
           issueDateAttribute.format as string,
+        ),
+      );
+    } else if (!isValidDeclaredIssueDate(issueDateAttribute.value)) {
+      failures.push(
+        DOCUMENT_MANIFEST_DATA_FINDINGS.render(
+          'RESULT.INVALID_ISSUE_DATE_VALUE',
         ),
       );
     }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 (2026-12-14)
+
+- fix(rule): preserve retries for transient document failures (#565)
+
 ## 1.1.0 (2026-12-09)
 
 - Improve BOLD rule checks and make release retries predictable (#545)
