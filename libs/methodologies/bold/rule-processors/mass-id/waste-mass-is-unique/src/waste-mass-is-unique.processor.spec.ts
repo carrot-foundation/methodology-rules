@@ -8,6 +8,7 @@ import {
   type RuleOutput,
 } from '@carrot-fndn/shared/rule/types';
 import { stubRuleInput } from '@carrot-fndn/shared/testing';
+import { DocumentStatus } from '@carrot-fndn/shared/types';
 
 import { WASTE_MASS_IS_UNIQUE_FINDINGS } from './waste-mass-is-unique.findings';
 import { WasteMassIsUniqueProcessor } from './waste-mass-is-unique.processor';
@@ -77,6 +78,25 @@ describe('WasteMassIsUniqueProcessor Rule', () => {
         ).toEqual(expectedRuleOutput);
       },
     );
+
+    it('passes when both queries return only the audited MassID', async () => {
+      const { massIDDocument } = new BoldStubsBuilder()
+        .createMassIDDocuments()
+        .build();
+      const ownMatch = { id: massIDDocument.id, status: DocumentStatus.OPEN };
+
+      mockCheckDuplicateDocuments
+        .mockResolvedValueOnce([ownMatch])
+        .mockResolvedValueOnce([ownMatch]);
+      documentLoaderService.mockResolvedValueOnce(massIDDocument);
+
+      const result = await ruleDataProcessor.process(stubRuleInput());
+
+      expect(result.resultStatus).toBe('PASSED');
+      expect(result.resultComment).toBe(
+        'No other MassIDs with the same attributes were found.',
+      );
+    });
 
     it.each(
       wasteMassIsUniqueTestCases.filter(
