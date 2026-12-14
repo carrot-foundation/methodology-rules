@@ -46,7 +46,7 @@ const SECTION_PATTERNS = { ...MTR_DEFAULT_SECTION_PATTERNS } as const;
 const SIGNATURE_PATTERNS = [
   /MTR/i,
   /Manifesto\s*de\s*Transporte\s*de\s*Residuos/i,
-  /Fundacao\s+Estadual|Secretaria\s+de\s+Estado/i,
+  /Fundacao\s+Estadual|Secretaria\s+de\s+Estado|Meio\s+Ambiente\s+do\s+Estado\s+de\s+Santa\s+Catarina/i,
   /Gerador/i,
   /Transportador/i,
   /Destinatario|Destinador/i,

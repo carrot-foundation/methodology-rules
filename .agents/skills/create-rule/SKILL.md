@@ -6,10 +6,8 @@ description: Use when adding or changing a BOLD rule processor, applying one to 
 # Develop BOLD rule processors
 
 Use a current sibling such as the `weighing` library and its BOLD Carbon application as a model.
-The commands `pnpm create-rule <name> <scope> <description>` and
-`pnpm apply-methodology-rule <methodology> <rule> <scope>` use the legacy `<scope>/src/<name>`
-layout. The current library projects use `<scope>/<name>/src`. Build the library and applications
-on the current layout, and use the CLI templates only as examples.
+Add the library's per-rule alias to `tsconfig.paths.json` and use it in the application's Lambda
+entry point.
 
 ## Layout
 

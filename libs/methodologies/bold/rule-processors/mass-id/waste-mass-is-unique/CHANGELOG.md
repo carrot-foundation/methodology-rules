@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 (2026-12-14)
+
+- fix(rule): reject duplicate MassIDs from either audit query (#558)
+
 ## 1.2.0 (2026-12-11)
 
 - feat(shared): tag findings with a report section in the finding catalog

@@ -9,6 +9,7 @@ import { DocumentEventAttributeFormatSchema } from './document-enum.types';
 import { DocumentParticipantSchema } from './document-participant.types';
 
 export const ApprovedExceptionSchema = z.object({
+  'Approved Address': NonEmptyStringSchema.optional(),
   'Attribute Location': z.object({
     Asset: z.object({ Category: NonEmptyStringSchema }),
     Event: NonEmptyStringSchema,
@@ -72,7 +73,8 @@ export const DocumentEventAttributeSchema = z.object({
   name: z.string(),
   sensitive: z.boolean().optional(),
   type: z.string().optional(),
-  value: z.union([DocumentEventAttributeValueSchema, z.undefined()]),
+  // Stored documents carry attributes whose value was dropped upstream
+  value: DocumentEventAttributeValueSchema.optional(),
   valuePrefix: NonEmptyStringSchema.optional(),
   valueSuffix: NonEmptyStringSchema.optional(),
 });

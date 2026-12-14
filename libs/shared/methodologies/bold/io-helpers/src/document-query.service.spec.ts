@@ -394,6 +394,44 @@ describe('DocumenQueryService', () => {
       expect(result).toMatchObject([relatedDocument]);
     });
 
+    it('should load a related document whose event attribute has no value', async () => {
+      const { category, subtype, type } = stubDocumentRelation();
+      const document = stubDocument();
+      const relatedDocument = stubDocument({
+        externalEvents: [
+          stubDocumentEvent({
+            metadata: {
+              attributes: [{ isPublic: false, name: 'Rule Result Details' }],
+            },
+          }),
+        ],
+      });
+
+      document.externalEvents = [
+        stubDocumentEvent({
+          relatedDocument: { category, subtype, type },
+        }),
+      ];
+
+      vi.spyOn(provideDocumentLoaderService, 'load')
+        .mockResolvedValueOnce(stubDocumentEntity({ document }))
+        .mockResolvedValueOnce(
+          stubDocumentEntity({ document: relatedDocument }),
+        );
+
+      const loaderDocuments = await loadDocuments.load({
+        context: stubQueryContext(),
+        criteria: { relatedDocuments: [{ category, subtype, type }] },
+        documentId: document.id,
+      });
+
+      const result = await loaderDocuments
+        .iterator()
+        .map(({ document: documentLoad }) => documentLoad);
+
+      expect(result).toMatchObject([{ id: relatedDocument.id }]);
+    });
+
     it('should return relatedDocuments with bidirectional false in array', async () => {
       const { category, subtype, type } = stubDocumentRelation();
       const relatedDocument = stubDocument();

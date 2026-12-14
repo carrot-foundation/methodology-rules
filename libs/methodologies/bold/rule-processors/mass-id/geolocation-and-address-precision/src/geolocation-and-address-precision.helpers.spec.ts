@@ -18,7 +18,11 @@ import {
 import { stubArray } from '@carrot-fndn/shared/testing';
 import { faker } from '@faker-js/faker';
 
+import { APPROVED_ADDRESS_EQUIVALENCE_ATTRIBUTE_NAME } from './geolocation-and-address-precision.constants';
 import {
+  buildAddressComparisonString,
+  evaluateAddressSimilarityResult,
+  findApprovedAddressEquivalence,
   getAccreditedAddressByParticipantIdAndActorType,
   getEventGpsGeolocation,
   getGpsExceptionsFromRecyclerAccreditation,
@@ -86,9 +90,7 @@ const createGpsExceptions = (
   return exceptions;
 };
 
-const createDocumentWithExceptions = (
-  exceptions: Array<ReturnType<typeof createGpsException>>,
-) =>
+const createDocumentWithExceptions = (exceptions: unknown[]) =>
   stubBoldAccreditationDocument({
     externalEventsMap: new Map([
       [
@@ -588,6 +590,141 @@ describe('GeolocationAndAddressPrecisionHelpers', () => {
 
       expect(result.latitudeException).toBeUndefined();
       expect(result.longitudeException).toBeDefined();
+    });
+  });
+
+  describe('buildAddressComparisonString', () => {
+    const address = stubAddress({
+      city: 'Vila Inventada',
+      street: 'Rua Inventada',
+    });
+
+    it.each(['0', '000'])('omits an all-zero street number (%j)', (number) => {
+      expect(buildAddressComparisonString({ ...address, number })).toBe(
+        'Rua Inventada, Vila Inventada',
+      );
+    });
+
+    it.each(['105', '05', 'S/N'])(
+      'keeps a street number that is not all zeros (%j)',
+      (number) => {
+        expect(buildAddressComparisonString({ ...address, number })).toBe(
+          `Rua Inventada, ${number}, Vila Inventada`,
+        );
+      },
+    );
+  });
+
+  describe('evaluateAddressSimilarityResult', () => {
+    const templates = {
+      failed: (percent: number) => ({ resultComment: `failed ${percent}` }),
+      matched: (percent: number) => ({
+        resultComment: `matched ${percent}`,
+        resultStatus: 'PASSED' as const,
+      }),
+    } as unknown as Parameters<typeof evaluateAddressSimilarityResult>[2];
+
+    it.each([
+      [
+        'an accredited highway address that differs from the event only in format',
+        { number: 'S/N', street: 'BR 123, Km 45,6' },
+        { number: '0', street: 'Rodovia BR-123' },
+        'PASSED',
+      ],
+      [
+        'an accredited zero street number against a real one',
+        { number: '105', street: 'Rua Inventada' },
+        { number: '0', street: 'Rua Inventada' },
+        'PASSED',
+      ],
+      [
+        'a different non-zero street number on the same highway',
+        { number: '10', street: 'BR 123, Km 45,6' },
+        { number: '20', street: 'Rodovia BR-123' },
+        'FAILED',
+      ],
+    ])(
+      'evaluates %s',
+      (_description, eventFields, accreditedFields, resultStatus) => {
+        const event = stubAddress({ city: 'Vila Inventada', ...eventFields });
+        const accredited = stubAddress({
+          city: 'Vila Inventada',
+          ...accreditedFields,
+        });
+
+        expect(
+          evaluateAddressSimilarityResult(event, accredited, templates)
+            .resultStatus,
+        ).toBe(resultStatus);
+      },
+    );
+  });
+
+  describe('findApprovedAddressEquivalence', () => {
+    const eventAddress = stubAddress({
+      city: 'Cidade Exemplo',
+      number: '100',
+      street: 'ROD XX',
+    });
+    const createEquivalence = (overrides: Record<string, unknown> = {}) => ({
+      'Approved Address': 'Rodovia XX, 100, Cidade Exemplo',
+      'Attribute Location': {
+        Asset: { Category: BoldDocumentCategory.MASS_ID },
+        Event: BoldDocumentEventName.DROP_OFF.toString(),
+      },
+      'Attribute Name': APPROVED_ADDRESS_EQUIVALENCE_ATTRIBUTE_NAME,
+      'Exception Type': BoldApprovedExceptionType.APPROVED_ADDRESS_EQUIVALENCE,
+      Reason: 'Manually verified as the accredited facility',
+      ...overrides,
+    });
+
+    it('should return undefined when the accreditation document is undefined', () => {
+      expect(
+        findApprovedAddressEquivalence(undefined, eventAddress),
+      ).toBeUndefined();
+    });
+
+    it('should return the equivalence when the normalized event address matches', () => {
+      const equivalence = createEquivalence();
+
+      expect(
+        findApprovedAddressEquivalence(
+          createDocumentWithExceptions([equivalence]),
+          eventAddress,
+        ),
+      ).toEqual(equivalence);
+    });
+
+    it('should return undefined when the event address has no comparable text', () => {
+      expect(
+        findApprovedAddressEquivalence(
+          createDocumentWithExceptions([
+            createEquivalence({ 'Approved Address': 'S/N' }),
+          ]),
+          stubAddress({ city: '', number: 'S/N', street: '' }),
+        ),
+      ).toBeUndefined();
+    });
+
+    it.each([
+      ['another exception type', { 'Exception Type': 'Other' }],
+      [
+        'a Pick-up attribute location',
+        {
+          'Attribute Location': {
+            Asset: { Category: BoldDocumentCategory.MASS_ID },
+            Event: BoldDocumentEventName.PICK_UP.toString(),
+          },
+        },
+      ],
+      ['an invalid Valid Until', { 'Valid Until': 'not-a-date' }],
+    ])('should ignore an entry with %s', (_, overrides) => {
+      expect(
+        findApprovedAddressEquivalence(
+          createDocumentWithExceptions([createEquivalence(overrides)]),
+          eventAddress,
+        ),
+      ).toBeUndefined();
     });
   });
 });

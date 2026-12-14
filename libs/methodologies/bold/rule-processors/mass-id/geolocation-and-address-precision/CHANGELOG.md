@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.4 (2026-12-11)
+
+- Accept approved recycler address equivalences in the geolocation rule (#595)
+
+## 1.2.3 (2026-12-11)
+
+- fix(rule): accept an accredited highway address that differs only in format
+
 ## 1.2.2 (2026-12-11)
 
 - fix(rule): evaluate every geolocation event (#561)

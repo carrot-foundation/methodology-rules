@@ -28,6 +28,7 @@ export const RESULT_COMMENTS = {
     `The "${DOCUMENT_TYPE}" must be "${MTR}" for recyclers in Brazil, but "${documentType}" was provided.`,
   INVALID_ISSUE_DATE_FORMAT: (dateFormat: string) =>
     `The "${ISSUE_DATE}" format must be "${DATE}", but the declared format is "${dateFormat}".`,
+  INVALID_ISSUE_DATE_VALUE: `The "${ISSUE_DATE}" value must contain a valid calendar date or ISO timestamp.`,
   MISSING_ATTRIBUTES: (manifestType: string) =>
     `Either the "${manifestType}" attachment or an "${EXEMPTION_JUSTIFICATION}" must be provided.`,
   MISSING_DOCUMENT_NUMBER: `The "${DOCUMENT_NUMBER}" was not provided.`,

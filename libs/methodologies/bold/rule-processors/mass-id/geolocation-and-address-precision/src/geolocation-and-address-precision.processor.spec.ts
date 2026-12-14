@@ -172,7 +172,7 @@ describe('GeolocationAndAddressPrecisionProcessor', () => {
     });
   });
 
-  describe('item 22 recycler GPS and address distance', () => {
+  describe('recycler GPS across address distance thresholds', () => {
     const similarity =
       'REVIEW_REQUIRED.REVIEW_REQUIRED_WITH_ADDRESS_SIMILARITY';
     const invalidGps = 'FAILED.INVALID_GPS_DISTANCE';
