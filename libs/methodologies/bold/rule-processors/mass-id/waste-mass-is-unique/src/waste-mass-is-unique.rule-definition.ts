@@ -12,5 +12,5 @@ export const ruleDefinition = {
   ],
   name: 'Uniqueness Check',
   slug: 'waste-mass-is-unique',
-  version: '1.2.0',
+  version: '1.2.1',
 } as const satisfies BaseRuleDefinition;

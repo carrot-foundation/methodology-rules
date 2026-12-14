@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.8 (2026-12-14)
+
+### Rule updates
+
+- waste-mass-is-unique: 1.2.0 → 1.2.1 (patch)
+
 ## 1.3.7 (2026-12-14)
 
 ### Rule updates
