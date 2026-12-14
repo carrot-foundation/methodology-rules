@@ -156,7 +156,8 @@ export const compareDateField = (
   const timezone = options.timezone ?? 'UTC';
 
   const localEventDate =
-    eventDate === undefined
+    eventDate === undefined ||
+    (eventDate.includes('T') && Number.isNaN(Date.parse(eventDate)))
       ? undefined
       : utcIsoToLocalDate(eventDate, timezone);
 
@@ -182,7 +183,7 @@ export const compareDateField = (
     return {
       debug,
       validation:
-        options.notExtractedReason && eventDate !== undefined
+        options.notExtractedReason && localEventDate !== undefined
           ? [{ reviewReason: options.notExtractedReason }]
           : [],
     };
