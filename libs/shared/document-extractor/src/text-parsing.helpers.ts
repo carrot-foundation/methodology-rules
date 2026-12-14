@@ -55,11 +55,18 @@ export const extractAllStringFields = (
   return results;
 };
 
-export const parseBrazilianNumber = (value: string): number | undefined => {
-  const cleaned = value.replaceAll('.', '').replace(',', '.');
-  const parsed = Number.parseFloat(cleaned);
+const BRAZILIAN_NUMBER_TOKEN = /^[+-]?(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d+)?$/;
 
-  return Number.isNaN(parsed) ? undefined : parsed;
+export const parseBrazilianNumber = (value: string): number | undefined => {
+  const token = value.trim();
+
+  if (!BRAZILIAN_NUMBER_TOKEN.test(token)) {
+    return undefined;
+  }
+
+  const parsed = Number(token.replaceAll('.', '').replace(',', '.'));
+
+  return Number.isFinite(parsed) ? parsed : undefined;
 };
 
 export const extractSection = (

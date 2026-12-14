@@ -3,7 +3,7 @@ import type {
   DocumentAddressWithCoordinates,
 } from '@carrot-fndn/shared/types';
 
-import { hasAddressCoordinates } from './address.helpers';
+import { hasAddressCoordinates, omitZeroStreetNumber } from './address.helpers';
 
 const baseAddress: DocumentAddress = {
   city: 'São Paulo',
@@ -68,4 +68,20 @@ describe('hasAddressCoordinates', () => {
     expect(narrowedAddress.latitude).toBe(baseAddress.latitude);
     expect(narrowedAddress.longitude).toBe(baseAddress.longitude);
   });
+});
+
+describe('omitZeroStreetNumber', () => {
+  it.each(['0', '000', ' 0 '])(
+    'returns undefined for an all-zero number (%j)',
+    (number) => {
+      expect(omitZeroStreetNumber(number)).toBeUndefined();
+    },
+  );
+
+  it.each(['105', '1000', '05', 'S/N', ''])(
+    'returns a non-zero number unchanged (%j)',
+    (number) => {
+      expect(omitZeroStreetNumber(number)).toBe(number);
+    },
+  );
 });

@@ -1,5 +1,7 @@
 import {
   DocumentAuthorSchema,
+  DocumentEventAttributeSchema,
+  DocumentEventAttributeValueSchema,
   DocumentEventSchema,
   DocumentParticipantSchema,
   isApprovedExceptionAttributeValue,
@@ -106,6 +108,24 @@ describe('DocumentEventSchema', () => {
   });
 });
 
+describe('DocumentEventAttributeSchema', () => {
+  it('should accept an attribute without a value', () => {
+    expect(
+      DocumentEventAttributeSchema.safeParse({
+        isPublic: false,
+        name: 'Rule Result Details',
+      }).success,
+    ).toBe(true);
+  });
+
+  it('should reject an attribute without isPublic', () => {
+    expect(
+      DocumentEventAttributeSchema.safeParse({ name: 'Rule Result Details' })
+        .success,
+    ).toBe(false);
+  });
+});
+
 describe('DocumentAuthorSchema', () => {
   it('should reject invalid dataSetName', () => {
     expect(
@@ -148,5 +168,26 @@ describe('isApprovedExceptionAttributeValue', () => {
   it('should return false for invalid input', () => {
     expect(isApprovedExceptionAttributeValue('not-an-array')).toBe(false);
     expect(isApprovedExceptionAttributeValue([{ invalid: true }])).toBe(false);
+  });
+});
+
+describe('DocumentEventAttributeValueSchema', () => {
+  it('should keep the approved address of an approved exception', () => {
+    const approvedExceptions = [
+      {
+        'Approved Address': 'Rodovia XX, 100, Cidade Exemplo',
+        'Attribute Location': {
+          Asset: { Category: 'MassID' },
+          Event: 'Drop-off',
+        },
+        'Attribute Name': 'Address',
+        'Exception Type': 'Approved Address Equivalence',
+        Reason: 'Manually verified as the accredited facility',
+      },
+    ];
+
+    expect(DocumentEventAttributeValueSchema.parse(approvedExceptions)).toEqual(
+      approvedExceptions,
+    );
   });
 });

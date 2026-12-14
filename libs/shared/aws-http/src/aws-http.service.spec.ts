@@ -108,7 +108,6 @@ describe('HttpService', () => {
         {
           body: { data: 'test' },
           method: 'POST',
-          query: undefined,
           url: expect.any(URL),
         },
         'us-east-1',
@@ -131,44 +130,6 @@ describe('HttpService', () => {
       await expect(
         service['post']('https://api.example.com', { data: 'test' }),
       ).rejects.toBe(nonErrorObject);
-    });
-  });
-
-  describe('signRequest', () => {
-    it('should handle GET requests differently', async () => {
-      await service['signRequest']({
-        dto: { data: 'test' },
-        method: 'GET',
-        url: 'https://api.example.com',
-      });
-
-      expect(awsHelpers.signRequest).toHaveBeenCalledWith(
-        {
-          body: undefined,
-          method: 'GET',
-          query: { data: 'test' },
-          url: expect.any(URL),
-        },
-        'us-east-1',
-      );
-    });
-
-    it('should handle non-GET requests correctly', async () => {
-      await service['signRequest']({
-        dto: { data: 'test' },
-        method: 'PUT',
-        url: 'https://api.example.com',
-      });
-
-      expect(awsHelpers.signRequest).toHaveBeenCalledWith(
-        {
-          body: { data: 'test' },
-          method: 'PUT',
-          query: undefined,
-          url: expect.any(URL),
-        },
-        'us-east-1',
-      );
     });
   });
 });

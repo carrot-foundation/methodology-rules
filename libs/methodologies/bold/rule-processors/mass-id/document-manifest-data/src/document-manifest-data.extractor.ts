@@ -27,6 +27,7 @@ import { REVIEW_REASONS } from './document-manifest-data.constants';
 import {
   type DocumentManifestEventSubject,
   getExtractorConfig,
+  isValidDeclaredIssueDate,
   type ManifestAttachments,
 } from './document-manifest-data.helpers';
 import {
@@ -250,7 +251,15 @@ const recyclingManifestProvesReceipt = async (
   input: ManifestValidationInput,
   recyclingManifests: ManifestAttachments,
 ): Promise<boolean> => {
-  if (recyclingManifests.attachmentInfos.length === 0) {
+  if (
+    recyclingManifests.attachmentInfos.length === 0 ||
+    recyclingManifests.documentManifestEvents.some(
+      ({ attachment, issueDateAttribute }) =>
+        attachment !== undefined &&
+        issueDateAttribute !== undefined &&
+        !isValidDeclaredIssueDate(issueDateAttribute.value),
+    )
+  ) {
     return false;
   }
 

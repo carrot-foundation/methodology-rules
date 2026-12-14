@@ -479,6 +479,27 @@ describe('cross-validation field comparators', () => {
       expect(result.debug.isMatch).toBeNull();
       expect(result.validation).toEqual([]);
     });
+
+    it.each([
+      { extracted: highConfidenceDate('2026-01-01'), scenario: 'present' },
+      { extracted: undefined, scenario: 'missing' },
+    ])(
+      'should leave an impossible event timestamp uncompared when the extracted date is $scenario',
+      ({ extracted }) => {
+        const result = compareDateField(extracted, '2026-99-99T12:00:00Z', {
+          ...dateWindows,
+          notExtractedReason,
+          onMismatch: onDateMismatch,
+        });
+
+        expect(result.debug).toMatchObject({
+          event: '2026-99-99T12:00:00Z',
+          eventLocalDate: null,
+          isMatch: null,
+        });
+        expect(result.validation).toEqual([]);
+      },
+    );
   });
 
   describe('compareEntity', () => {
@@ -628,9 +649,10 @@ describe('cross-validation field comparators', () => {
 
     it.each([
       { expectedReview: false, extractedMarker: '42+300' },
-      { expectedReview: true, extractedMarker: '42+400' },
+      { expectedReview: false, extractedMarker: '42+400' },
+      { expectedReview: true, extractedMarker: '43+300' },
     ])(
-      'should preserve receiver address review only for a different distance ($extractedMarker)',
+      'should preserve receiver address review only for a different kilometer ($extractedMarker)',
       ({ expectedReview, extractedMarker }) => {
         const entity = stubMtrEntityWithHighAddress(
           'Fictional Receiver',

@@ -1,8 +1,5 @@
 import { DataSetName } from '@carrot-fndn/shared/types';
 
-export const DOCUMENT_NOT_FOUND_RESULT_COMMENT =
-  'The mass document was not found';
-
 const CARROT_PARTICIPANT_NAME = 'Carrot Fndn';
 
 // TODO: remove when environment variable is implemented

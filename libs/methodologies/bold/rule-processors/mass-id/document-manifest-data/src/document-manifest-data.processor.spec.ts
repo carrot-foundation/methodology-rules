@@ -12,6 +12,7 @@ import {
   expectRuleFindings,
   findTestCase,
   stubBoldMassIDRecyclingManifestEvent,
+  stubBoldMassIDTransportManifestEvent,
   stubDocument,
   stubDocumentEventAttachment,
 } from '@carrot-fndn/shared/methodologies/bold/testing';
@@ -25,6 +26,7 @@ import {
   textExtractor,
   TextractDeadlineError,
 } from '@carrot-fndn/shared/text-extractor';
+import { DocumentEventAttributeFormat } from '@carrot-fndn/shared/types';
 
 import { RESULT_COMMENTS } from './document-manifest-data.constants';
 import { crossValidateWithTextract } from './document-manifest-data.extractor';
@@ -90,6 +92,70 @@ describe('DocumentManifestDataProcessor', () => {
     vi.useRealTimers();
   });
 
+  it.each([
+    ...[
+      '',
+      null,
+      'no date',
+      '2026-99-99T12:00:00Z',
+      '2026-02-29T12:00:00Z',
+      '2026-02-29',
+    ].map((value) => ({ status: 'FAILED', value })),
+    ...[
+      '2024-02-29',
+      '20240229',
+      '29/02/2024',
+      '29-02-2024',
+      '2024-02-29T12:00:00',
+      '2024-02-29T12:00Z',
+      '2024-02-29T12:00:00-0300',
+      '2024-02-29T12:00:00z',
+      '2024-02-29 12:00:00Z',
+    ].map((value) => ({ status: 'PASSED', value })),
+  ])(
+    'should return $status for declared issue date $value',
+    async ({ status, value }) => {
+      const { massIDDocument } = new BoldStubsBuilder()
+        .createMassIDDocuments({
+          externalEventsMap: {
+            [TRANSPORT_MANIFEST]: stubBoldMassIDTransportManifestEvent({
+              metadataAttributes: [
+                {
+                  format: DocumentEventAttributeFormat.DATE,
+                  name: BoldAttributeName.ISSUE_DATE,
+                  value,
+                },
+              ],
+            }),
+          },
+        })
+        .build();
+
+      documentLoaderService.mockResolvedValueOnce(massIDDocument);
+      const output = await new DocumentManifestDataProcessor({
+        documentManifestType: TRANSPORT_MANIFEST,
+      }).process(stubRuleInput());
+
+      const expectedFindings =
+        status === 'FAILED'
+          ? [
+              {
+                code: 'document-manifest-data.RESULT.INVALID_ISSUE_DATE_VALUE',
+                defaultOwner: 'INTEGRATOR',
+              },
+            ]
+          : [];
+
+      expect(output.resultStatus).toBe(status);
+      expect(output.resultContent?.['findings'] ?? []).toEqual(
+        expectedFindings,
+      );
+      expect(crossValidateWithTextractMock).toHaveBeenCalledTimes(
+        status === 'PASSED' ? 1 : 0,
+      );
+    },
+  );
+
   it.each(approvedIssueDateExceptionTestCases)(
     'should handle missing Issue Date with $scenario',
     async ({ expected, scenario, validUntil }) => {
@@ -154,6 +220,12 @@ describe('DocumentManifestDataProcessor', () => {
       documentManifestType,
       events,
     }: DocumentManifestDataTestCase,
+    comparisons: Partial<
+      Pick<
+        Awaited<ReturnType<typeof crossValidateWithTextract>>,
+        'crossValidation' | 'crossValidationByAttachment'
+      >
+    > = {},
     execution?: RuleExecutionContext,
   ): Promise<{
     ruleInput: ReturnType<typeof stubRuleInput>;
@@ -168,6 +240,7 @@ describe('DocumentManifestDataProcessor', () => {
       passMessages,
       reviewReasons,
       reviewRequired: reviewReasons.length > 0,
+      ...comparisons,
     });
 
     const ruleInput = stubRuleInput();
@@ -203,6 +276,72 @@ describe('DocumentManifestDataProcessor', () => {
     );
     expectRuleFindings(ruleOutput, DOCUMENT_MANIFEST_DATA_FINDINGS);
   });
+
+  it('should return no resultContent when an exemption justification replaces the attachment', async () => {
+    const { ruleOutput } = await processTestCase(
+      findTestCase(
+        documentManifestDataTestCases,
+        `The MassID document has a ${BoldAttributeName.EXEMPTION_JUSTIFICATION} without attachment`,
+      ),
+    );
+
+    expect(ruleOutput.resultStatus).toBe('PASSED');
+    expect(ruleOutput.resultContent).toBeUndefined();
+  });
+
+  it.each([
+    {
+      crossValidation: { documentNumber: { isMatch: true } },
+      extractionMetadata: {},
+      scenario: 'cross-validation',
+    },
+    {
+      crossValidation: {},
+      extractionMetadata: {
+        'attachment-1': {
+          documentType: 'MTR',
+          layoutId: null,
+          layouts: null,
+          s3Uri: 's3://test-bucket/attachment-1',
+        },
+      },
+      scenario: 'extraction metadata',
+    },
+  ])(
+    'should keep only the non-empty $scenario evidence in the resultContent of a passed result',
+    async ({ crossValidation, extractionMetadata, scenario }) => {
+      const testCase = findTestCase(
+        documentManifestDataTestCases,
+        `The MassID document has a ${BoldAttributeName.EXEMPTION_JUSTIFICATION} without attachment`,
+      );
+
+      crossValidateWithTextractMock.mockResolvedValue({
+        crossValidation,
+        extractionMetadata,
+        failMessages: [],
+        failReasons: [],
+        observations: [],
+        passMessages: [],
+        reviewReasons: [],
+        reviewRequired: false,
+      });
+      const { massIDDocument } = new BoldStubsBuilder()
+        .createMassIDDocuments({ externalEventsMap: testCase.events })
+        .build();
+
+      documentLoaderService.mockResolvedValueOnce(massIDDocument);
+
+      const ruleOutput = await new DocumentManifestDataProcessor({
+        documentManifestType: testCase.documentManifestType,
+      }).process(stubRuleInput());
+
+      expect(ruleOutput.resultContent).toEqual(
+        scenario === 'cross-validation'
+          ? { crossValidation }
+          : { extractionMetadata },
+      );
+    },
+  );
 
   it('should return one finding per joined failure message in the same order', async () => {
     const { ruleOutput } = await processTestCase(
@@ -280,6 +419,27 @@ describe('DocumentManifestDataProcessor', () => {
     ]);
   });
 
+  it.each(crossValidationTestCases)(
+    'keeps per-attachment comparisons in the stored result when $scenario',
+    async (testCase) => {
+      const crossValidation = {
+        documentNumber: { event: 'synthetic-second', extracted: 'second' },
+      };
+      const crossValidationByAttachment = {
+        'att-1': {
+          documentNumber: { event: 'synthetic-first', extracted: 'first' },
+        },
+        'att-2': crossValidation,
+      };
+      const comparisons = { crossValidation, crossValidationByAttachment };
+
+      const { ruleOutput } = await processTestCase(testCase, comparisons);
+
+      expect(ruleOutput.resultStatus).toBe(testCase.resultStatus);
+      expect(ruleOutput.resultContent).toMatchObject(comparisons);
+    },
+  );
+
   it.each([
     {
       documentManifestType: TRANSPORT_MANIFEST,
@@ -347,7 +507,7 @@ describe('DocumentManifestDataProcessor', () => {
     );
     const deadlineMs = 10_000;
 
-    await processTestCase(testCase, { textractDeadlineMs: deadlineMs });
+    await processTestCase(testCase, {}, { textractDeadlineMs: deadlineMs });
 
     expect(crossValidateWithTextractMock).toHaveBeenLastCalledWith(
       expect.objectContaining({ deadlineMs }),

@@ -30,7 +30,6 @@ jobs:
   upload-lambda:
     name: Upload Lambda to S3
     runs-on: ubuntu-latest
-    continue-on-error: true
     # The production role trusts this environment's OIDC subject, so the
     # environment must exist with a deployment branch policy that allows only
     # main. GitHub creates a missing environment without any protection.
@@ -47,6 +46,7 @@ jobs:
       NX_HEAD: ${{ inputs.head }}
 
     strategy:
+      fail-fast: false
       matrix:
         environment: [production, development]
 

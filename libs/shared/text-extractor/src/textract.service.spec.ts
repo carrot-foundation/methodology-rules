@@ -391,39 +391,46 @@ describe('TextractService', () => {
       name: 'ThrottlingException',
     });
 
-    it.each([
-      {
-        errors: [unreadablePage, throttledPage],
-        expected: throttledPage,
-        scenario: 'OCR throttles after an unreadable page',
-      },
-      {
-        errors: [throttledPage, unreadablePage],
-        expected: throttledPage,
-        scenario: 'OCR throttles before an unreadable page',
-      },
-      {
-        errors: [unreadablePage, unreadablePage],
-        expected: unreadablePage,
-        scenario: 'both pages are unreadable',
-      },
-    ])(
-      'should reject with the correct error when $scenario',
-      async ({ errors, expected }) => {
-        const failures = [unsupportedError, ...errors];
+    describe.each([
+      { hasDeadline: false, scenario: 'without a deadline' },
+      { hasDeadline: true, scenario: 'with a deadline' },
+    ])('$scenario', ({ hasDeadline }) => {
+      it.each([
+        {
+          errors: [unreadablePage, throttledPage],
+          expected: throttledPage,
+          scenario: 'OCR throttles after an unreadable page',
+        },
+        {
+          errors: [throttledPage, unreadablePage],
+          expected: throttledPage,
+          scenario: 'OCR throttles before an unreadable page',
+        },
+        {
+          errors: [unreadablePage, unreadablePage],
+          expected: unreadablePage,
+          scenario: 'both pages are unreadable',
+        },
+      ])(
+        'should reject with the correct error when $scenario',
+        async ({ errors, expected }) => {
+          const failures = [unsupportedError, ...errors];
 
-        textractClientMock.on(DetectDocumentTextCommand).callsFake(() => {
-          throw failures.shift() ?? new Error('Unexpected mocked OCR request');
-        });
+          textractClientMock.on(DetectDocumentTextCommand).callsFake(() => {
+            throw (
+              failures.shift() ?? new Error('Unexpected mocked OCR request')
+            );
+          });
 
-        await expect(
-          service.extractText({
-            deadlineMs: Date.now() + 60_000,
-            filePath: 'multi-page.pdf',
-          }),
-        ).rejects.toBe(expected);
-      },
-    );
+          await expect(
+            service.extractText({
+              ...(hasDeadline && { deadlineMs: Date.now() + 60_000 }),
+              filePath: 'multi-page.pdf',
+            }),
+          ).rejects.toBe(expected);
+        },
+      );
+    });
 
     it('should abort pending page requests at the extraction deadline', async () => {
       vi.useFakeTimers();
