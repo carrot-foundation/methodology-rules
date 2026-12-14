@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.6 (2026-12-14)
+
+- Preserve manifest audit comparisons for every attachment (#572)
+- Compare manifest issue dates in the recycler’s time zone (#562)
+
 ## 1.1.5 (2026-12-14)
 
 - Flag invalid declared manifest issue dates (#582)
