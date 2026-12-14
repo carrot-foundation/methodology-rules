@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.6 (2026-12-14)
+
+### Rule updates
+
+- prevented-emissions: 1.3.0 → 1.3.1 (patch)
+
 ## 1.3.5 (2026-12-11)
 
 ### Rule updates

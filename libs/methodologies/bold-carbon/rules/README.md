@@ -2,7 +2,7 @@
 
 > Methodology Verification Application
 
-[![MvA: v1.3.5](https://img.shields.io/badge/MvA-v1.3.5-blue)](./CHANGELOG.md)
+[![MvA: v1.3.6](https://img.shields.io/badge/MvA-v1.3.6-blue)](./CHANGELOG.md)
 [![MvF: v1.0.2](https://img.shields.io/badge/MvF-v1.0.2-green)](./CHANGELOG.md)
 
 **[Changelog](./CHANGELOG.md)**
@@ -32,7 +32,7 @@
 | 17  | [Mass Sorting](../../../../apps/methodologies/bold-carbon/rule-processors/mass-id/mass-id-sorting/README.md)                                                                                      | 1.1.0   |
 | 18  | [Composting Cycle Timeframe](../../../../apps/methodologies/bold-carbon/rule-processors/mass-id/composting-cycle-timeframe/README.md)                                                             | 1.1.1   |
 | 19  | [Document Manifest Data](../../../../apps/methodologies/bold-carbon/rule-processors/mass-id/recycling-manifest-data/README.md)                                                                    | 1.1.4   |
-| 20  | [Prevented Emissions](../../../../apps/methodologies/bold-carbon/rule-processors/mass-id/prevented-emissions/README.md)                                                                           | 1.3.0   |
+| 20  | [Prevented Emissions](../../../../apps/methodologies/bold-carbon/rule-processors/mass-id/prevented-emissions/README.md)                                                                           | 1.3.1   |
 
 ## License
 
