@@ -74,6 +74,7 @@ const processInput = async <
   config: CrossValidationConfig<TEventData, TExtractedData, TCrossValidation>,
   extractor: DocumentExtractorService,
   result: CrossValidationResult,
+  comparisonsByAttachment: Map<string, TCrossValidation> | undefined,
 ): Promise<void> => {
   const { attachmentInfo, eventData } = input;
 
@@ -101,6 +102,10 @@ const processInput = async <
 
     if (validationResult.crossValidation) {
       Object.assign(result.crossValidation, validationResult.crossValidation);
+      comparisonsByAttachment?.set(
+        attachmentInfo.attachmentId,
+        validationResult.crossValidation,
+      );
     }
 
     result.extractionMetadata[attachmentInfo.attachmentId] = {
@@ -180,9 +185,26 @@ export const crossValidateAttachments = async <
     reviewReasons: [],
     reviewRequired: false,
   };
+  const attachmentIds = new Set(
+    inputs.map(({ attachmentInfo }) => attachmentInfo.attachmentId),
+  );
+  const comparisonsByAttachment =
+    attachmentIds.size > 1 ? new Map<string, TCrossValidation>() : undefined;
 
   for (const input of inputs) {
-    await processInput(input, config, extractor, result);
+    await processInput(
+      input,
+      config,
+      extractor,
+      result,
+      comparisonsByAttachment,
+    );
+  }
+
+  if (comparisonsByAttachment && comparisonsByAttachment.size > 0) {
+    result.crossValidationByAttachment = Object.fromEntries(
+      comparisonsByAttachment,
+    );
   }
 
   return result;

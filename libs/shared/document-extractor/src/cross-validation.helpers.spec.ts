@@ -172,32 +172,100 @@ describe('crossValidateAttachments', () => {
     expect(result.reviewRequired).toBe(false);
   });
 
-  it('should merge crossValidation data from validate into result', async () => {
-    const extractionOutput = createExtractionOutput();
-    const extractor = createMockExtractor(extractionOutput);
+  it.each([1, 2])(
+    'keeps the existing flat payload when one attachment appears %i time(s)',
+    async (inputCount) => {
+      const extractionOutput = createExtractionOutput();
+      const extractor = createMockExtractor(extractionOutput);
+      const config = createConfig({
+        validate: () => ({
+          crossValidation: {
+            documentNumber: { event: '123', extracted: '456' },
+          },
+          failMessages: [],
+        }),
+      });
+      const inputs = Array.from({ length: inputCount }, () => ({
+        attachmentInfo: createAttachmentInfo('att-1'),
+        eventData: createEventData('CDF', 'expected'),
+      }));
+
+      const result = await crossValidateAttachments(inputs, config, extractor);
+
+      expect(result.crossValidation).toEqual({
+        documentNumber: { event: '123', extracted: '456' },
+      });
+      expect(result).not.toHaveProperty('crossValidationByAttachment');
+      expect(result.extractionMetadata['att-1']).toEqual({
+        documentType: 'recyclingManifest',
+        layoutId: null,
+        layouts: [
+          'cdf-sinfat',
+          'cdf-custom-1',
+          'cdf-sinir',
+        ] as NonEmptyString[],
+        s3Uri: 's3://test-bucket/test-key-att-1',
+      });
+    },
+  );
+
+  it('keeps comparisons for each attachment with the same audit field', async () => {
+    const extraction = createExtractionOutput();
+    const extractor: DocumentExtractorService = {
+      extract: vi
+        .fn()
+        .mockResolvedValueOnce({
+          ...extraction,
+          data: { ...extraction.data, value: 'extracted-first' },
+        })
+        .mockResolvedValueOnce({
+          ...extraction,
+          data: { ...extraction.data, value: 'extracted-second' },
+        }),
+    };
     const config = createConfig({
-      validate: () => ({
-        crossValidation: { documentNumber: { event: '123', extracted: '456' } },
+      validate: ({ data }, eventData) => ({
+        crossValidation: {
+          documentNumber: {
+            event: eventData.expectedValue,
+            extracted: data.value,
+          },
+        },
         failMessages: [],
       }),
     });
     const inputs: CrossValidationInput<TestEventData>[] = [
       {
         attachmentInfo: createAttachmentInfo('att-1'),
-        eventData: createEventData('CDF', 'expected'),
+        eventData: createEventData('MTR', 'synthetic-first'),
+      },
+      {
+        attachmentInfo: createAttachmentInfo('att-2'),
+        eventData: createEventData('MTR', 'synthetic-second'),
       },
     ];
 
     const result = await crossValidateAttachments(inputs, config, extractor);
 
     expect(result.crossValidation).toEqual({
-      documentNumber: { event: '123', extracted: '456' },
+      documentNumber: {
+        event: 'synthetic-second',
+        extracted: 'extracted-second',
+      },
     });
-    expect(result.extractionMetadata['att-1']).toEqual({
-      documentType: 'recyclingManifest',
-      layoutId: null,
-      layouts: ['cdf-sinfat', 'cdf-custom-1', 'cdf-sinir'] as NonEmptyString[],
-      s3Uri: 's3://test-bucket/test-key-att-1',
+    expect(result).toHaveProperty('crossValidationByAttachment', {
+      'att-1': {
+        documentNumber: {
+          event: 'synthetic-first',
+          extracted: 'extracted-first',
+        },
+      },
+      'att-2': {
+        documentNumber: {
+          event: 'synthetic-second',
+          extracted: 'extracted-second',
+        },
+      },
     });
   });
 
