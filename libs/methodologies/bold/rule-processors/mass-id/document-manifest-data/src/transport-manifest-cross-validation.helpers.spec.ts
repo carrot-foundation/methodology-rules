@@ -1198,6 +1198,33 @@ describe('transport-manifest-cross-validation.helpers', () => {
     });
 
     describe('waste type validation', () => {
+      it.each([
+        { confidence: 'high', failCount: 1, reviewCount: 0 },
+        { confidence: 'low', failCount: 0, reviewCount: 1 },
+      ] as const)(
+        'should route a differing code read with $confidence confidence',
+        ({ confidence, failCount, reviewCount }) => {
+          const entry = createExtractedWasteTypeEntry({
+            code: '020101',
+            description: 'Lodos da lavagem',
+          });
+          const extractionResult = createExtractionResult({
+            wasteTypes: [{ ...entry, code: { ...entry.code, confidence } }],
+          });
+
+          const result = validateMtrExtractedData(extractionResult, {
+            ...baseEventData,
+            pickUpEvent: makePickUpEventWithClassification(
+              '19 08 12',
+              'Lodos de tratamento',
+            ),
+          });
+
+          expect(result.failReasons ?? []).toHaveLength(failCount);
+          expect(result.reviewReasons ?? []).toHaveLength(reviewCount);
+        },
+      );
+
       it('should not flag when code and description both match', () => {
         const extractionResult = createExtractionResult({
           wasteTypes: [
@@ -1291,7 +1318,7 @@ describe('transport-manifest-cross-validation.helpers', () => {
         expect(result.reviewRequired).toBe(false);
       });
 
-      it('should return review reason when no waste type matches', () => {
+      it('should fail when no waste type matches', () => {
         const extractionResult = createExtractionResult({
           wasteTypes: [
             createExtractedWasteTypeEntry({
@@ -1311,10 +1338,10 @@ describe('transport-manifest-cross-validation.helpers', () => {
 
         const result = validateMtrExtractedData(extractionResult, eventData);
 
-        expect(result.reviewRequired).toBe(true);
-        expect(result.reviewReasons).toBeDefined();
-        expect(result.reviewReasons?.[0]?.description).toContain('waste types');
-        expect(result.reviewReasons?.[0]?.comparedFields).toEqual([
+        expect(result.reviewRequired).toBe(false);
+        expect(result.failReasons).toBeDefined();
+        expect(result.failReasons?.[0]?.description).toContain('waste types');
+        expect(result.failReasons?.[0]?.comparedFields).toEqual([
           expect.objectContaining({
             field: 'wasteType',
           }),
@@ -1527,7 +1554,7 @@ describe('transport-manifest-cross-validation.helpers', () => {
         ).toBe(true);
       });
 
-      it('should flag document for review when extracted and event waste types differ', () => {
+      it('should fail when extracted and event waste types differ', () => {
         const extractionResult = createExtractionResult({
           wasteTypes: [
             createExtractedWasteTypeEntry({
@@ -1550,8 +1577,9 @@ describe('transport-manifest-cross-validation.helpers', () => {
 
         const result = validateMtrExtractedData(extractionResult, eventData);
 
-        expect(result.failMessages).toHaveLength(0);
-        expect(result.reviewRequired).toBe(true);
+        expect(result.failReasons).toEqual([
+          expect.objectContaining({ code: 'WASTE_TYPE_MISMATCH' }),
+        ]);
       });
 
       it('should set reviewRequired when matched entry has no quantity and weighing exists', () => {

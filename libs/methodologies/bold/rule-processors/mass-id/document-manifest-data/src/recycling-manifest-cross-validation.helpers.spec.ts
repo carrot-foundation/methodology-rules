@@ -1257,7 +1257,30 @@ describe('recycling-manifest-cross-validation.helpers', () => {
         expect(result.reviewReasons?.[0]?.code).toBe('FIELD_NOT_EXTRACTED');
       });
 
-      it('should return review reason when no waste type matches', () => {
+      it('should return review reason when a differing code was read with low confidence', () => {
+        const extractionResult = createExtractionResult({
+          wasteEntries: {
+            confidence: 'low',
+            parsed: [{ code: '020101', description: 'Lodos da lavagem' }],
+            rawMatch: '020101-Lodos da lavagem',
+          },
+        });
+
+        const result = validateCdfExtractedData(extractionResult, {
+          ...baseEventData,
+          pickUpEvent: makeEventWithClassification(
+            '190812',
+            'Lodos de tratamento biologico',
+          ),
+        });
+
+        expect(result.failMessages).toHaveLength(0);
+        expect(result.reviewReasons?.[0]?.code).toBe(
+          'RECYCLING_MANIFEST_WASTE_TYPE_MISMATCH',
+        );
+      });
+
+      it('should fail when a confidently read waste code differs', () => {
         const extractionResult = createExtractionResult({
           wasteEntries: {
             confidence: 'high',
@@ -1276,9 +1299,12 @@ describe('recycling-manifest-cross-validation.helpers', () => {
 
         const result = validateCdfExtractedData(extractionResult, eventData);
 
-        expect(result.reviewRequired).toBe(true);
-        expect(result.reviewReasons?.[0]?.description).toContain('waste types');
-        expect(result.reviewReasons?.[0]?.comparedFields).toEqual([
+        expect(result.reviewRequired).toBe(false);
+        expect(result.failReasons?.[0]?.code).toBe(
+          'RECYCLING_MANIFEST_WASTE_TYPE_MISMATCH',
+        );
+        expect(result.failReasons?.[0]?.description).toContain('waste types');
+        expect(result.failReasons?.[0]?.comparedFields).toEqual([
           expect.objectContaining({
             field: 'wasteType',
           }),
@@ -1499,7 +1525,7 @@ describe('recycling-manifest-cross-validation.helpers', () => {
         expect(result.reviewRequired).toBe(false);
       });
 
-      it('should return no issues when total weight >= weighing weight (fallback path)', () => {
+      it('should report no quantity issue when total weight >= weighing weight (fallback path)', () => {
         const extractionResult = createExtractionResult({
           wasteEntries: {
             confidence: 'high',
@@ -1526,7 +1552,12 @@ describe('recycling-manifest-cross-validation.helpers', () => {
 
         const result = validateCdfExtractedData(extractionResult, eventData);
 
-        expect(result.failMessages).toHaveLength(0);
+        expect(result.failReasons).toEqual([
+          expect.objectContaining({
+            code: 'RECYCLING_MANIFEST_WASTE_TYPE_MISMATCH',
+          }),
+        ]);
+        expect(result.reviewRequired).toBe(false);
       });
 
       it('should return review reason when weighing exceeds total weight (fallback path)', () => {
