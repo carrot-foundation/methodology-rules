@@ -14,14 +14,17 @@ import {
   BoldDocumentEventLabel,
   BoldDocumentEventName,
 } from '@carrot-fndn/shared/methodologies/bold/types';
-import { type NonEmptyString } from '@carrot-fndn/shared/types';
+import {
+  type NonEmptyString,
+  stripLicensePlateSeparators,
+} from '@carrot-fndn/shared/types';
 
 const { LOCAL_WASTE_CLASSIFICATION_ID, VEHICLE_LICENSE_PLATE } =
   BoldAttributeName;
 const { ACTOR, DROP_OFF, MOVE, PICK_UP } = BoldDocumentEventName;
 const { RECYCLER, WASTE_GENERATOR } = BoldDocumentEventLabel;
-// Keep MongoDB's regex whitespace aligned with JavaScript's normalizeString.
-const WASTE_CODE_WHITESPACE =
+// Match the JavaScript whitespace used by normalizeString and stripLicensePlateSeparators.
+const REGEX_WHITESPACE =
   '\t-\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF';
 
 export type EventsData = {
@@ -32,26 +35,22 @@ export type EventsData = {
   wasteGeneratorEvent: BoldDocumentEvent;
 };
 
-export const createLicensePlateRegex = (
-  licensePlate: NonEmptyString,
-): string => {
-  const normalizedValue = licensePlate
-    .replaceAll(/\s+/g, '')
-    .replaceAll('-', '');
+const matchNormalizedString = (value: string, separator: string): string => {
+  const escapedCharacters = [...value].map((character) =>
+    character
+      .replace(/[$()*+.?[\\\]^{|}]/, String.raw`\$&`)
+      // MongoDB rejects literal null bytes in regex patterns.
+      .replace('\u0000', String.raw`\x00`),
+  );
 
-  let escapedPattern = '';
-
-  for (const char of normalizedValue) {
-    const escapedChar = char.replaceAll(
-      /[$()*+./?[\\\]^{|}-]/g,
-      String.raw`\$&`,
-    );
-
-    escapedPattern += `${escapedChar}[-\\s]*`;
-  }
-
-  return `^${escapedPattern.slice(0, -6)}$`;
+  return `^${separator}${escapedCharacters.join(separator)}${separator}$`;
 };
+
+export const createLicensePlateRegex = (licensePlate: NonEmptyString): string =>
+  matchNormalizedString(
+    stripLicensePlateSeparators(licensePlate),
+    `[-${REGEX_WHITESPACE}]*`,
+  );
 
 /* v8 ignore next */
 export const createAuditApiService = (): AuditApiService =>
@@ -66,15 +65,10 @@ const matchWasteCode = (pickUpEvent: BoldDocumentEvent) => {
     return {};
   }
 
-  const escapedCharacters = [...normalizeString(wasteCode)].map((character) =>
-    character
-      .replace(/[$()*+.?[\\\]^{|}]/, String.raw`\$&`)
-      // MongoDB rejects literal null bytes in regex patterns.
-      .replace('\u0000', String.raw`\x00`),
+  const codePattern = matchNormalizedString(
+    normalizeString(wasteCode),
+    `[${REGEX_WHITESPACE}]*`,
   );
-  const optionalWhitespace = `[${WASTE_CODE_WHITESPACE}]*`;
-  const spacedCode = escapedCharacters.join(optionalWhitespace);
-  const codePattern = `^${optionalWhitespace}${spacedCode}${optionalWhitespace}$`;
 
   const wasteCodeAttribute = ($regex: string) => ({
     name: LOCAL_WASTE_CLASSIFICATION_ID,
@@ -92,7 +86,7 @@ const matchWasteCode = (pickUpEvent: BoldDocumentEvent) => {
       {
         'metadata.attributes': {
           $not: {
-            $elemMatch: wasteCodeAttribute(`[^${WASTE_CODE_WHITESPACE}]`),
+            $elemMatch: wasteCodeAttribute(`[^${REGEX_WHITESPACE}]`),
           },
         },
       },

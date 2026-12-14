@@ -18,9 +18,11 @@ import {
 import { stubArray } from '@carrot-fndn/shared/testing';
 import { faker } from '@faker-js/faker';
 
+import { APPROVED_ADDRESS_EQUIVALENCE_ATTRIBUTE_NAME } from './geolocation-and-address-precision.constants';
 import {
   buildAddressComparisonString,
   evaluateAddressSimilarityResult,
+  findApprovedAddressEquivalence,
   getAccreditedAddressByParticipantIdAndActorType,
   getEventGpsGeolocation,
   getGpsExceptionsFromRecyclerAccreditation,
@@ -88,9 +90,7 @@ const createGpsExceptions = (
   return exceptions;
 };
 
-const createDocumentWithExceptions = (
-  exceptions: Array<ReturnType<typeof createGpsException>>,
-) =>
+const createDocumentWithExceptions = (exceptions: unknown[]) =>
   stubBoldAccreditationDocument({
     externalEventsMap: new Map([
       [
@@ -658,5 +658,73 @@ describe('GeolocationAndAddressPrecisionHelpers', () => {
         ).toBe(resultStatus);
       },
     );
+  });
+
+  describe('findApprovedAddressEquivalence', () => {
+    const eventAddress = stubAddress({
+      city: 'Cidade Exemplo',
+      number: '100',
+      street: 'ROD XX',
+    });
+    const createEquivalence = (overrides: Record<string, unknown> = {}) => ({
+      'Approved Address': 'Rodovia XX, 100, Cidade Exemplo',
+      'Attribute Location': {
+        Asset: { Category: BoldDocumentCategory.MASS_ID },
+        Event: BoldDocumentEventName.DROP_OFF.toString(),
+      },
+      'Attribute Name': APPROVED_ADDRESS_EQUIVALENCE_ATTRIBUTE_NAME,
+      'Exception Type': BoldApprovedExceptionType.APPROVED_ADDRESS_EQUIVALENCE,
+      Reason: 'Manually verified as the accredited facility',
+      ...overrides,
+    });
+
+    it('should return undefined when the accreditation document is undefined', () => {
+      expect(
+        findApprovedAddressEquivalence(undefined, eventAddress),
+      ).toBeUndefined();
+    });
+
+    it('should return the equivalence when the normalized event address matches', () => {
+      const equivalence = createEquivalence();
+
+      expect(
+        findApprovedAddressEquivalence(
+          createDocumentWithExceptions([equivalence]),
+          eventAddress,
+        ),
+      ).toEqual(equivalence);
+    });
+
+    it('should return undefined when the event address has no comparable text', () => {
+      expect(
+        findApprovedAddressEquivalence(
+          createDocumentWithExceptions([
+            createEquivalence({ 'Approved Address': 'S/N' }),
+          ]),
+          stubAddress({ city: '', number: 'S/N', street: '' }),
+        ),
+      ).toBeUndefined();
+    });
+
+    it.each([
+      ['another exception type', { 'Exception Type': 'Other' }],
+      [
+        'a Pick-up attribute location',
+        {
+          'Attribute Location': {
+            Asset: { Category: BoldDocumentCategory.MASS_ID },
+            Event: BoldDocumentEventName.PICK_UP.toString(),
+          },
+        },
+      ],
+      ['an invalid Valid Until', { 'Valid Until': 'not-a-date' }],
+    ])('should ignore an entry with %s', (_, overrides) => {
+      expect(
+        findApprovedAddressEquivalence(
+          createDocumentWithExceptions([createEquivalence(overrides)]),
+          eventAddress,
+        ),
+      ).toBeUndefined();
+    });
   });
 });

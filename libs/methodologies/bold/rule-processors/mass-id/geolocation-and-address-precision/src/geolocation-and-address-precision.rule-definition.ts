@@ -13,5 +13,5 @@ export const ruleDefinition = {
   input: PARTICIPANT_ACCREDITATION_DOCUMENT_QUERY_CRITERIA,
   name: 'Geolocation Precision',
   slug: 'geolocation-and-address-precision',
-  version: '1.2.3',
+  version: '1.2.4',
 } as const satisfies BaseRuleDefinition<DocumentQueryCriteria>;

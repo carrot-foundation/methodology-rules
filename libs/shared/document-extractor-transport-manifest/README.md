@@ -22,4 +22,5 @@ Parsers for Brazilian **Manifesto de Transporte de Resíduos (MTR)** documents.
 
 - **System**: SINFAT and derived systems (FEPAM/RS, SEMAD/MG, IMA/SC, INEA/RJ, IEMA/ES)
 - **Scope**: Santa Catarina, Rio Grande do Sul, Minas Gerais, Rio de Janeiro, Espírito Santo
-- **Key markers**: `Manifesto de Transporte de Resíduos` WITHOUT "e Rejeitos", agency header (`Fundação Estadual`/`Secretaria de Estado`), `Tecnologia` column, 10-digit MTR number (`MTR nº 0124048986`)
+- **Key markers**: agency header (`Fundação Estadual`/`Secretaria de Estado`/`Instituto de Meio Ambiente do Estado de Santa Catarina`), `Item. Código IBAMA e Denominação` in a single column, `Tecnologia` column, 10-digit MTR number (`MTR nº 0124048986`). The title is `Manifesto de Transporte de Resíduos`; IMA/SC appends `e Rejeitos`
+- **IMA/SC**: shares the `Identificação do Gerador/Transportador/Destinador` sections and `Razão Social` + `CPF/CNPJ` fields with SIGOR, so the agency header decides the layout. `Item`, `Acondicionamento` and wrapped cells sit slightly above the other columns of the same row

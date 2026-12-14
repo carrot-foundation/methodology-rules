@@ -6,6 +6,7 @@ import {
   isNil,
   isSameCountryState,
   logger,
+  normalizeAddress,
   omitZeroStreetNumber,
 } from '@carrot-fndn/shared/helpers';
 import { getEventAttributeValue } from '@carrot-fndn/shared/methodologies/bold/getters';
@@ -32,12 +33,14 @@ import {
 import { LatitudeSchema, LongitudeSchema } from '@carrot-fndn/shared/types';
 
 import type {
+  ApprovedAddressEquivalenceException,
   GpsLatitudeApprovedException,
   GpsLongitudeApprovedException,
 } from './geolocation-and-address-precision.types';
 
 import { ADDRESS_SIMILARITY_THRESHOLD } from './geolocation-and-address-precision.constants';
 import {
+  isApprovedAddressEquivalenceException,
   isGpsLatitudeApprovedException,
   isGpsLongitudeApprovedException,
 } from './geolocation-and-address-precision.validators';
@@ -300,4 +303,31 @@ export const shouldSkipGpsValidation = (
   const hasValidLongitudeException = isGpsExceptionValid(longitudeException);
 
   return hasValidLatitudeException && hasValidLongitudeException;
+};
+
+export const findApprovedAddressEquivalence = (
+  recyclerAccreditationDocument: BoldDocument | undefined,
+  eventAddress: DocumentAddress,
+): ApprovedAddressEquivalenceException | undefined => {
+  if (isNil(recyclerAccreditationDocument)) {
+    return undefined;
+  }
+
+  const eventAddressText = normalizeAddress(
+    buildAddressComparisonString(eventAddress),
+  );
+
+  if (eventAddressText === '') {
+    return undefined;
+  }
+
+  return getApprovedExceptions(
+    recyclerAccreditationDocument,
+    BoldDocumentEventName.ACCREDITATION_RESULT,
+  )?.find(
+    (exception): exception is ApprovedAddressEquivalenceException =>
+      isApprovedAddressEquivalenceException(exception) &&
+      isApprovedExceptionValid(exception) &&
+      normalizeAddress(exception['Approved Address']) === eventAddressText,
+  );
 };

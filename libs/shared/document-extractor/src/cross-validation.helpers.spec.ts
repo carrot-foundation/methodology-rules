@@ -172,32 +172,100 @@ describe('crossValidateAttachments', () => {
     expect(result.reviewRequired).toBe(false);
   });
 
-  it('should merge crossValidation data from validate into result', async () => {
-    const extractionOutput = createExtractionOutput();
-    const extractor = createMockExtractor(extractionOutput);
+  it.each([1, 2])(
+    'keeps the existing flat payload when one attachment appears %i time(s)',
+    async (inputCount) => {
+      const extractionOutput = createExtractionOutput();
+      const extractor = createMockExtractor(extractionOutput);
+      const config = createConfig({
+        validate: () => ({
+          crossValidation: {
+            documentNumber: { event: '123', extracted: '456' },
+          },
+          failMessages: [],
+        }),
+      });
+      const inputs = Array.from({ length: inputCount }, () => ({
+        attachmentInfo: createAttachmentInfo('att-1'),
+        eventData: createEventData('CDF', 'expected'),
+      }));
+
+      const result = await crossValidateAttachments(inputs, config, extractor);
+
+      expect(result.crossValidation).toEqual({
+        documentNumber: { event: '123', extracted: '456' },
+      });
+      expect(result).not.toHaveProperty('crossValidationByAttachment');
+      expect(result.extractionMetadata['att-1']).toEqual({
+        documentType: 'recyclingManifest',
+        layoutId: null,
+        layouts: [
+          'cdf-sinfat',
+          'cdf-custom-1',
+          'cdf-sinir',
+        ] as NonEmptyString[],
+        s3Uri: 's3://test-bucket/test-key-att-1',
+      });
+    },
+  );
+
+  it('keeps comparisons for each attachment with the same audit field', async () => {
+    const extraction = createExtractionOutput();
+    const extractor: DocumentExtractorService = {
+      extract: vi
+        .fn()
+        .mockResolvedValueOnce({
+          ...extraction,
+          data: { ...extraction.data, value: 'extracted-first' },
+        })
+        .mockResolvedValueOnce({
+          ...extraction,
+          data: { ...extraction.data, value: 'extracted-second' },
+        }),
+    };
     const config = createConfig({
-      validate: () => ({
-        crossValidation: { documentNumber: { event: '123', extracted: '456' } },
+      validate: ({ data }, eventData) => ({
+        crossValidation: {
+          documentNumber: {
+            event: eventData.expectedValue,
+            extracted: data.value,
+          },
+        },
         failMessages: [],
       }),
     });
     const inputs: CrossValidationInput<TestEventData>[] = [
       {
         attachmentInfo: createAttachmentInfo('att-1'),
-        eventData: createEventData('CDF', 'expected'),
+        eventData: createEventData('MTR', 'synthetic-first'),
+      },
+      {
+        attachmentInfo: createAttachmentInfo('att-2'),
+        eventData: createEventData('MTR', 'synthetic-second'),
       },
     ];
 
     const result = await crossValidateAttachments(inputs, config, extractor);
 
     expect(result.crossValidation).toEqual({
-      documentNumber: { event: '123', extracted: '456' },
+      documentNumber: {
+        event: 'synthetic-second',
+        extracted: 'extracted-second',
+      },
     });
-    expect(result.extractionMetadata['att-1']).toEqual({
-      documentType: 'recyclingManifest',
-      layoutId: null,
-      layouts: ['cdf-sinfat', 'cdf-custom-1', 'cdf-sinir'] as NonEmptyString[],
-      s3Uri: 's3://test-bucket/test-key-att-1',
+    expect(result).toHaveProperty('crossValidationByAttachment', {
+      'att-1': {
+        documentNumber: {
+          event: 'synthetic-first',
+          extracted: 'extracted-first',
+        },
+      },
+      'att-2': {
+        documentNumber: {
+          event: 'synthetic-second',
+          extracted: 'extracted-second',
+        },
+      },
     });
   });
 
@@ -295,11 +363,12 @@ describe('crossValidateAttachments', () => {
     );
   });
 
-  it('should fail when extraction errors occur', async () => {
-    const extractor = createMockExtractor(
-      undefined,
-      new Error('Extraction failed'),
-    );
+  it('should record a finding when OCR cannot read the document', async () => {
+    const error = new Error('Extraction failed');
+
+    error.name = 'BadDocumentException';
+
+    const extractor = createMockExtractor(undefined, error);
     const config = createConfig();
     const inputs: CrossValidationInput<TestEventData>[] = [
       {
@@ -320,6 +389,24 @@ describe('crossValidateAttachments', () => {
           'Document extraction failed for attachment att-1: Extraction failed',
       },
     ]);
+  });
+
+  it('should propagate OCR throttling instead of recording a finding', async () => {
+    const error = new Error('OCR request throttled');
+
+    error.name = 'ThrottlingException';
+
+    const extractor = createMockExtractor(undefined, error);
+    const inputs: CrossValidationInput<TestEventData>[] = [
+      {
+        attachmentInfo: createAttachmentInfo('att-1'),
+        eventData: createEventData('CDF', 'expected'),
+      },
+    ];
+
+    await expect(
+      crossValidateAttachments(inputs, createConfig(), extractor),
+    ).rejects.toBe(error);
   });
 
   it('should fail with a layout not recognized reason when no layout matches the document', async () => {
@@ -345,7 +432,7 @@ describe('crossValidateAttachments', () => {
     ]);
   });
 
-  it('should fail with unknown error for non-Error exceptions', async () => {
+  it('should propagate non-Error exceptions', async () => {
     const extractor = createMockExtractor();
 
     vi.mocked(
@@ -359,9 +446,9 @@ describe('crossValidateAttachments', () => {
       },
     ];
 
-    const result = await crossValidateAttachments(inputs, config, extractor);
-
-    expect(result.failMessages[0]).toContain('Unknown error');
+    await expect(
+      crossValidateAttachments(inputs, config, extractor),
+    ).rejects.toBe('string error');
   });
 
   it('should record the low-confidence fields of every attachment once in crossValidation', async () => {
@@ -650,9 +737,13 @@ describe('crossValidateAttachments', () => {
     expect(result.failMessages).toEqual(['Tax ID mismatch']);
   });
 
-  it('should continue processing after extraction error', async () => {
+  it('should continue processing after an unreadable document', async () => {
     const extractionOutput = createExtractionOutput();
     const extractor = createMockExtractor(extractionOutput);
+    const error = new Error('First extraction failed');
+
+    error.name = 'BadDocumentException';
+
     let callCount = 0;
 
     vi.mocked(
@@ -661,7 +752,7 @@ describe('crossValidateAttachments', () => {
       callCount++;
 
       if (callCount === 1) {
-        return Promise.reject(new Error('First extraction failed'));
+        return Promise.reject(error);
       }
 
       return Promise.resolve(extractionOutput);

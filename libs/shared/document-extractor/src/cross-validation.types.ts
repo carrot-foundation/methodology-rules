@@ -45,6 +45,8 @@ export interface CrossValidationResult<
   TCrossValidation extends object = Record<string, unknown>,
 > {
   crossValidation: TCrossValidation;
+  // Multi-attachment evidence alongside the flat fields used by existing audit readers.
+  crossValidationByAttachment?: Record<string, object>;
   extractionMetadata: Record<string, ExtractionMetadata>;
   failMessages: string[];
   failReasons: ReviewReason[];

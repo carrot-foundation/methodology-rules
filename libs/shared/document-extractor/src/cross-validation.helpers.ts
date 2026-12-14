@@ -14,11 +14,12 @@ import {
 } from './document-extraction.constants';
 import {
   type DocumentExtractorService,
+  getDocumentExtractionInputError,
   NoMatchingLayoutError,
 } from './document-extractor.service';
 
 const recordExtractionFailure = (
-  error: unknown,
+  error: Error,
   attachmentInfo: AttachmentInfo,
   result: CrossValidationResult,
 ): void => {
@@ -37,7 +38,7 @@ const recordExtractionFailure = (
   // eslint-disable-next-line security/detect-object-injection
   const description = DOCUMENT_EXTRACTION_COMMENTS[code](
     attachmentInfo.attachmentId,
-    error instanceof Error ? error.message : 'Unknown error',
+    error.message,
   );
 
   result.failMessages.push(description);
@@ -73,6 +74,7 @@ const processInput = async <
   config: CrossValidationConfig<TEventData, TExtractedData, TCrossValidation>,
   extractor: DocumentExtractorService,
   result: CrossValidationResult,
+  comparisonsByAttachment: Map<string, TCrossValidation> | undefined,
 ): Promise<void> => {
   const { attachmentInfo, eventData } = input;
 
@@ -100,6 +102,10 @@ const processInput = async <
 
     if (validationResult.crossValidation) {
       Object.assign(result.crossValidation, validationResult.crossValidation);
+      comparisonsByAttachment?.set(
+        attachmentInfo.attachmentId,
+        validationResult.crossValidation,
+      );
     }
 
     result.extractionMetadata[attachmentInfo.attachmentId] = {
@@ -150,7 +156,13 @@ const processInput = async <
       );
     }
   } catch (error) {
-    recordExtractionFailure(error, attachmentInfo, result);
+    const inputError = getDocumentExtractionInputError(error);
+
+    if (!inputError) {
+      throw error;
+    }
+
+    recordExtractionFailure(inputError, attachmentInfo, result);
   }
 };
 
@@ -173,9 +185,26 @@ export const crossValidateAttachments = async <
     reviewReasons: [],
     reviewRequired: false,
   };
+  const attachmentIds = new Set(
+    inputs.map(({ attachmentInfo }) => attachmentInfo.attachmentId),
+  );
+  const comparisonsByAttachment =
+    attachmentIds.size > 1 ? new Map<string, TCrossValidation>() : undefined;
 
   for (const input of inputs) {
-    await processInput(input, config, extractor, result);
+    await processInput(
+      input,
+      config,
+      extractor,
+      result,
+      comparisonsByAttachment,
+    );
+  }
+
+  if (comparisonsByAttachment && comparisonsByAttachment.size > 0) {
+    result.crossValidationByAttachment = Object.fromEntries(
+      comparisonsByAttachment,
+    );
   }
 
   return result;

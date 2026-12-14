@@ -12,7 +12,12 @@ import {
   getDefaultLayouts,
 } from '@carrot-fndn/shared/document-extractor';
 import { getDocumentAttachmentBucketName } from '@carrot-fndn/shared/env';
-import { isNil, isNonEmptyString, logger } from '@carrot-fndn/shared/helpers';
+import {
+  isNil,
+  isNonEmptyString,
+  logger,
+  normalizeDateToISO,
+} from '@carrot-fndn/shared/helpers';
 import { isApprovedExceptionValid } from '@carrot-fndn/shared/methodologies/bold/helpers';
 import {
   BoldApprovedExceptionType,
@@ -42,6 +47,28 @@ export interface DocumentManifestEventSubject {
 }
 
 export type EventAttributeValueType = BoldAttributeValue | string | undefined;
+
+const COMPLETE_CALENDAR_DATE =
+  /^(?:\d{4}-\d{2}-\d{2}|\d{8}|\d{1,2}([/-])\d{1,2}\1\d{4})$/u;
+const TIMESTAMP_CALENDAR_DATE = /^(\d{4}-\d{2}-\d{2})[Tt ]\d{2}:\d{2}/u;
+
+export const isValidDeclaredIssueDate = (
+  value: EventAttributeValueType,
+): boolean => {
+  if (typeof value !== 'string') {
+    return false;
+  }
+
+  const date = value.trim();
+  const timestampDay = TIMESTAMP_CALENDAR_DATE.exec(date)?.[1];
+
+  // Date.parse can roll an impossible calendar day into the next month.
+  return timestampDay === undefined
+    ? COMPLETE_CALENDAR_DATE.test(date) &&
+        normalizeDateToISO(date) !== undefined
+    : normalizeDateToISO(timestampDay) !== undefined &&
+        !Number.isNaN(Date.parse(value));
+};
 
 export interface ManifestAttachments {
   attachmentInfos: AttachmentInfo[];

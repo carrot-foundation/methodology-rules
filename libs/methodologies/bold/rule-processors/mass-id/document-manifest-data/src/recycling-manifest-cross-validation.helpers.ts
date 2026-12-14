@@ -117,9 +117,6 @@ export const validateCdfExtractedData = (
   );
 
   const eventIssueDate = eventData.issueDateAttribute?.value?.toString();
-  const recyclerTimezone = getTimezoneFromAddress(
-    eventData.recyclerCountryCode ?? 'BR',
-  );
 
   const { code: eventWasteCode, description: eventWasteDescription } =
     getWasteClassification(eventData.pickUpEvent);
@@ -168,7 +165,8 @@ export const validateCdfExtractedData = (
   const issueDate = compareIssueDate(
     extractedData.issueDate,
     eventIssueDate,
-    recyclerTimezone,
+    eventData.recyclerCountryCode,
+    eventData.recyclerEvent?.address,
   );
 
   const recyclerReasons: EntityComparisonReasons = {

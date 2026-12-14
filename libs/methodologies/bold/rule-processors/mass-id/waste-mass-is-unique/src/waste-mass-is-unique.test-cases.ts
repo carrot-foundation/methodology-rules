@@ -1,3 +1,4 @@
+import type { ApiDocumentCheckDuplicatesResponse } from '@carrot-fndn/shared/methodologies/audit-api';
 import type { RuleTestCase } from '@carrot-fndn/shared/rule/types';
 
 import {
@@ -26,8 +27,8 @@ const { RECYCLER, WASTE_GENERATOR } = BoldDocumentEventLabel;
 const { VEHICLE_LICENSE_PLATE } = BoldAttributeName;
 
 interface WasteMassIsUniqueTestCase extends RuleTestCase {
-  newDuplicateDocuments: Array<{ status: DocumentStatus }>;
-  oldDuplicateDocuments: Array<{ status: DocumentStatus }>;
+  newDuplicateDocuments: ApiDocumentCheckDuplicatesResponse[];
+  oldDuplicateDocuments: ApiDocumentCheckDuplicatesResponse[];
 }
 
 export const wasteMassIsUniqueTestCases: WasteMassIsUniqueTestCase[] = [
@@ -39,17 +40,35 @@ export const wasteMassIsUniqueTestCases: WasteMassIsUniqueTestCase[] = [
     scenario: 'The document is unique',
   },
   {
-    newDuplicateDocuments: [{ status: CANCELLED }, { status: CANCELLED }],
-    oldDuplicateDocuments: [],
+    newDuplicateDocuments: [
+      { id: 'cancelled-mass-1', status: CANCELLED },
+      { id: 'cancelled-mass-2', status: CANCELLED },
+    ],
+    oldDuplicateDocuments: [{ id: 'cancelled-mass-1', status: CANCELLED }],
     resultComment: RESULT_COMMENTS.passed.ONLY_CANCELLED_DUPLICATES(2, 2),
     resultStatus: 'PASSED',
-    scenario: 'Only cancelled duplicates were found',
+    scenario: 'Only cancelled duplicates were found, including a repeated ID',
+  },
+  {
+    newDuplicateDocuments: [{ id: 'other-mass', status: OPEN }],
+    oldDuplicateDocuments: [],
+    resultComment: RESULT_COMMENTS.failed.VALID_DUPLICATE_FOUND(1, 1),
+    resultStatus: 'FAILED',
+    scenario: 'The query returned only one active MassID with a different ID',
+  },
+  {
+    newDuplicateDocuments: [],
+    oldDuplicateDocuments: [{ id: 'other-mass', status: OPEN }],
+    resultComment: RESULT_COMMENTS.failed.VALID_DUPLICATE_FOUND(1, 1),
+    resultStatus: 'FAILED',
+    scenario:
+      'The legacy query returned only one active MassID with a different ID',
   },
   {
     newDuplicateDocuments: [
-      { status: OPEN },
-      { status: OPEN },
-      { status: CANCELLED },
+      { id: 'active-mass-1', status: OPEN },
+      { id: 'active-mass-2', status: OPEN },
+      { id: 'cancelled-mass-1', status: CANCELLED },
     ],
     oldDuplicateDocuments: [],
     resultComment: RESULT_COMMENTS.failed.VALID_DUPLICATE_FOUND(3, 2),
@@ -58,17 +77,26 @@ export const wasteMassIsUniqueTestCases: WasteMassIsUniqueTestCase[] = [
   },
   {
     newDuplicateDocuments: [],
-    oldDuplicateDocuments: [{ status: OPEN }, { status: OPEN }],
+    oldDuplicateDocuments: [
+      { id: 'active-mass-1', status: OPEN },
+      { id: 'active-mass-2', status: OPEN },
+    ],
     resultComment: RESULT_COMMENTS.failed.VALID_DUPLICATE_FOUND(2, 2),
     resultStatus: 'FAILED',
     scenario: 'Valid duplicates were found in old format',
   },
   {
-    newDuplicateDocuments: [{ status: OPEN }, { status: OPEN }],
-    oldDuplicateDocuments: [{ status: CANCELLED }],
+    newDuplicateDocuments: [
+      { id: 'active-mass-1', status: OPEN },
+      { id: 'active-mass-2', status: OPEN },
+    ],
+    oldDuplicateDocuments: [
+      { id: 'active-mass-1', status: CANCELLED },
+      { id: 'cancelled-mass-1', status: CANCELLED },
+    ],
     resultComment: RESULT_COMMENTS.failed.VALID_DUPLICATE_FOUND(3, 2),
     resultStatus: 'FAILED',
-    scenario: 'Valid duplicates were found in both formats',
+    scenario: 'Both queries matched the same ID and one reported it as active',
   },
 ];
 
@@ -166,5 +194,24 @@ export const wasteMassIsUniqueErrorTestCases: WasteMassIsUniqueErrorTestCase[] =
         processorErrors.ERROR_MESSAGE.MISSING_VEHICLE_LICENSE_PLATE,
       resultStatus: 'FAILED',
       scenario: `The "${VEHICLE_LICENSE_PLATE}" attribute is missing`,
+    },
+    {
+      findingCode: 'waste-mass-is-unique.ERROR.MISSING_VEHICLE_LICENSE_PLATE',
+      massIDAuditDocument,
+      massIDDocument: {
+        ...massIDDocument,
+        externalEvents: [
+          ...(massIDDocument.externalEvents ?? []).filter(
+            (event) => event.name !== PICK_UP.toString(),
+          ),
+          stubBoldMassIDPickUpEvent({
+            metadataAttributes: [[VEHICLE_LICENSE_PLATE, ' -\t- ']],
+          }),
+        ],
+      },
+      resultComment:
+        processorErrors.ERROR_MESSAGE.MISSING_VEHICLE_LICENSE_PLATE,
+      resultStatus: 'FAILED',
+      scenario: `The "${VEHICLE_LICENSE_PLATE}" attribute contains only separators`,
     },
   ];

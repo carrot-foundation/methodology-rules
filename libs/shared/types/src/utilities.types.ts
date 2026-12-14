@@ -7,15 +7,15 @@ const MERCOSUL_PLATE = /^[A-Z]{3}\d[A-Z]\d{2}$/;
 const LEGACY_PLATE = /^[A-Z]{3}\d{4}$/;
 const SHORT_PLATE = /^[A-Z]{2}\d{4}$/;
 
-const normalizePlate = (v: string): string =>
-  v.toUpperCase().replaceAll(PLATE_SEPARATORS, '');
+export const stripLicensePlateSeparators = (value: string): string =>
+  value.replaceAll(PLATE_SEPARATORS, '');
 
 export const LicensePlateSchema = z
   .string()
   .nonempty()
   .refine(
     (v) => {
-      const plate = normalizePlate(v);
+      const plate = stripLicensePlateSeparators(v.toUpperCase());
 
       return (
         MERCOSUL_PLATE.test(plate) ||
