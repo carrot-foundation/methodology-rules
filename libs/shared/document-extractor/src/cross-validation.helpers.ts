@@ -14,11 +14,12 @@ import {
 } from './document-extraction.constants';
 import {
   type DocumentExtractorService,
+  getDocumentExtractionInputError,
   NoMatchingLayoutError,
 } from './document-extractor.service';
 
 const recordExtractionFailure = (
-  error: unknown,
+  error: Error,
   attachmentInfo: AttachmentInfo,
   result: CrossValidationResult,
 ): void => {
@@ -37,7 +38,7 @@ const recordExtractionFailure = (
   // eslint-disable-next-line security/detect-object-injection
   const description = DOCUMENT_EXTRACTION_COMMENTS[code](
     attachmentInfo.attachmentId,
-    error instanceof Error ? error.message : 'Unknown error',
+    error.message,
   );
 
   result.failMessages.push(description);
@@ -150,7 +151,13 @@ const processInput = async <
       );
     }
   } catch (error) {
-    recordExtractionFailure(error, attachmentInfo, result);
+    const inputError = getDocumentExtractionInputError(error);
+
+    if (!inputError) {
+      throw error;
+    }
+
+    recordExtractionFailure(inputError, attachmentInfo, result);
   }
 };
 
