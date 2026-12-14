@@ -10,6 +10,7 @@ import {
   and,
   eventLabelIsAnyOf,
   eventNameIsAnyOf,
+  getVehiclePlateRequirement,
 } from '@carrot-fndn/shared/methodologies/bold/predicates';
 import { ParentDocumentRuleProcessor } from '@carrot-fndn/shared/methodologies/bold/processors';
 import {
@@ -42,9 +43,11 @@ import {
 const { ACTOR, DROP_OFF, PICK_UP } = BoldDocumentEventName;
 const { RECYCLER, WASTE_GENERATOR } = BoldDocumentEventLabel;
 const { VEHICLE_LICENSE_PLATE } = BoldAttributeName;
+const MAX_CANDIDATE_EVIDENCE = 5;
 
 interface RuleSubject {
   cancelledCount: number;
+  candidateMassIDs?: NonEmptyString[];
   totalDuplicates: number;
   validDuplicatesCount: number;
 }
@@ -68,11 +71,12 @@ export class WasteMassIsUniqueProcessor extends ParentDocumentRuleProcessor<Rule
 
       const ruleSubject = await this.getRuleSubject(document);
 
-      const { resultComment, resultFindings, resultStatus } =
+      const { resultComment, resultContent, resultFindings, resultStatus } =
         this.evaluateResult(ruleSubject);
 
       return mapToRuleOutput(ruleInput, resultStatus, {
         resultComment: getOrUndefined(resultComment),
+        resultContent,
         resultFindings,
       });
     } catch (error: unknown) {
@@ -86,9 +90,27 @@ export class WasteMassIsUniqueProcessor extends ParentDocumentRuleProcessor<Rule
 
   protected evaluateResult({
     cancelledCount,
+    candidateMassIDs,
     totalDuplicates,
     validDuplicatesCount,
   }: RuleSubject): EvaluateResultOutput {
+    // The duplicate endpoint returns IDs and statuses. The matching fields establish similarity only.
+    if (candidateMassIDs !== undefined && validDuplicatesCount > 0) {
+      return {
+        ...WASTE_MASS_IS_UNIQUE_FINDINGS.result(
+          'REVIEW_REQUIRED.AMBIGUOUS_PLATE_EXEMPT_MATCH',
+          validDuplicatesCount,
+        ),
+        resultContent: {
+          duplicateCandidates: {
+            count: validDuplicatesCount,
+            massIDs: candidateMassIDs,
+          },
+        },
+        resultStatus: 'REVIEW_REQUIRED',
+      };
+    }
+
     if (validDuplicatesCount > 0) {
       return {
         ...WASTE_MASS_IS_UNIQUE_FINDINGS.result(
@@ -140,11 +162,15 @@ export class WasteMassIsUniqueProcessor extends ParentDocumentRuleProcessor<Rule
       );
     }
 
-    const validDuplicatesCount = [...activeByID.values()].filter(
-      Boolean,
-    ).length;
+    const activeMassIDs = [...activeByID]
+      .filter(([, active]) => active)
+      .map(([id]) => id);
+    const validDuplicatesCount = activeMassIDs.length;
 
     return {
+      ...(eventsData.vehicleLicensePlate === undefined && {
+        candidateMassIDs: activeMassIDs.slice(0, MAX_CANDIDATE_EVIDENCE),
+      }),
       cancelledCount: activeByID.size - validDuplicatesCount,
       totalDuplicates: activeByID.size,
       validDuplicatesCount,
@@ -176,7 +202,20 @@ export class WasteMassIsUniqueProcessor extends ParentDocumentRuleProcessor<Rule
       'MISSING_WASTE_GENERATOR_EVENT',
     );
 
-    const vehicleLicensePlate = this.getVehicleLicensePlate(pickUpEvent);
+    const requirement = getVehiclePlateRequirement(pickUpEvent);
+
+    if (requirement === 'DESCRIPTION_REQUIRED') {
+      throw this.errorProcessor.getKnownError(
+        WASTE_MASS_IS_UNIQUE_FINDINGS.render(
+          'ERROR.MISSING_VEHICLE_DESCRIPTION',
+        ),
+      );
+    }
+
+    const vehicleLicensePlate =
+      requirement === 'PLATE_REQUIRED'
+        ? this.getVehicleLicensePlate(pickUpEvent)
+        : undefined;
 
     return {
       dropOffEvent,

@@ -1,4 +1,5 @@
 import {
+  stubBoldMassIDPickUpEvent,
   stubDocumentEvent,
   stubDocumentEventAttribute,
   stubDocumentEventWithMetadata,
@@ -9,6 +10,7 @@ import {
   BoldDocumentEventLabel,
   BoldDocumentEventName,
   BoldParticipantType,
+  BoldVehicleType,
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import { CARROT_PARTICIPANT_BY_ENVIRONMENT } from '@carrot-fndn/shared/methodologies/bold/utils';
 import { stubArray, stubEnumValue } from '@carrot-fndn/shared/testing';
@@ -23,12 +25,54 @@ import {
   eventHasName,
   eventHasNonEmptyStringAttribute,
   eventsHasSameMetadataAttributeValue,
+  getVehiclePlateRequirement,
   hasWeightFormat,
   isActorEvent,
   isRecycledEvent,
 } from './event.predicates';
 
 describe('Event Predicates', () => {
+  describe('getVehiclePlateRequirement', () => {
+    const { BICYCLE, OTHERS, TRUCK } = BoldVehicleType;
+    const { VEHICLE_DESCRIPTION, VEHICLE_TYPE } = BoldAttributeName;
+
+    it.each([
+      { description: undefined, requirement: 'EXEMPT', vehicleType: BICYCLE },
+      {
+        description: 'Manual trolley',
+        requirement: 'EXEMPT',
+        vehicleType: OTHERS,
+      },
+      {
+        description: ' \t ',
+        requirement: 'DESCRIPTION_REQUIRED',
+        vehicleType: OTHERS,
+      },
+      {
+        description: undefined,
+        requirement: 'PLATE_REQUIRED',
+        vehicleType: TRUCK,
+      },
+      {
+        description: undefined,
+        requirement: 'PLATE_REQUIRED',
+        vehicleType: undefined,
+      },
+    ])(
+      'returns $requirement for vehicle type $vehicleType and description $description',
+      ({ description, requirement, vehicleType }) => {
+        const event = stubBoldMassIDPickUpEvent({
+          metadataAttributes: [
+            [VEHICLE_DESCRIPTION, description],
+            [VEHICLE_TYPE, vehicleType],
+          ],
+        });
+
+        expect(getVehiclePlateRequirement(event)).toBe(requirement);
+      },
+    );
+  });
+
   describe('eventHasActorParticipant', () => {
     it('should return true if the event is an actor participant type', () => {
       const event = stubDocumentEvent();
