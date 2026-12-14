@@ -131,25 +131,31 @@ export const compareWasteType = (
     .filter(Boolean)
     .join(' - ');
 
-  return {
-    debug,
-    validation: [
+  const reason = {
+    ...options.onMismatch({
+      eventClassification: eventSummary,
+      extractedEntries: extractedSummary,
+    }),
+    comparedFields: [
       {
-        reviewReason: {
-          ...options.onMismatch({
-            eventClassification: eventSummary,
-            extractedEntries: extractedSummary,
-          }),
-          comparedFields: [
-            {
-              event: eventSummary,
-              extracted: extractedSummary,
-              field: 'wasteType',
-            },
-          ],
-        },
+        event: eventSummary,
+        extracted: extractedSummary,
+        field: 'wasteType',
       },
     ],
+  };
+
+  const isCodeMismatch =
+    trimmedEventCode !== undefined &&
+    meaningfulEntries.every((e) => e.code?.trim()) &&
+    debug.entries?.every((e) => e.isCodeMatch !== true) === true;
+
+  return {
+    debug,
+    validation:
+      options.confidence === 'high' && isCodeMismatch
+        ? [{ failReason: reason }]
+        : [{ reviewReason: reason }],
   };
 };
 

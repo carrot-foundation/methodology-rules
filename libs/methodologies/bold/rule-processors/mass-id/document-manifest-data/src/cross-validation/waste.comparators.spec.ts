@@ -80,6 +80,72 @@ describe('cross-validation waste comparators', () => {
       );
     });
 
+    it.each(['01 01 01', '010101'])(
+      'should return failReason when a confidently read code differs from the event code %s',
+      (eventCode) => {
+        const result = compareWasteType(
+          [{ code: '020202', description: 'Residuos de papel' }],
+          eventCode,
+          'Residuos de papel',
+          { confidence: 'high', onMismatch: onWasteMismatch },
+        );
+
+        expect(result.validation).toEqual([
+          {
+            failReason: expect.objectContaining({
+              code: 'WASTE_TYPE_MISMATCH',
+              comparedFields: [expect.objectContaining({ field: 'wasteType' })],
+            }),
+          },
+        ]);
+      },
+    );
+
+    it.each<[string, WasteTypeEntryData[], string | undefined]>([
+      [
+        'an entry has no code',
+        [
+          { code: '020202', description: 'Residuos de plastico' },
+          { description: 'Residuos de vidro' },
+        ],
+        '01 01 01',
+      ],
+      [
+        'the code matches but the description does not',
+        [
+          { code: '020202', description: 'Residuos de plastico' },
+          { code: '010101', description: 'Lodos de tratamento' },
+        ],
+        '01 01 01',
+      ],
+      [
+        'the event has no code',
+        [{ code: '020202', description: 'Residuos de plastico' }],
+        undefined,
+      ],
+    ])('should keep reviewReason when %s', (_scenario, entries, eventCode) => {
+      const result = compareWasteType(entries, eventCode, 'Residuos de papel', {
+        confidence: 'high',
+        onMismatch: onWasteMismatch,
+      });
+
+      expect(result.validation).toEqual([{ reviewReason: expect.anything() }]);
+    });
+
+    it('should ignore blank entries when deciding to fail', () => {
+      const result = compareWasteType(
+        [
+          { code: '020202', description: 'Residuos de plastico' },
+          { description: '' },
+        ],
+        '01 01 01',
+        'Residuos de papel',
+        { confidence: 'high', onMismatch: onWasteMismatch },
+      );
+
+      expect(result.validation).toEqual([{ failReason: expect.anything() }]);
+    });
+
     it('should return notExtractedReason when no entries provided', () => {
       const result = compareWasteType(undefined, '01 01 01', 'Residuos', {
         notExtractedReason,
