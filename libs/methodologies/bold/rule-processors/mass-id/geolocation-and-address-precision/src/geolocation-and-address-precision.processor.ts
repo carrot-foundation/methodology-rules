@@ -363,7 +363,19 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
       ];
     }
 
-    // Tier 2: 2-30km — check country/state then address similarity
+    // A passing GPS check cannot resolve the intermediate-band address result.
+    const gpsFailures =
+      actorType === MassIDActorType.RECYCLER && !isNil(gpsGeolocation)
+        ? this.evaluateGpsData({
+            accreditedAddress,
+            actorType,
+            addressDistance,
+            eventName,
+            gpsGeolocation,
+            recyclerAccreditationDocument,
+          }).filter((result) => result.resultStatus === 'FAILED')
+        : [];
+
     if (!hasSameCountryAndState(eventAddress, accreditedAddress)) {
       return [
         {
@@ -374,6 +386,7 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
           ),
           resultStatus: 'FAILED',
         },
+        ...gpsFailures,
       ];
     }
 
@@ -396,6 +409,7 @@ export class GeolocationAndAddressPrecisionProcessor extends RuleDataProcessor {
           resultStatus: 'REVIEW_REQUIRED',
         }),
       }),
+      ...gpsFailures,
     ];
   }
 

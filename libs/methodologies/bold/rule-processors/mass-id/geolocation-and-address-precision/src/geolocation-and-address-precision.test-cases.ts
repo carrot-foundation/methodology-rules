@@ -25,6 +25,7 @@ import {
 import {
   type DocumentAddress,
   type DocumentParticipant,
+  type Geolocation,
 } from '@carrot-fndn/shared/types';
 import { faker } from '@faker-js/faker';
 import { expect } from 'vitest';
@@ -510,6 +511,8 @@ const buildSimilarParticipantsTestCase = ({
   recyclerAccreditationAddress,
   recyclerApprovedExceptions,
   recyclerEventAddress,
+  recyclerGps,
+  recyclerHasGpsException = false,
   resultComment,
   resultStatus,
   scenario,
@@ -517,6 +520,8 @@ const buildSimilarParticipantsTestCase = ({
   recyclerAccreditationAddress: ReturnType<typeof stubAddress>;
   recyclerApprovedExceptions?: unknown[];
   recyclerEventAddress: ReturnType<typeof stubAddress>;
+  recyclerGps?: Geolocation | undefined;
+  recyclerHasGpsException?: boolean;
   resultComment: GeolocationAndAddressPrecisionTestCase['resultComment'];
   resultStatus: GeolocationAndAddressPrecisionTestCase['resultStatus'];
   scenario: string;
@@ -527,7 +532,12 @@ const buildSimilarParticipantsTestCase = ({
       createAccreditationDocumentWithAddress(
         recyclerAccreditationAddress,
         similarRecyclerParticipant,
-        recyclerApprovedExceptions,
+        recyclerHasGpsException
+          ? [
+              ...(recyclerApprovedExceptions ?? []),
+              ...createGpsExceptions(DROP_OFF),
+            ]
+          : recyclerApprovedExceptions,
       ),
     ],
     [
@@ -561,6 +571,8 @@ const buildSimilarParticipantsTestCase = ({
         DROP_OFF,
         recyclerEventAddress,
         similarRecyclerParticipant,
+        recyclerGps?.latitude,
+        recyclerGps?.longitude,
       ),
       [PICK_UP]: createMassIDEvent(
         PICK_UP,
@@ -573,6 +585,52 @@ const buildSimilarParticipantsTestCase = ({
   resultStatus,
   scenario,
 });
+
+// Latitude offsets from the equator that round to the boundary distances in meters.
+const latitudeByDistance = {
+  2000: 179_663e-7,
+  2001: 179_753e-7,
+  30_000: 2_694_946e-7,
+  30_001: 2_695_036e-7,
+} as const;
+
+export const createRecyclerDistanceTestCase = (
+  addressMeters: keyof typeof latitudeByDistance,
+  gpsMeters?: keyof typeof latitudeByDistance,
+  recyclerHasGpsException = false,
+) => {
+  const accreditedAddress = {
+    ...similarRecyclerEventAddress,
+    latitude: 0,
+    longitude: 10,
+  };
+  const eventAddress = {
+    ...accreditedAddress,
+    latitude: latitudeByDistance[addressMeters],
+  };
+  const recyclerGps =
+    gpsMeters === undefined
+      ? undefined
+      : {
+          latitude: latitudeByDistance[gpsMeters],
+          longitude: accreditedAddress.longitude,
+        };
+
+  return {
+    addressDistance: calculateDistance(eventAddress, accreditedAddress),
+    gpsDistance:
+      recyclerGps && calculateDistance(accreditedAddress, recyclerGps),
+    testCase: buildSimilarParticipantsTestCase({
+      recyclerAccreditationAddress: accreditedAddress,
+      recyclerEventAddress: eventAddress,
+      recyclerGps,
+      recyclerHasGpsException,
+      resultComment: '',
+      resultStatus: 'PASSED',
+      scenario: 'recycler address and GPS distances',
+    }),
+  };
+};
 
 const validAccreditationDocuments = new Map([
   [

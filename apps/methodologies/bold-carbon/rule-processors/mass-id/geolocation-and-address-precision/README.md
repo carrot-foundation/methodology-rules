@@ -15,7 +15,7 @@ Methodology: **BOLD Carbon**
 
 ## 📄 Description
 
-Validates event addresses against accredited addresses using tiered distance thresholds: ≤2 km passes with GPS check, 2–30 km requires address similarity review, >30 km fails. For recyclers, also validates GPS coordinates against the accredited address when available.
+Validates event addresses against accredited addresses. Up to 2 km, the address passes and GPS is checked when available. Above 2 km through 30 km, matching addresses require review and captured recycler GPS is checked against the accredited address. Recycler GPS beyond 2 km fails even if the addresses match, unless an approved GPS exception applies. Event addresses beyond 30 km fail.
 
 ## 📋 Methodology Framework Rules
 
