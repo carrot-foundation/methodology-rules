@@ -282,7 +282,7 @@ export const validateMtrExtractedData = (
   );
 
   const hasUnreliableWasteCode = extractedData.wasteTypes?.some(
-    ({ code }) => code.parsed !== '' && code.confidence !== 'high',
+    ({ code }) => code.parsed.trim() !== '' && code.confidence !== 'high',
   );
 
   const wasteType = compareWasteType(
@@ -290,7 +290,9 @@ export const validateMtrExtractedData = (
     eventWasteCode,
     eventWasteDescription,
     {
-      confidence: hasUnreliableWasteCode === true ? 'low' : 'high',
+      ...(extractedData.wasteTypes !== undefined && {
+        confidence: hasUnreliableWasteCode === true ? 'low' : 'high',
+      }),
       notExtractedReason: REVIEW_REASONS.FIELD_NOT_EXTRACTED({
         field: 'waste type entries',
       }),

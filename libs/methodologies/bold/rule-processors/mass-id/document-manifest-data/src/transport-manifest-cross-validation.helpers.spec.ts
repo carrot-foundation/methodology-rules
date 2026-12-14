@@ -1225,6 +1225,57 @@ describe('transport-manifest-cross-validation.helpers', () => {
         },
       );
 
+      it.each([
+        {
+          expected: { failReasons: 0, reviewReasons: 1 },
+          scenario: 'another differing code read with low confidence',
+          secondRow: { code: '020102', description: 'Outros lodos' },
+        },
+        {
+          expected: { failReasons: 1, reviewReasons: 0 },
+          scenario: 'a blank row read with low confidence',
+          secondRow: { code: ' ', description: '' },
+        },
+      ])(
+        'should route a differing code next to $scenario',
+        ({ expected, secondRow }) => {
+          const second = createExtractedWasteTypeEntry(secondRow);
+          const extractionResult = createExtractionResult({
+            wasteTypes: [
+              createExtractedWasteTypeEntry({
+                code: '020101',
+                description: 'Lodos da lavagem',
+              }),
+              { ...second, code: { ...second.code, confidence: 'low' } },
+            ],
+          });
+
+          const result = validateMtrExtractedData(extractionResult, {
+            ...baseEventData,
+            pickUpEvent: makePickUpEventWithClassification(
+              '19 08 12',
+              'Lodos de tratamento',
+            ),
+          });
+
+          expect(result.failReasons ?? []).toHaveLength(expected.failReasons);
+          expect(result.reviewReasons ?? []).toHaveLength(
+            expected.reviewReasons,
+          );
+        },
+      );
+
+      it('should not report a code confidence when no rows were extracted', () => {
+        const result = validateMtrExtractedData(
+          createExtractionResult({ wasteTypes: undefined as never }),
+          baseEventData,
+        );
+
+        expect(
+          (result.crossValidation as MtrCrossValidation).wasteType,
+        ).not.toHaveProperty('confidence');
+      });
+
       it('should not flag when code and description both match', () => {
         const extractionResult = createExtractionResult({
           wasteTypes: [
