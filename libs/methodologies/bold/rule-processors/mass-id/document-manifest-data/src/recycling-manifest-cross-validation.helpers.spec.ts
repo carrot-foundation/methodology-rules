@@ -705,8 +705,8 @@ describe('recycling-manifest-cross-validation.helpers', () => {
         const extractionResult = createExtractionResult({
           issueDate: {
             confidence: 'high',
-            parsed: '2024-01-02',
-            rawMatch: '02/01/2024',
+            parsed: '2024-01-03',
+            rawMatch: '03/01/2024',
           },
         });
 

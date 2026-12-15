@@ -56,31 +56,33 @@ const SIGNATURE_PATTERNS = [
 
 const ALL_SECTION_PATTERNS = Object.values(SECTION_PATTERNS);
 
-const GENERATOR_CPF_PATTERN =
+const TAX_ID_LABEL_PATTERN = /\b(?:CPF\s*\/\s*)?CNPJ\b/i;
+
+const LABELED_CPF_PATTERN =
   /\bCPF\/CNPJ[ \t]*:\s*(\d{3}[.,]\d{3}[.,]\d{3}-\d{2})(?![\d./-])/i;
 
-const extractSinfatGenerator = (text: string) => {
-  const generator = extractMtrEntityWithAddress(
+const extractSinfatEntity = (text: string, sectionPattern: RegExp) => {
+  const entity = extractMtrEntityWithAddress(
     text,
-    SECTION_PATTERNS.generator,
+    sectionPattern,
     ALL_SECTION_PATTERNS,
     MTR_PATTERNS.brazilianTaxId,
   );
 
-  if (generator.taxId.confidence === 'high') {
-    return generator;
+  if (entity.taxId.confidence === 'high') {
+    return entity;
   }
 
-  const section = extractSection(
-    text,
-    SECTION_PATTERNS.generator,
-    ALL_SECTION_PATTERNS,
-  );
-  const cpf =
-    section === undefined ? null : GENERATOR_CPF_PATTERN.exec(section);
+  const section = extractSection(text, sectionPattern, ALL_SECTION_PATTERNS);
+  const cpf = section === undefined ? null : LABELED_CPF_PATTERN.exec(section);
 
-  if (section === undefined || cpf === null) {
-    return generator;
+  // A CPF under a later label belongs to someone else printed in the section.
+  if (
+    section === undefined ||
+    cpf === null ||
+    section.search(TAX_ID_LABEL_PATTERN) !== cpf.index
+  ) {
+    return entity;
   }
 
   // SINFAT prints the name before the tax ID. Keep later address fields out
@@ -90,9 +92,9 @@ const extractSinfatGenerator = (text: string) => {
 
   return extractMtrEntityWithAddress(
     identityFields,
-    SECTION_PATTERNS.generator,
+    sectionPattern,
     ALL_SECTION_PATTERNS,
-    GENERATOR_CPF_PATTERN,
+    LABELED_CPF_PATTERN,
     section,
   );
 };
@@ -215,14 +217,12 @@ export class MtrSinfatParser implements DocumentParser<MtrExtractedData> {
 
     extractMtrDates(text, extractionResult.blocks, partialData);
 
-    partialData.generator = extractSinfatGenerator(text);
-
-    partialData.hauler = extractMtrEntityWithAddress(
+    partialData.generator = extractSinfatEntity(
       text,
-      SECTION_PATTERNS.hauler,
-      ALL_SECTION_PATTERNS,
-      MTR_PATTERNS.brazilianTaxId,
+      SECTION_PATTERNS.generator,
     );
+
+    partialData.hauler = extractSinfatEntity(text, SECTION_PATTERNS.hauler);
 
     partialData.receiver = extractMtrEntityWithAddress(
       text,

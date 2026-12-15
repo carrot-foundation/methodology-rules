@@ -3,7 +3,10 @@ import type {
   ReviewReason,
 } from '@carrot-fndn/shared/document-extractor';
 
-import { utcIsoToLocalDate } from '@carrot-fndn/shared/helpers';
+import {
+  dateDifferenceInDays,
+  utcIsoToLocalDate,
+} from '@carrot-fndn/shared/helpers';
 
 import type {
   MtrNumbersComparison,
@@ -22,6 +25,21 @@ const ddmmyyyyToIso = (dmy: string): string => {
 
 const isBidirectionalSubstring = (a: string, b: string): boolean =>
   a.includes(b) || b.includes(a);
+
+// An operator can close the CDF period a few days before or after the receipt it certifies.
+const PERIOD_REVIEW_WINDOW_DAYS = 7;
+
+const isNearPeriod = (
+  localDate: string,
+  { end, start }: { end: string; start: string },
+): boolean =>
+  [start, end].some((bound) => {
+    const daysDiff = dateDifferenceInDays(localDate, ddmmyyyyToIso(bound));
+
+    return (
+      daysDiff !== undefined && Math.abs(daysDiff) <= PERIOD_REVIEW_WINDOW_DAYS
+    );
+  });
 
 export const comparePeriod = (
   periodField: ExtractedField<string> | undefined,
@@ -101,7 +119,8 @@ export const comparePeriod = (
   return {
     debug,
     validation:
-      periodField.confidence === 'high'
+      periodField.confidence === 'high' &&
+      !isNearPeriod(localEventDate!, periodRange)
         ? [{ failReason: reason }]
         : [{ reviewReason: reason }],
   };
