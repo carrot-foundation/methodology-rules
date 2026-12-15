@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.8 (2026-12-15)
+
+- Read more manifest evidence and review near-miss dates (#597)
+
 ## 1.1.7 (2026-12-14)
 
 - Fail a manifest whose waste code differs from the event (#600)
