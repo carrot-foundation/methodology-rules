@@ -23,6 +23,7 @@ import {
 } from './layout-registry.helpers';
 import {
   applyTextLayerMerge,
+  compareDocumentAnchors,
   highConfidenceFieldsAgree,
   mergeTextLayerFields,
 } from './text-layer-merge.helpers';
@@ -34,6 +35,10 @@ const MTR_TAX_ID_ROLES = ['generator', 'hauler'] as const;
 type MtrRetryData = BaseExtractedData &
   Partial<Record<'documentNumber' | MtrTaxIdRole, unknown>>;
 type MtrTaxIdRole = (typeof MTR_TAX_ID_ROLES)[number];
+type PdfBaseline<T extends BaseExtractedData> = {
+  output: ExtractionOutput<T>;
+  unmergedTextLayer?: T;
+};
 type SinglePagePdfRenderer = (
   input: TextExtractionInput,
 ) => Promise<Uint8Array | undefined>;
@@ -141,9 +146,9 @@ export class DocumentExtractor implements DocumentExtractorService {
     parser: DocumentParser<T>,
     input: TextExtractionInput,
     output: ExtractionOutput<T>,
-  ): Promise<ExtractionOutput<T>> {
+  ): Promise<PdfBaseline<T>> {
     if (!this.textLayerExtractor) {
-      return output;
+      return { output };
     }
 
     try {
@@ -167,7 +172,12 @@ export class DocumentExtractor implements DocumentExtractorService {
         'PDF text layer compared with OCR',
       );
 
-      return applyTextLayerMerge(output, merge);
+      return {
+        output: applyTextLayerMerge(output, merge),
+        ...(merge.outcome === 'unverified' && {
+          unmergedTextLayer: textLayerData,
+        }),
+      };
     } catch (error) {
       if (
         !getUnreadableDocumentError(error) &&
@@ -181,7 +191,7 @@ export class DocumentExtractor implements DocumentExtractorService {
         'No usable PDF text layer, using OCR only',
       );
 
-      return output;
+      return { output };
     }
   }
 
@@ -259,7 +269,7 @@ export class DocumentExtractor implements DocumentExtractorService {
   private async retryEmptyTaxIds<T extends BaseExtractedData>(
     parser: DocumentParser<T>,
     input: TextExtractionInput,
-    baseline: ExtractionOutput<T>,
+    { output: baseline, unmergedTextLayer }: PdfBaseline<T>,
   ): Promise<ExtractionOutput<T>> {
     const roles = getEmptyTaxIdRoles(baseline.data);
 
@@ -270,6 +280,19 @@ export class DocumentExtractor implements DocumentExtractorService {
       hasLowLayoutScore(baseline) ||
       baseline.reviewReasons.some(({ code }) => code === 'TEXT_LAYER_MISMATCH')
     ) {
+      return baseline;
+    }
+
+    if (
+      unmergedTextLayer &&
+      compareDocumentAnchors(baseline.data, unmergedTextLayer).outcome ===
+        'disagreement'
+    ) {
+      logger.info(
+        { outcome: 'text_layer_disagreement' },
+        'Rendered PDF page OCR retry',
+      );
+
       return baseline;
     }
 

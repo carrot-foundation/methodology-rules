@@ -22,11 +22,14 @@ import {
 } from './document-extraction.constants';
 
 export type TextLayerMergeResult<T extends BaseExtractedData> =
-  | { data: T; outcome: 'filled' }
-  | { mismatchedField: string; outcome: 'disagreement' }
-  | { outcome: 'unverified' };
+  | UnmergedTextLayer
+  | { data: T; outcome: 'filled' };
 
 type FieldGroup = Record<string, unknown>;
+
+type UnmergedTextLayer =
+  | { mismatchedField: string; outcome: 'disagreement' }
+  | { outcome: 'unverified' };
 
 const ANCHOR_FIELD_NAMES = new Set(['documentNumber', 'taxId']);
 
@@ -141,23 +144,10 @@ const fillGroup = (
   return merged;
 };
 
-export const mergeTextLayerFields = <T extends BaseExtractedData>(
-  primary: T,
-  textLayer: T,
-  textLayerBlankFields: readonly string[] = [],
-  allowedFields?: ReadonlySet<string>,
-): TextLayerMergeResult<T> => {
-  const merged = fillGroup(
-    primary as unknown as FieldGroup,
-    textLayer as unknown as FieldGroup,
-    textLayerBlankFields,
-    allowedFields,
-  );
-
-  if (isDeepStrictEqual(merged, primary)) {
-    return { outcome: 'unverified' };
-  }
-
+export const compareDocumentAnchors = (
+  primary: BaseExtractedData,
+  textLayer: BaseExtractedData,
+): UnmergedTextLayer | { outcome: 'matched' } => {
   const textLayerAnchors = collectAnchors(textLayer as unknown as FieldGroup);
   let agreedAnchors = 0;
 
@@ -180,8 +170,30 @@ export const mergeTextLayerFields = <T extends BaseExtractedData>(
     agreedAnchors += 1;
   }
 
-  if (agreedAnchors === 0) {
+  return { outcome: agreedAnchors === 0 ? 'unverified' : 'matched' };
+};
+
+export const mergeTextLayerFields = <T extends BaseExtractedData>(
+  primary: T,
+  textLayer: T,
+  textLayerBlankFields: readonly string[] = [],
+  allowedFields?: ReadonlySet<string>,
+): TextLayerMergeResult<T> => {
+  const merged = fillGroup(
+    primary as unknown as FieldGroup,
+    textLayer as unknown as FieldGroup,
+    textLayerBlankFields,
+    allowedFields,
+  );
+
+  if (isDeepStrictEqual(merged, primary)) {
     return { outcome: 'unverified' };
+  }
+
+  const anchors = compareDocumentAnchors(primary, textLayer);
+
+  if (anchors.outcome !== 'matched') {
+    return anchors;
   }
 
   const rest = Object.fromEntries(

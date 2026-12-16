@@ -736,6 +736,30 @@ describe('DocumentExtractor', () => {
       expect(render).not.toHaveBeenCalled();
     });
 
+    it('should keep the low tax ID when the text layer conflicts without filling a field', async () => {
+      textLayer.extractText.mockResolvedValue(
+        mtrData({
+          ...pdfFields,
+          documentNumber: createHighConfidenceField('MTR-2'),
+        }),
+      );
+
+      expect(await extract()).toEqual(
+        await extractor.extract(input, { textExtractionResult: pdfOcr }),
+      );
+      expect(render).not.toHaveBeenCalled();
+    });
+
+    it('should allow image OCR when an agreeing text layer fills no fields', async () => {
+      textLayer.extractText.mockResolvedValue(pdfOcr);
+
+      expect(await extract()).toMatchObject({
+        data: { generator: { taxId } },
+        reviewRequired: false,
+      });
+      expect(render).toHaveBeenCalledOnce();
+    });
+
     it('should skip rendering for another document type', async () => {
       await new DocumentExtractor(mockTextExtractor, textLayer, render).extract(
         { filePath: 'ticket.pdf' },
