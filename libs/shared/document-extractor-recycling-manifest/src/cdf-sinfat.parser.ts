@@ -129,22 +129,30 @@ const recoverBlankGeneratorStreet: NonNullable<
   const heading = stripped.findIndex(({ text }) =>
     GENERATOR_HEADING.test(text),
   );
-  const section = stripped.filter(
-    ({ blockType, text }, index) =>
-      blockType !== 'LINE' ||
-      (index > heading && !/^(?:Municipio|UF)\s*:/i.test(text)),
+  const wasteHeading = stripped.findIndex(
+    ({ text }, index) => index > heading && WASTE_HEADING.test(text),
   );
 
-  if (
-    heading === -1 ||
-    !isLabelValueBlank(section, /^Endereco\s*:/i, WASTE_HEADING)
-  ) {
+  if (heading === -1 || wasteHeading === -1) {
     return;
   }
 
   const sectionLines = stripped
-    .slice(heading + 1)
+    .slice(heading + 1, wasteHeading)
     .filter(({ blockType }) => blockType === 'LINE');
+  // Graphics and page markers stay: the blank check reads them.
+  const blankEvidence = stripped.filter(
+    ({ blockType, text }, index) =>
+      blockType !== 'LINE' ||
+      (index > heading &&
+        index <= wasteHeading &&
+        !/^(?:Municipio|UF)\s*:/i.test(text)),
+  );
+
+  if (!isLabelValueBlank(blankEvidence, /^Endereco\s*:/i, WASTE_HEADING)) {
+    return;
+  }
+
   const city = sectionLines.map(({ text }) => readCity(text)).find(Boolean);
   const state = sectionLines.map(({ text }) => readState(text)).find(Boolean);
 
