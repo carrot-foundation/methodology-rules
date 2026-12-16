@@ -83,66 +83,68 @@ const getSingleWasteEntry = ({ wasteTypes }: WasteCodeData) =>
     ? wasteTypes[0]
     : undefined;
 
-const getEntryWithLowCode = (data: WasteCodeData) => {
-  const entry = getSingleWasteEntry(data);
-  const code = entry?.['code'];
+const readWasteDescription = (field: unknown): string =>
+  isExtractedField(field) && typeof field.parsed === 'string'
+    ? stripAccents(field.parsed).trim().replaceAll(/\s+/g, ' ').toUpperCase()
+    : '';
 
-  return isExtractedField(code) &&
-    code.confidence === 'low' &&
-    code.blank !== true
-    ? entry
+const getRecoverableWasteEntry = (data: WasteCodeData) => {
+  const entry = getSingleWasteEntry(data);
+
+  if (!entry) {
+    return;
+  }
+
+  const { code, quantity, unit } = entry;
+
+  if (
+    !isExtractedField(code) ||
+    code.confidence !== 'low' ||
+    code.blank === true ||
+    !isReadWithHighConfidence(data.documentNumber) ||
+    !isReadWithHighConfidence(quantity) ||
+    !isReadWithHighConfidence(unit)
+  ) {
+    return;
+  }
+
+  const description = readWasteDescription(entry['description']);
+  const fragment = /^(\d+)(?=\s|[-–]|$)/.exec(description)?.[0];
+
+  if (!fragment) {
+    return;
+  }
+
+  const descriptionWithoutCode = description
+    .slice(fragment.length)
+    .trimStart()
+    .replace(/^[-–]/, '')
+    .trim();
+
+  return descriptionWithoutCode
+    ? { description: descriptionWithoutCode, entry, fragment, quantity, unit }
     : undefined;
 };
 
-export const hasLowSingleWasteCode = (data: WasteCodeData): boolean =>
-  getEntryWithLowCode(data) !== undefined;
+export const canRecoverSingleWasteCode = (data: WasteCodeData): boolean =>
+  getRecoverableWasteEntry(data) !== undefined;
 
-const equalConfidentReads = (primary: unknown, candidate: unknown): boolean =>
-  isReadWithHighConfidence(primary) &&
-  isReadWithHighConfidence(candidate) &&
-  primary.parsed === candidate.parsed;
-
-const normalizeWasteDescription = (description: string): string =>
-  stripAccents(description).trim().replaceAll(/\s+/g, ' ').toUpperCase();
-
-const isSameWasteDescription = (
-  primary: unknown,
+const equalConfidentRead = (
+  primary: ExtractedField<unknown>,
   candidate: unknown,
-  code: string,
-): boolean => {
-  if (
-    !isExtractedField(primary) ||
-    typeof primary.parsed !== 'string' ||
-    !isExtractedField(candidate) ||
-    typeof candidate.parsed !== 'string'
-  ) {
-    return false;
-  }
-
-  const description = primary.parsed.trimStart();
-  const fragment = /^(\d+)(?=\s|[-–]|$)/.exec(description)?.[0];
-  const expected = normalizeWasteDescription(candidate.parsed);
-
-  return (
-    fragment !== undefined &&
-    code.startsWith(fragment) &&
-    expected.length > 0 &&
-    normalizeWasteDescription(
-      description.slice(fragment.length).trimStart().replace(/^[-–]/, ''),
-    ) === expected
-  );
-};
+): boolean =>
+  isReadWithHighConfidence(candidate) && primary.parsed === candidate.parsed;
 
 const mergeSingleWasteCode = (
   primary: WasteCodeData,
   secondary: WasteCodeData,
 ): FieldGroup | undefined => {
-  const entry = getEntryWithLowCode(primary);
+  const baseline = getRecoverableWasteEntry(primary);
   const candidate = getSingleWasteEntry(secondary);
   const code = candidate?.['code'];
 
   if (
-    !entry ||
+    !baseline ||
     !candidate ||
     !isReadWithHighConfidence(code) ||
     typeof code.parsed !== 'string' ||
@@ -150,18 +152,15 @@ const mergeSingleWasteCode = (
       primary.documentNumber,
       secondary.documentNumber,
     ) ||
-    !equalConfidentReads(entry['quantity'], candidate['quantity']) ||
-    !equalConfidentReads(entry['unit'], candidate['unit']) ||
-    !isSameWasteDescription(
-      entry['description'],
-      candidate['description'],
-      code.parsed,
-    )
+    !equalConfidentRead(baseline.quantity, candidate['quantity']) ||
+    !equalConfidentRead(baseline.unit, candidate['unit']) ||
+    !code.parsed.startsWith(baseline.fragment) ||
+    readWasteDescription(candidate['description']) !== baseline.description
   ) {
     return undefined;
   }
 
-  return { ...entry, code };
+  return { ...baseline.entry, code };
 };
 
 const collectAnchors = (

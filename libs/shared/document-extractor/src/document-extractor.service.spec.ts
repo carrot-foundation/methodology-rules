@@ -755,6 +755,54 @@ describe('DocumentExtractor', () => {
 
     it.each([
       {
+        description: 'the PDF waste unit was unreadable',
+        overrides: {
+          documentNumber,
+          wasteTypes: [
+            { ...pdfWasteEntry, unit: createLowConfidenceField('') },
+          ],
+        },
+      },
+      {
+        description: 'the PDF waste quantity was unreadable',
+        overrides: {
+          documentNumber,
+          wasteTypes: [
+            { ...pdfWasteEntry, quantity: createLowConfidenceField(undefined) },
+          ],
+        },
+      },
+      {
+        description: 'the PDF document number was unreadable',
+        overrides: {
+          documentNumber: createLowConfidenceField(''),
+          wasteTypes: [pdfWasteEntry],
+        },
+      },
+      {
+        description: 'the PDF waste description had no code fragment',
+        overrides: {
+          documentNumber,
+          wasteTypes: [
+            {
+              ...pdfWasteEntry,
+              description: createHighConfidenceField('Synthetic waste'),
+            },
+          ],
+        },
+      },
+    ])(
+      'should skip the waste image retry when $description',
+      async ({ overrides }) => {
+        await extract(mtrData(overrides, ['wasteTypes[0].code']));
+
+        expect(render).not.toHaveBeenCalled();
+        expect(mockTextExtractor.extractText).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      {
         description: 'the role name changes',
         overrides: {
           generator: {

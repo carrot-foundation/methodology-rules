@@ -23,8 +23,8 @@ import {
 } from './layout-registry.helpers';
 import {
   applyTextLayerMerge,
+  canRecoverSingleWasteCode,
   compareDocumentAnchors,
-  hasLowSingleWasteCode,
   highConfidenceFieldsAgree,
   mergeTextLayerFields,
   WASTE_CODE_FIELD,
@@ -282,12 +282,12 @@ export class DocumentExtractor implements DocumentExtractorService {
     { output: baseline, unmergedTextLayer }: PdfBaseline<T>,
   ): Promise<ExtractionOutput<T>> {
     const roles = getEmptyTaxIdRoles(baseline.data);
-    const lowWasteCode = hasLowSingleWasteCode(baseline.data);
+    const retryWasteCode = canRecoverSingleWasteCode(baseline.data);
 
     if (
       !this.renderSinglePagePdf ||
       !parser.getExtractionConfidence ||
-      (roles.length === 0 && !lowWasteCode) ||
+      (roles.length === 0 && !retryWasteCode) ||
       hasLowLayoutScore(baseline) ||
       baseline.reviewReasons.some(({ code }) => code === 'TEXT_LAYER_MISMATCH')
     ) {
@@ -350,7 +350,7 @@ export class DocumentExtractor implements DocumentExtractorService {
 
     const fields = new Set(getMatchingTaxIdFields(primary, candidate, roles));
 
-    if (lowWasteCode) {
+    if (retryWasteCode) {
       fields.add(WASTE_CODE_FIELD);
     }
 
