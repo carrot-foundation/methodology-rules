@@ -28,6 +28,7 @@ import {
   extractMtrDates,
   extractMtrEntityWithAddress,
   finalizeMtrExtraction,
+  getMtrExtractionConfidence,
   MTR_DEFAULT_PATTERNS,
   MTR_DEFAULT_SECTION_PATTERNS,
 } from './mtr-shared.helpers';
@@ -189,6 +190,7 @@ const parseSinfatWasteRow = (
 
 export class MtrSinfatParser implements DocumentParser<MtrExtractedData> {
   readonly documentType = 'transportManifest' as const;
+  readonly getExtractionConfidence = getMtrExtractionConfidence;
   readonly layoutId = 'mtr-sinfat' as NonEmptyString;
   readonly textractMode = 'detect' as const;
 

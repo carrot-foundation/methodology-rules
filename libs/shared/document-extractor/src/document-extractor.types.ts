@@ -24,6 +24,7 @@ export interface DocumentExtractorConfig {
 
 export interface DocumentParser<T extends BaseExtractedData> {
   readonly documentType: BoldDocumentType;
+  getExtractionConfidence?(data: T): ExtractionConfidence;
   getMatchScore(extractionResult: TextExtractionResult): number;
   readonly layoutId: NonEmptyString;
   parse(extractionResult: TextExtractionResult): ExtractionOutput<T>;

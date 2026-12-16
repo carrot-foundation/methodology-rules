@@ -34,6 +34,7 @@ import {
 } from '@carrot-fndn/shared/document-extractor-transport-manifest';
 // eslint-disable-next-line import/first -- Must import after mock is set up
 import {
+  pdfPageRenderer,
   pdfTextLayerExtractor,
   stubTextExtractionResultWithBlocks,
   textExtractor,
@@ -201,9 +202,9 @@ const findingCodes = (
 ) => reasons.map((reason) => toCrossValidationFinding(reason).code);
 
 describe('crossValidateWithTextract', () => {
-  it('should opt in to the PDF text-layer fallback', () => {
+  it('should use the PDF text layer and page renderer for fallback extraction', () => {
     expect(createDocumentExtractorArguments).toEqual([
-      [textExtractor, pdfTextLayerExtractor],
+      [textExtractor, pdfTextLayerExtractor, pdfPageRenderer],
     ]);
   });
 

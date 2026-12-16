@@ -17,6 +17,7 @@ import type {
 
 import {
   buildExtractionOutput,
+  createBlankField,
   createHighConfidenceField,
   createLowConfidenceField,
 } from './confidence.helpers';
@@ -46,14 +47,24 @@ class JsonMtrParser implements DocumentParser<BaseExtractedData> {
   readonly documentType = 'transportManifest' as const;
   readonly layoutId = 'json-mtr' as NonEmptyString;
 
-  getMatchScore(): number {
-    return 0.95;
+  getExtractionConfidence(data: BaseExtractedData): 'high' | 'low' {
+    return data.lowConfidenceFields.some(
+      (field) => field.endsWith('.taxId') || field === 'wasteTypes[0].code',
+    )
+      ? 'low'
+      : 'high';
+  }
+
+  getMatchScore(result: TextExtractionResult): number {
+    const data = JSON.parse(result.rawText) as { matchScore?: number };
+
+    return data.matchScore ?? 0.95;
   }
 
   parse(result: TextExtractionResult): ExtractionOutput<BaseExtractedData> {
     return buildExtractionOutput(
       JSON.parse(result.rawText) as BaseExtractedData,
-      this.getMatchScore(),
+      this.getMatchScore(result),
     );
   }
 }
@@ -524,6 +535,408 @@ describe('DocumentExtractor', () => {
       );
 
       expect(textLayerExtractor.extractText).not.toHaveBeenCalled();
+    });
+  });
+
+  it('should recover an empty low-confidence MTR tax ID after an unreadable text layer', async () => {
+    registerParser('transportManifest', 'json-mtr', JsonMtrParser);
+    const documentNumber = createHighConfidenceField('MTR-1');
+    const name = createHighConfidenceField('Synthetic Generator');
+    const taxId = createHighConfidenceField('00.000.000/0000-00');
+    const pdfOcr = mtrData(
+      {
+        documentNumber,
+        generator: { name, taxId: createLowConfidenceField('') },
+      },
+      ['generator.taxId'],
+    );
+
+    mockTextExtractor.extractText.mockResolvedValue(
+      mtrData({ documentNumber, generator: { name, taxId } }),
+    );
+
+    const result = await new DocumentExtractor(
+      mockTextExtractor,
+      { extractText: vi.fn().mockRejectedValue(new UnreadableDocumentError()) },
+      vi.fn().mockResolvedValue(new Uint8Array([1])),
+    ).extract({ filePath: 'mtr.pdf' }, { textExtractionResult: pdfOcr });
+
+    expect(result).toMatchObject({
+      data: {
+        extractionConfidence: 'high',
+        generator: { name, taxId },
+        lowConfidenceFields: [],
+      },
+      reviewReasons: [],
+      reviewRequired: false,
+      textExtractionResult: pdfOcr,
+    });
+  });
+
+  describe('rendered PDF OCR guards', () => {
+    const documentNumber = createHighConfidenceField('MTR-1');
+    const name = createHighConfidenceField('Synthetic Company');
+    const taxId = createHighConfidenceField('00.000.000/0000-00');
+    const emptyTaxId = createLowConfidenceField('');
+    const receiver = { taxId };
+    const pdfFields = {
+      documentNumber,
+      generator: { name, taxId: emptyTaxId },
+      receiver,
+    };
+    const imageFields = {
+      documentNumber,
+      generator: { name, taxId },
+      receiver,
+    };
+    const wasteCode = createHighConfidenceField('123456');
+    const pdfWasteEntry = {
+      code: createLowConfidenceField(''),
+      description: createHighConfidenceField('12345 - Synthetic waste'),
+      quantity: createHighConfidenceField(1.25),
+      unit: createHighConfidenceField('Tonelada'),
+    };
+    const recoveredWasteEntry = {
+      ...pdfWasteEntry,
+      classification: createHighConfidenceField('Synthetic class'),
+      code: wasteCode,
+      description: createHighConfidenceField('Synthetic waste'),
+    };
+    const pdfWithLowWasteCode = mtrData(
+      { documentNumber, wasteTypes: [pdfWasteEntry] },
+      ['wasteTypes[0].code'],
+    );
+    const pdfOcr = mtrData(pdfFields, ['generator.taxId']);
+    const png = new Uint8Array([1]);
+    const input = { filePath: 'mtr.pdf' };
+    const render = vi.fn();
+    const textLayer = { extractText: vi.fn() };
+    const extract = (baseline = pdfOcr) =>
+      new DocumentExtractor(mockTextExtractor, textLayer, render).extract(
+        input,
+        { textExtractionResult: baseline },
+      );
+
+    beforeEach(() => {
+      registerParser('transportManifest', 'json-mtr', JsonMtrParser);
+      render.mockReset().mockResolvedValue(png);
+      textLayer.extractText
+        .mockReset()
+        .mockRejectedValue(new UnreadableDocumentError());
+      mockTextExtractor.extractText.mockResolvedValue(mtrData(imageFields));
+    });
+
+    it('should fill only the hauler tax ID after a text-layer merge', async () => {
+      const transportDate = createBlankField('');
+      const vehiclePlate = createLowConfidenceField('AAA0000');
+      const issueDate = createHighConfidenceField('01/01/2000');
+      const baseline = mtrData(
+        {
+          blankFields: ['transportDate'],
+          documentNumber,
+          hauler: { name, taxId: emptyTaxId },
+          transportDate,
+          vehiclePlate,
+        },
+        ['hauler.taxId', 'vehiclePlate'],
+      );
+
+      textLayer.extractText.mockResolvedValue(
+        mtrData({ documentNumber, issueDate }),
+      );
+      mockTextExtractor.extractText.mockResolvedValue(
+        mtrData({
+          ...imageFields,
+          hauler: {
+            name: createHighConfidenceField('Synthétic company'),
+            taxId,
+          },
+          transportDate: createHighConfidenceField('02/01/2000'),
+          vehiclePlate: createHighConfidenceField('BBB0000'),
+        }),
+      );
+
+      const result = await extract(baseline);
+
+      expect(result).toMatchObject({
+        data: {
+          blankFields: ['transportDate'],
+          extractionConfidence: 'high',
+          hauler: { name, taxId },
+          issueDate,
+          lowConfidenceFields: ['vehiclePlate'],
+          transportDate,
+          vehiclePlate,
+        },
+        reviewRequired: true,
+        textExtractionResult: baseline,
+      });
+      expect(result.data).not.toHaveProperty('generator');
+      expect(result.reviewReasons.map(({ code }) => code)).toEqual([
+        'LOW_CONFIDENCE_VEHICLE_PLATE',
+        'BLANK_FIELD_TRANSPORT_DATE',
+      ]);
+      expect(mockTextExtractor.extractText).toHaveBeenCalledWith(
+        { filePath: 'rendered-mtr.png' },
+        png,
+      );
+    });
+
+    it('should fill the waste code from the text layer before rendering', async () => {
+      textLayer.extractText.mockResolvedValue(
+        mtrData({ documentNumber, wasteTypes: [recoveredWasteEntry] }),
+      );
+
+      expect(await extract(pdfWithLowWasteCode)).toMatchObject({
+        data: {
+          extractionConfidence: 'high',
+          lowConfidenceFields: [],
+          wasteTypes: [{ ...pdfWasteEntry, code: wasteCode }],
+        },
+        reviewReasons: [],
+        reviewRequired: false,
+        textExtractionResult: pdfWithLowWasteCode,
+      });
+      expect(render).not.toHaveBeenCalled();
+    });
+
+    it('should retry a low waste code when the text layer is unreadable', async () => {
+      mockTextExtractor.extractText.mockResolvedValue(
+        mtrData({ ...imageFields, wasteTypes: [recoveredWasteEntry] }),
+      );
+
+      const result = await extract(pdfWithLowWasteCode);
+
+      expect(result).toMatchObject({
+        data: {
+          extractionConfidence: 'high',
+          lowConfidenceFields: [],
+          wasteTypes: [{ ...pdfWasteEntry, code: wasteCode }],
+        },
+        reviewReasons: [],
+        reviewRequired: false,
+        textExtractionResult: pdfWithLowWasteCode,
+      });
+      expect(result.data).not.toHaveProperty('generator');
+      expect(render).toHaveBeenCalledOnce();
+    });
+
+    it('should keep the waste review when the recovered row is different', async () => {
+      mockTextExtractor.extractText.mockResolvedValue(
+        mtrData({
+          documentNumber,
+          wasteTypes: [
+            {
+              ...recoveredWasteEntry,
+              quantity: createHighConfidenceField(125),
+            },
+          ],
+        }),
+      );
+
+      expect(await extract(pdfWithLowWasteCode)).toEqual(
+        await extractor.extract(input, {
+          textExtractionResult: pdfWithLowWasteCode,
+        }),
+      );
+      expect(render).toHaveBeenCalledOnce();
+    });
+
+    it('should skip rendering for multiple waste entries without an eligible tax ID', async () => {
+      await extract(
+        mtrData(
+          { documentNumber, wasteTypes: [pdfWasteEntry, pdfWasteEntry] },
+          ['wasteTypes[0].code', 'wasteTypes[1].code'],
+        ),
+      );
+
+      expect(render).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      {
+        description: 'the PDF waste unit was unreadable',
+        overrides: {
+          documentNumber,
+          wasteTypes: [
+            { ...pdfWasteEntry, unit: createLowConfidenceField('') },
+          ],
+        },
+      },
+      {
+        description: 'the PDF waste quantity was unreadable',
+        overrides: {
+          documentNumber,
+          wasteTypes: [
+            { ...pdfWasteEntry, quantity: createLowConfidenceField(undefined) },
+          ],
+        },
+      },
+      {
+        description: 'the PDF document number was unreadable',
+        overrides: {
+          documentNumber: createLowConfidenceField(''),
+          wasteTypes: [pdfWasteEntry],
+        },
+      },
+      {
+        description: 'the PDF waste description had no code fragment',
+        overrides: {
+          documentNumber,
+          wasteTypes: [
+            {
+              ...pdfWasteEntry,
+              description: createHighConfidenceField('Synthetic waste'),
+            },
+          ],
+        },
+      },
+    ])(
+      'should skip the waste image retry when $description',
+      async ({ overrides }) => {
+        await extract(mtrData(overrides, ['wasteTypes[0].code']));
+
+        expect(render).not.toHaveBeenCalled();
+        expect(mockTextExtractor.extractText).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      {
+        description: 'the role name changes',
+        overrides: {
+          generator: {
+            name: createHighConfidenceField('Other Company'),
+            taxId,
+          },
+        },
+      },
+      {
+        description: 'the document number changes',
+        overrides: { documentNumber: createHighConfidenceField('MTR-2') },
+      },
+      {
+        description: 'another high anchor conflicts',
+        overrides: {
+          receiver: { taxId: createHighConfidenceField('99.999.999/9999-99') },
+        },
+      },
+      {
+        description: 'the image layout score is low',
+        overrides: { matchScore: 0.4 },
+      },
+    ])('should keep the baseline when $description', async ({ overrides }) => {
+      mockTextExtractor.extractText.mockResolvedValue(
+        mtrData({ ...imageFields, ...overrides }),
+      );
+
+      expect(await extract()).toEqual(
+        await extractor.extract(input, { textExtractionResult: pdfOcr }),
+      );
+      expect(mockTextExtractor.extractText).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      {
+        description: 'the tax ID was explicitly blank',
+        overrides: { generator: { name, taxId: createBlankField('') } },
+      },
+      {
+        description: 'the tax ID has a low-confidence value',
+        overrides: {
+          generator: { name, taxId: createLowConfidenceField('0') },
+        },
+      },
+      {
+        description: 'the baseline layout score is low',
+        overrides: { matchScore: 0.4 },
+      },
+    ])('should skip rendering when $description', async ({ overrides }) => {
+      await extract(mtrData({ ...pdfFields, ...overrides }));
+
+      expect(render).not.toHaveBeenCalled();
+      expect(mockTextExtractor.extractText).not.toHaveBeenCalled();
+    });
+
+    it('should skip rendering when the text layer records a mismatch', async () => {
+      textLayer.extractText.mockResolvedValue(
+        mtrData({
+          ...imageFields,
+          documentNumber: createHighConfidenceField('MTR-2'),
+        }),
+      );
+
+      const result = await extract();
+
+      expect(result.reviewReasons.map(({ code }) => code)).toContain(
+        'TEXT_LAYER_MISMATCH',
+      );
+      expect(render).not.toHaveBeenCalled();
+    });
+
+    it('should keep the low tax ID when the text layer conflicts without filling a field', async () => {
+      textLayer.extractText.mockResolvedValue(
+        mtrData({
+          ...pdfFields,
+          documentNumber: createHighConfidenceField('MTR-2'),
+        }),
+      );
+
+      expect(await extract()).toEqual(
+        await extractor.extract(input, { textExtractionResult: pdfOcr }),
+      );
+      expect(render).not.toHaveBeenCalled();
+    });
+
+    it('should allow image OCR when an agreeing text layer fills no fields', async () => {
+      textLayer.extractText.mockResolvedValue(pdfOcr);
+
+      expect(await extract()).toMatchObject({
+        data: { generator: { taxId } },
+        reviewRequired: false,
+      });
+      expect(render).toHaveBeenCalledOnce();
+    });
+
+    it('should skip rendering for another document type', async () => {
+      await new DocumentExtractor(mockTextExtractor, textLayer, render).extract(
+        { filePath: 'ticket.pdf' },
+        {
+          documentType: 'scaleTicket',
+          textExtractionResult: stubExtractionResult,
+        },
+      );
+
+      expect(render).not.toHaveBeenCalled();
+    });
+
+    it('should keep the baseline when the PDF cannot be rendered as one page', async () => {
+      render.mockResolvedValue(undefined);
+
+      expect(await extract()).toEqual(
+        await extractor.extract(input, { textExtractionResult: pdfOcr }),
+      );
+      expect(mockTextExtractor.extractText).not.toHaveBeenCalled();
+    });
+
+    it('should keep the baseline when no image text is readable', async () => {
+      mockTextExtractor.extractText.mockRejectedValue(
+        new UnreadableDocumentError(),
+      );
+
+      expect(await extract()).toEqual(
+        await extractor.extract(input, { textExtractionResult: pdfOcr }),
+      );
+    });
+
+    it('should propagate unexpected renderer and OCR errors', async () => {
+      const error = new Error('Service unavailable');
+
+      render.mockRejectedValueOnce(error);
+      await expect(extract()).rejects.toBe(error);
+
+      mockTextExtractor.extractText.mockRejectedValue(error);
+      await expect(extract()).rejects.toBe(error);
     });
   });
 

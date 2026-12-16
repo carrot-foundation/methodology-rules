@@ -1,10 +1,15 @@
-import { clearRegistry } from '@carrot-fndn/shared/document-extractor';
+import {
+  clearRegistry,
+  createHighConfidenceField,
+  createLowConfidenceField,
+} from '@carrot-fndn/shared/document-extractor';
 
 import {
   extractAddressFields,
   extractDriverAndVehicle,
   extractMtrEntityWithAddress,
   finalizeMtrExtraction,
+  getMtrExtractionConfidence,
   MTR_DEFAULT_PATTERNS,
   stripTrailingRegistrationNumber,
 } from './mtr-shared.helpers';
@@ -881,6 +886,26 @@ describe('MTR shared helpers', () => {
   });
 
   describe('finalizeMtrExtraction', () => {
+    it('should recompute confidence using the same fields as the initial parse', () => {
+      const { data } = finalizeMtrExtraction(
+        {
+          documentNumber: createHighConfidenceField('MTR-1'),
+          vehiclePlate: createLowConfidenceField(''),
+        },
+        1,
+        'test',
+      );
+
+      expect(data.extractionConfidence).toBe('high');
+      expect(getMtrExtractionConfidence(data)).toBe(data.extractionConfidence);
+      expect(
+        getMtrExtractionConfidence({
+          ...data,
+          documentNumber: createLowConfidenceField(''),
+        }),
+      ).toBe('low');
+    });
+
     it('should return extraction output with review required for low match score', () => {
       const result = finalizeMtrExtraction(
         {
