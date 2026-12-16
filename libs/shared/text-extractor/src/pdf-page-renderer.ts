@@ -1,6 +1,5 @@
 import type { S3Client } from '@aws-sdk/client-s3';
 
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import pdfjsPackage from 'pdfjs-dist/package.json';
 import { getResolvedPDFJS, renderPageAsImage } from 'unpdf';
@@ -32,9 +31,11 @@ export const renderSinglePagePdf = async (
   }
 
   const { getDocument, VerbosityLevel } = await getResolvedPDFJS();
-  const pdfjsLocation = createRequire(__filename).resolve(
-    `${pdfjsPackage.name}/package.json`,
-  );
+  // Keep the font lookup in Node so webpack does not replace it with a bundled context.
+  const pdfjsLocation = process
+    .getBuiltinModule('node:module')
+    .createRequire(__filename)
+    .resolve(`${pdfjsPackage.name}/package.json`);
   const loadingTask = getDocument({
     data,
     standardFontDataUrl: path.join(

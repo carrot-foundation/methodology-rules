@@ -44,7 +44,7 @@ const createCliDocumentExtractor = (localFileBytes: Uint8Array | undefined) =>
       extractText: (input) =>
         pdfTextLayerExtractor.extractText(input, localFileBytes),
     },
-    (input) => pdfPageRenderer(input, localFileBytes),
+    localFileBytes && ((input) => pdfPageRenderer(input, localFileBytes)),
   );
 
 interface ExtractOptions {
