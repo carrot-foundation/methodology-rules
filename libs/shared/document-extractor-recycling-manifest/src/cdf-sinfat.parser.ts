@@ -6,6 +6,7 @@ import {
   type DocumentParser,
   type ExtractionOutput,
   isBrazilianStateCode,
+  isLabelValueBlank,
   registerParser,
   stripAccents,
 } from '@carrot-fndn/shared/document-extractor';
@@ -28,6 +29,18 @@ const LINE_CONTINUATION =
   /^(?!(?:Bairro|CEP|CNPJ|Complemento|CPF|Endereco|Identificacao|Municipio|UF)\b)[a-z][^:]*$/i;
 const GENERATOR_TAX_ID_LABEL = /(?:^|\s)CPF\/CNPJ\s*:\s*\d/i;
 
+const GENERATOR_HEADING = /^Identificacao do Gerador$/i;
+const WASTE_HEADING = /^Identificacao dos Residuos$/i;
+
+const readCity = (line: string): string | undefined =>
+  /^Municipio:\s*([a-z][a-z .'-]*)$/i.exec(line)?.[1];
+
+const readState = (line: string): string | undefined => {
+  const state = /^UF:\s*([a-z]{2})$/i.exec(line)?.[1];
+
+  return state && isBrazilianStateCode(state) ? state : undefined;
+};
+
 const recoverWrappedGeneratorAddress: NonNullable<
   CdfParseConfig['recoverGeneratorAddress']
 > = (blocks) => {
@@ -37,16 +50,13 @@ const recoverWrappedGeneratorAddress: NonNullable<
       boundingBox,
       text: stripAccents(text?.trim() ?? ''),
     }));
-  const heading = lines.findIndex(({ text }) =>
-    /^Identificacao do Gerador$/i.test(text),
-  );
+  const heading = lines.findIndex(({ text }) => GENERATOR_HEADING.test(text));
 
   const streetIndex = lines.findIndex(
     ({ text }, index) => index > heading && /^Endereco:/i.test(text),
   );
   const nextHeading = lines.findIndex(
-    ({ text }, index) =>
-      index > streetIndex && /^Identificacao dos Residuos$/i.test(text),
+    ({ text }, index) => index > streetIndex && WASTE_HEADING.test(text),
   );
 
   if (heading === -1 || streetIndex === -1 || nextHeading === -1) {
@@ -72,10 +82,8 @@ const recoverWrappedGeneratorAddress: NonNullable<
     (line) => line !== continuation,
   );
   const street = /^Endereco:([^:]+)$/i.exec(streetLine!.text)?.[1]?.trim();
-  const city = /^Municipio:\s*([a-z][a-z .'-]*)$/i.exec(
-    cityLine?.text ?? '',
-  )?.[1];
-  const state = /^UF:\s*([a-z]{2})$/i.exec(stateLine?.text ?? '')?.[1];
+  const city = readCity(cityLine?.text ?? '');
+  const state = readState(stateLine?.text ?? '');
 
   if (
     !/^Razao Social:\s*\S/i.test(name) ||
@@ -87,8 +95,7 @@ const recoverWrappedGeneratorAddress: NonNullable<
     !continuation ||
     !street ||
     !city ||
-    !state ||
-    !isBrazilianStateCode(state)
+    !state
   ) {
     return;
   }
@@ -109,6 +116,43 @@ const recoverWrappedGeneratorAddress: NonNullable<
   }
 
   return { address: `${street} ${continuation.text}`, city, state };
+};
+
+// The city and state labels share the street's printed row, so they are not the street's value.
+const recoverBlankGeneratorStreet: NonNullable<
+  CdfParseConfig['recoverGeneratorAddress']
+> = (blocks) => {
+  const stripped = blocks.map((block) => ({
+    ...block,
+    text: stripAccents(block.text?.trim() ?? ''),
+  }));
+  const heading = stripped.findIndex(({ text }) =>
+    GENERATOR_HEADING.test(text),
+  );
+  const section = stripped.filter(
+    ({ blockType, text }, index) =>
+      blockType !== 'LINE' ||
+      (index > heading && !/^(?:Municipio|UF)\s*:/i.test(text)),
+  );
+
+  if (
+    heading === -1 ||
+    !isLabelValueBlank(section, /^Endereco\s*:/i, WASTE_HEADING)
+  ) {
+    return;
+  }
+
+  const sectionLines = stripped
+    .slice(heading + 1)
+    .filter(({ blockType }) => blockType === 'LINE');
+  const city = sectionLines.map(({ text }) => readCity(text)).find(Boolean);
+  const state = sectionLines.map(({ text }) => readState(text)).find(Boolean);
+
+  return {
+    isAddressBlank: true,
+    ...(city && { city }),
+    ...(state && { state }),
+  };
 };
 
 const CDF_SINFAT_CONFIG: CdfParseConfig = {
@@ -136,7 +180,9 @@ const CDF_SINFAT_CONFIG: CdfParseConfig = {
     recyclerPreamble:
       /^(.+?),\s*CPF\/CNPJ\s+(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})\s+certifica/m,
   },
-  recoverGeneratorAddress: recoverWrappedGeneratorAddress,
+  recoverGeneratorAddress: (blocks) =>
+    recoverWrappedGeneratorAddress(blocks) ??
+    recoverBlankGeneratorStreet(blocks),
   wasteTable: {
     anchorColumn: 'waste',
     // eslint-disable-next-line sonarjs/slow-regex
