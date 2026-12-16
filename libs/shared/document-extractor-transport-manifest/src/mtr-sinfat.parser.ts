@@ -190,10 +190,9 @@ const parseSinfatWasteRow = (
 
 export class MtrSinfatParser implements DocumentParser<MtrExtractedData> {
   readonly documentType = 'transportManifest' as const;
+  readonly getExtractionConfidence = getMtrExtractionConfidence;
   readonly layoutId = 'mtr-sinfat' as NonEmptyString;
   readonly textractMode = 'detect' as const;
-
-  readonly getExtractionConfidence = getMtrExtractionConfidence;
 
   getMatchScore(extractionResult: TextExtractionResult): number {
     return calculateMatchScore(

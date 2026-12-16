@@ -106,77 +106,15 @@ export class DocumentExtractor implements DocumentExtractorService {
     config: DocumentExtractorConfig,
   ): Promise<ExtractionOutput<T>> {
     const { documentType, layouts, textExtractionResult } = config;
-
     const rawResult =
       textExtractionResult ?? (await this.textExtractor.extractText(input));
-
     const extractionResult = normalizeAccents(rawResult);
-
-    if (!documentType) {
-      const bestMatch = selectBestParserGlobal<T>(extractionResult);
-
-      if (!bestMatch) {
-        throw new DocumentExtractionInputError(
-          'No matching parser found across any document type',
-        );
-      }
-
-      return this.parseWithFallbacks(bestMatch.parser, input, extractionResult);
-    }
-
-    const resolvedLayouts =
-      layouts && layouts.length > 0
-        ? layouts
-        : getRegisteredLayouts()
-            .filter((l) => l.documentType === documentType)
-            .map((l) => l.layoutId);
-
-    if (resolvedLayouts.length === 0) {
-      throw new DocumentExtractionInputError(
-        `No layouts found for document type "${documentType}"`,
-      );
-    }
-
-    if (resolvedLayouts.length === 1) {
-      const layoutId = resolvedLayouts[0];
-
-      /* v8 ignore next -- unreachable: guarded by length === 1 check */
-      if (layoutId === undefined) {
-        throw new Error('At least one layout must be provided');
-      }
-
-      const parser = getParser<T>({ documentType, layoutId });
-
-      if (!parser) {
-        throw new DocumentExtractionInputError(
-          `No parser found for document type "${documentType}" with layout "${layoutId}"`,
-        );
-      }
-
-      return this.parseWithFallbacks(parser, input, extractionResult);
-    }
-
-    const bestMatch = selectBestParser<T>(
+    const parser = this.resolveParser<T>(
+      { documentType, layouts },
       extractionResult,
-      documentType,
-      resolvedLayouts,
     );
 
-    if (!bestMatch) {
-      const hasUnregisteredLayout = resolvedLayouts.some(
-        (layoutId) => getParser({ documentType, layoutId }) === undefined,
-      );
-
-      if (hasUnregisteredLayout) {
-        throw new DocumentExtractionInputError(
-          `No parser found for document type "${documentType}" with layouts: ${resolvedLayouts.join(', ')}`,
-        );
-      }
-
-      throw new NoMatchingLayoutError(documentType, resolvedLayouts);
-    }
-
-    return this.parseWithFallbacks(bestMatch.parser, input, extractionResult);
+    return this.parseWithFallbacks(parser, input, extractionResult);
   }
 
   private async parseWithFallbacks<T extends BaseExtractedData>(
@@ -245,6 +183,77 @@ export class DocumentExtractor implements DocumentExtractorService {
 
       return output;
     }
+  }
+
+  private resolveParser<T extends BaseExtractedData>(
+    { documentType, layouts }: DocumentExtractorConfig,
+    extractionResult: TextExtractionResult,
+  ): DocumentParser<T> {
+    if (!documentType) {
+      const bestMatch = selectBestParserGlobal<T>(extractionResult);
+
+      if (!bestMatch) {
+        throw new DocumentExtractionInputError(
+          'No matching parser found across any document type',
+        );
+      }
+
+      return bestMatch.parser;
+    }
+
+    const resolvedLayouts =
+      layouts && layouts.length > 0
+        ? layouts
+        : getRegisteredLayouts()
+            .filter((l) => l.documentType === documentType)
+            .map((l) => l.layoutId);
+
+    if (resolvedLayouts.length === 0) {
+      throw new DocumentExtractionInputError(
+        `No layouts found for document type "${documentType}"`,
+      );
+    }
+
+    if (resolvedLayouts.length === 1) {
+      const layoutId = resolvedLayouts[0];
+
+      /* v8 ignore next -- unreachable: guarded by length === 1 check */
+      if (layoutId === undefined) {
+        throw new Error('At least one layout must be provided');
+      }
+
+      const parser = getParser<T>({ documentType, layoutId });
+
+      if (!parser) {
+        throw new DocumentExtractionInputError(
+          `No parser found for document type "${documentType}" with layout "${layoutId}"`,
+        );
+      }
+
+      return parser;
+    }
+
+    const bestMatch = selectBestParser<T>(
+      extractionResult,
+      documentType,
+      resolvedLayouts,
+    );
+
+    if (!bestMatch) {
+      const hasUnregisteredLayout = resolvedLayouts.some(
+        (layoutId) => getParser({ documentType, layoutId }) === undefined,
+      );
+
+      if (hasUnregisteredLayout) {
+        throw new DocumentExtractionInputError(
+          `No parser found for document type "${documentType}" with layouts: ${resolvedLayouts.join(', ')}`,
+        );
+      }
+
+      throw new NoMatchingLayoutError(documentType, resolvedLayouts);
+    }
+
+    return bestMatch.parser;
   }
 
   private async retryEmptyTaxIds<T extends BaseExtractedData>(

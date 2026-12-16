@@ -354,13 +354,12 @@ const parseWasteRow = (
 
 export class MtrSigorParser implements DocumentParser<MtrExtractedData> {
   readonly documentType = 'transportManifest' as const;
+  readonly getExtractionConfidence = getMtrExtractionConfidence;
   readonly layoutId = 'mtr-sigor' as NonEmptyString;
   readonly textLayerBlankFields = [
     'transportDate',
   ] as const satisfies readonly (keyof MtrExtractedData)[];
   readonly textractMode = 'detect' as const;
-
-  readonly getExtractionConfidence = getMtrExtractionConfidence;
 
   getMatchScore(extractionResult: TextExtractionResult): number {
     return calculateMatchScore(

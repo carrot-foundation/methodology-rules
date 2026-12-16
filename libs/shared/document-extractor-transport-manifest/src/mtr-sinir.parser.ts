@@ -46,10 +46,9 @@ const ALL_SECTION_PATTERNS = Object.values(SECTION_PATTERNS);
 
 export class MtrSinirParser implements DocumentParser<MtrExtractedData> {
   readonly documentType = 'transportManifest' as const;
+  readonly getExtractionConfidence = getMtrExtractionConfidence;
   readonly layoutId = 'mtr-sinir' as NonEmptyString;
   readonly textractMode = 'detect' as const;
-
-  readonly getExtractionConfidence = getMtrExtractionConfidence;
 
   getMatchScore(extractionResult: TextExtractionResult): number {
     return calculateMatchScore(
