@@ -72,6 +72,28 @@ describe('mergeTextLayerFields', () => {
     });
   });
 
+  it('should take the text layer entries when OCR read none', () => {
+    const documentNumber = createHighConfidenceField('MTR-001');
+    const wasteTypes = [
+      {
+        code: createHighConfidenceField('200108'),
+        quantity: createLowConfidenceField(undefined),
+      },
+    ];
+
+    expect(
+      mergeTextLayerFields(
+        stubData({ documentNumber }),
+        stubData({ documentNumber, wasteTypes }),
+      ),
+    ).toEqual({
+      data: stubData({ documentNumber, wasteTypes }, [
+        'wasteTypes[0].quantity',
+      ]),
+      outcome: 'filled',
+    });
+  });
+
   it('should not fill from a low or empty text layer value', () => {
     const primary = stubData(
       {
@@ -116,6 +138,37 @@ describe('mergeTextLayerFields', () => {
       outcome: 'filled',
     });
   });
+
+  it.each([
+    {
+      description: 'an anchor disagrees',
+      expected: { mismatchedField: 'documentNumber', outcome: 'disagreement' },
+      primary: stubData({
+        documentNumber: createHighConfidenceField('MTR-001'),
+      }),
+    },
+    {
+      description: 'OCR read an empty entry list',
+      expected: { outcome: 'unverified' },
+      primary: stubData({
+        documentNumber: createHighConfidenceField('MTR-002'),
+        wasteTypes: [],
+      }),
+    },
+  ])(
+    'should not take the text layer entries when $description',
+    ({ expected, primary }) => {
+      expect(
+        mergeTextLayerFields(
+          primary,
+          stubData({
+            documentNumber: createHighConfidenceField('MTR-002'),
+            wasteTypes: [{ code: createHighConfidenceField('200108') }],
+          }),
+        ),
+      ).toEqual(expected);
+    },
+  );
 
   it('should report the first disagreeing anchor', () => {
     const primary = stubData({
