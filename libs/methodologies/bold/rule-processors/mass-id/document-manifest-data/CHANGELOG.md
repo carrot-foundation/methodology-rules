@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 (2026-12-16)
+
+- fix(rule): compare city and state when the generator street is blank
+- feat(rule): retry empty MTR tax IDs with rendered OCR
+
 ## 1.1.8 (2026-12-15)
 
 - Read more manifest evidence and review near-miss dates (#597)
