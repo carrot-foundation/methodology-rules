@@ -34,35 +34,40 @@ const withGeneratorLines = (
   );
 };
 
+// [text, left, top, confidence, blockType]
+type AddressRow = [string, number, number, number, string?];
+
 const withAddressRow = ({
   city = 'Municipio: Cidade Interior',
   headingConfidence = 99,
   labelConfidence = 99,
   street = 'Endereço:',
-  valueBelow,
+  valueRows = [],
+  wasteRows = [],
 }: {
   city?: string;
   headingConfidence?: number;
   labelConfidence?: number;
   street?: string;
-  valueBelow?: string;
+  valueRows?: AddressRow[];
+  wasteRows?: AddressRow[];
 } = {}) => {
-  // [text, left, top, confidence]: the three address labels share one printed row.
-  const rows: Array<[string, number, number, number]> = [
+  // The three address labels share one printed row.
+  const rows: AddressRow[] = [
     ['Identificação do Gerador', 0.04, 0.248, 99],
     ['Razão Social: Refeições Exemplo LTDA', 0.04, 0.276, 99],
     ['CPF/CNPJ: 55.666.777/0035-99', 0.69, 0.275, 99],
     [street, 0.04, 0.3, labelConfidence],
     [city, 0.51, 0.3, 99],
     ['UF: RS', 0.89, 0.299, 99],
-    ...(valueBelow
-      ? [[valueBelow, 0.04, 0.313, 60] as [string, number, number, number]]
-      : []),
+    ...valueRows,
     ['Identificação dos Resíduos', 0.04, 0.33, headingConfidence],
+    ...wasteRows,
   ];
   const input = stubTextExtractionResultWithBlocks(
     rows.map(([text]) => text).join('\n'),
-    rows.map(([text, left, top]) => ({
+    rows.map(([text, left, top, , blockType = 'LINE']) => ({
+      blockType,
       boundingBox: { height: 0.012, left, top, width: 0.3 },
       text,
     })),
@@ -395,6 +400,34 @@ describe('CdfSinfatParser', () => {
       });
     });
 
+    it('should not take the city and state from below the generator section', () => {
+      const { data } = parser.parse(
+        withAddressRow({
+          city: 'Municipio:',
+          wasteRows: [['Municipio: Outra Cidade', 0.51, 0.5, 99]],
+        }),
+      );
+
+      expect(data.generator).toMatchObject({
+        address: { blank: true },
+        city: { confidence: 'low', parsed: '' },
+      });
+    });
+
+    it.each(['Identificação do Gerador', 'Identificação dos Resíduos'])(
+      'should keep the street low confidence without the "%s" heading',
+      (heading) => {
+        const input = withAddressRow();
+        const { data } = parser.parse({
+          ...input,
+          blocks: input.blocks.filter(({ text }) => text !== heading),
+        });
+
+        expect(data.generator?.address.confidence).toBe('low');
+        expect(data.generator?.address.blank).toBeUndefined();
+      },
+    );
+
     it('should read a filled street on the same row', () => {
       const { data } = parser.parse(
         withAddressRow({ street: 'Endereço: Avenida dos Ipês, nº 840' }),
@@ -416,7 +449,21 @@ describe('CdfSinfatParser', () => {
       },
       {
         case: 'something is printed under the label',
-        input: { valueBelow: 'Av1 ///' },
+        input: { valueRows: [['Av1 ///', 0.04, 0.313, 60] as AddressRow] },
+      },
+      {
+        case: 'something is printed below and right of the label',
+        input: { valueRows: [['Av1 ///', 0.4, 0.313, 60] as AddressRow] },
+      },
+      {
+        case: 'something is printed beside the label',
+        input: { valueRows: [['Av1 ///', 0.36, 0.3, 60] as AddressRow] },
+      },
+      {
+        case: 'an image sits under the label',
+        input: {
+          valueRows: [['', 0.04, 0.313, 99, 'IMAGE'] as AddressRow],
+        },
       },
     ])('should keep the street low confidence when $case', ({ input }) => {
       const { data } = parser.parse(withAddressRow(input));

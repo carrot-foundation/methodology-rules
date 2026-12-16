@@ -228,10 +228,8 @@ export interface CdfParseConfig {
     blocks: TextExtractionResult['blocks'],
   ) =>
     | undefined
-    | Pick<
-        EntityWithAddressInfo,
-        'address' | 'city' | 'isAddressBlank' | 'state'
-      >;
+    | { address: string; city: string; isAddressBlank?: never; state: string }
+    | { address?: never; city?: string; isAddressBlank: true; state?: string };
   wasteTable: CdfWasteTableConfig;
 }
 
