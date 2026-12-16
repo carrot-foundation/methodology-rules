@@ -125,18 +125,6 @@ export const isExtractedEntityGroupArray = (
 const isLowConfidenceRead = (field: unknown): boolean =>
   isExtractedField(field) && field.confidence === 'low' && field.blank !== true;
 
-const collectLowConfidenceFromGroup = (
-  group: Record<string, unknown>,
-  prefix: string,
-  result: string[],
-): void => {
-  for (const [subKey, subField] of Object.entries(group)) {
-    if (isLowConfidenceRead(subField)) {
-      result.push(`${prefix}.${subKey}`);
-    }
-  }
-};
-
 const groupHasHighConfidenceField = (group: Record<string, unknown>): boolean =>
   Object.values(group).some(
     (subField) => isExtractedField(subField) && subField.confidence === 'high',
@@ -164,44 +152,52 @@ export const hasHighConfidenceField = <T extends object>(
     return isExtractedEntityGroup(field) && groupHasHighConfidenceField(field);
   });
 
-export const collectLowConfidenceFields = (
-  data: Record<string, unknown>,
-  fieldNames: string[],
-): string[] => {
-  const result: string[] = [];
+const isBlankRead = (field: unknown): boolean =>
+  isExtractedField(field) && field.blank === true;
 
-  for (const fieldName of fieldNames) {
+const collectFromGroup = (
+  group: Record<string, unknown>,
+  prefix: string,
+  matches: (field: unknown) => boolean,
+): string[] =>
+  Object.entries(group)
+    .filter(([, subField]) => matches(subField))
+    .map(([subKey]) => `${prefix}.${subKey}`);
+
+// Names the matching fields, including those nested in an entity group or a list of groups.
+const collectFields = (
+  data: Record<string, unknown>,
+  fieldNames: readonly string[],
+  matches: (field: unknown) => boolean,
+): string[] =>
+  fieldNames.flatMap((fieldName) => {
+    // eslint-disable-next-line security/detect-object-injection
     const field = data[fieldName];
 
     if (isExtractedField(field)) {
-      if (isLowConfidenceRead(field)) {
-        result.push(fieldName);
-      }
-    } else if (Array.isArray(field) && isExtractedEntityGroupArray(field)) {
-      for (const [index, entry] of field.entries()) {
-        collectLowConfidenceFromGroup(
-          entry,
-          `${fieldName}[${String(index)}]`,
-          result,
-        );
-      }
-    } else if (isExtractedEntityGroup(field)) {
-      collectLowConfidenceFromGroup(field, fieldName, result);
+      return matches(field) ? [fieldName] : [];
     }
-  }
 
-  return result;
-};
+    if (Array.isArray(field) && isExtractedEntityGroupArray(field)) {
+      return field.flatMap((entry, index) =>
+        collectFromGroup(entry, `${fieldName}[${String(index)}]`, matches),
+      );
+    }
+
+    return isExtractedEntityGroup(field)
+      ? collectFromGroup(field, fieldName, matches)
+      : [];
+  });
+
+export const collectLowConfidenceFields = (
+  data: Record<string, unknown>,
+  fieldNames: readonly string[],
+): string[] => collectFields(data, fieldNames, isLowConfidenceRead);
 
 export const collectBlankFields = (
   data: Record<string, unknown>,
   fieldNames: readonly string[],
-): string[] =>
-  fieldNames.filter((fieldName) => {
-    const field = data[fieldName];
-
-    return isExtractedField(field) && field.blank === true;
-  });
+): string[] => collectFields(data, fieldNames, isBlankRead);
 
 export const collectMissingRequiredFields = (
   data: Record<string, unknown>,

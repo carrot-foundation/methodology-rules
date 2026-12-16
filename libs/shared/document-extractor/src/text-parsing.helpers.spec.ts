@@ -673,6 +673,31 @@ describe('text-parsing.helpers', () => {
       expect(result.state.parsed).toBe('PR');
     });
 
+    it.each([
+      { city: 'Cidade Interior', confidence: 'high' },
+      { city: undefined, confidence: 'low' },
+    ])(
+      'should mark a blank address and read city $city on its own',
+      ({ city, confidence }) => {
+        const result = createExtractedEntityWithAddress({
+          rawMatch: 'raw section text',
+          value: {
+            ...(city && { city }),
+            isAddressBlank: true,
+            name: 'Company Name' as NonEmptyString,
+          },
+        });
+
+        expect(result.address).toEqual({
+          blank: true,
+          confidence: 'low',
+          parsed: '',
+        });
+        expect(result.city).toMatchObject({ confidence, parsed: city ?? '' });
+        expect(result.state).toMatchObject({ confidence: 'low', parsed: '' });
+      },
+    );
+
     it('should default city and state to empty when address is present but they are missing', () => {
       const extracted = {
         rawMatch: 'raw section text',

@@ -401,6 +401,20 @@ export const createExtractedEntityWithAddress = (
 ): ExtractedEntityWithAddressInfo => {
   const base = createExtractedEntity(extracted);
 
+  if (extracted?.value.isAddressBlank) {
+    const readPart = (value: string | undefined) =>
+      value
+        ? createHighConfidenceField(value as NonEmptyString, extracted.rawMatch)
+        : createLowConfidenceField('' as NonEmptyString);
+
+    return {
+      ...base,
+      address: createBlankField('' as NonEmptyString),
+      city: readPart(extracted.value.city),
+      state: readPart(extracted.value.state),
+    };
+  }
+
   if (extracted?.value.address) {
     return {
       ...base,

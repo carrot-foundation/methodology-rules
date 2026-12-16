@@ -226,7 +226,12 @@ export interface CdfParseConfig {
   };
   recoverGeneratorAddress?: (
     blocks: TextExtractionResult['blocks'],
-  ) => undefined | { address: string; city: string; state: string };
+  ) =>
+    | undefined
+    | Pick<
+        EntityWithAddressInfo,
+        'address' | 'city' | 'isAddressBlank' | 'state'
+      >;
   wasteTable: CdfWasteTableConfig;
 }
 
