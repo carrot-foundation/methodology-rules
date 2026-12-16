@@ -42,6 +42,29 @@ const normalizeAnchor = (value: unknown): string =>
     .replaceAll(/[^\dA-Z]/gi, '')
     .toUpperCase();
 
+const compareHighConfidenceFields = (
+  primary: unknown,
+  candidate: unknown,
+): boolean | undefined => {
+  if (
+    !isReadWithHighConfidence(primary) ||
+    !isReadWithHighConfidence(candidate)
+  ) {
+    return undefined;
+  }
+
+  const anchor = normalizeAnchor(primary.parsed);
+
+  return anchor.length > 0
+    ? anchor === normalizeAnchor(candidate.parsed)
+    : undefined;
+};
+
+export const highConfidenceFieldsAgree = (
+  primary: unknown,
+  candidate: unknown,
+): boolean => compareHighConfidenceFields(primary, candidate) === true;
+
 const collectAnchors = (
   group: FieldGroup,
   prefix = '',
@@ -61,10 +84,27 @@ const collectAnchors = (
   return anchors;
 };
 
+const shouldFillField = (
+  current: unknown,
+  candidate: ExtractedField<unknown>,
+  allowBlank: boolean,
+): boolean =>
+  (isReadWithHighConfidence(candidate) && !isReadWithHighConfidence(current)) ||
+  // Reconcile an explicit blank only when OCR found the label but no value.
+  (allowBlank &&
+    candidate.blank === true &&
+    isExtractedField(current) &&
+    current.blank !== true &&
+    current.confidence === 'low' &&
+    current.parsed === '' &&
+    current.rawMatch === undefined);
+
 const fillGroup = (
   primary: FieldGroup,
   textLayer: FieldGroup,
-  textLayerBlankFields: readonly string[] = [],
+  blankFields: readonly string[],
+  allowedFields?: ReadonlySet<string>,
+  prefix = '',
 ): FieldGroup => {
   const merged = { ...primary };
 
@@ -73,30 +113,23 @@ const fillGroup = (
     const current = primary[key];
 
     if (isExtractedField(candidate)) {
-      // Reconcile an explicit blank only when OCR found the label but no value.
-      const confirmsBlank =
-        textLayerBlankFields.includes(key) &&
-        candidate.blank === true &&
-        isExtractedField(current) &&
-        current.blank !== true &&
-        current.confidence === 'low' &&
-        current.parsed === '' &&
-        current.rawMatch === undefined;
-
       if (
-        confirmsBlank ||
-        (isReadWithHighConfidence(candidate) &&
-          !isReadWithHighConfidence(current))
+        (!allowedFields || allowedFields.has(`${prefix}${key}`)) &&
+        shouldFillField(current, candidate, blankFields.includes(key))
       ) {
         // eslint-disable-next-line security/detect-object-injection
         merged[key] = candidate;
       }
-    } else if (isExtractedEntityGroup(candidate)) {
+    } else if (
+      isExtractedEntityGroup(candidate) &&
+      (!allowedFields || isExtractedEntityGroup(current))
+    ) {
       // eslint-disable-next-line security/detect-object-injection
       merged[key] = isExtractedEntityGroup(current)
-        ? fillGroup(current, candidate)
+        ? fillGroup(current, candidate, [], allowedFields, `${prefix}${key}.`)
         : (current ?? candidate);
     } else if (
+      !allowedFields &&
       current === undefined &&
       isExtractedEntityGroupArray(candidate)
     ) {
@@ -111,12 +144,14 @@ const fillGroup = (
 export const mergeTextLayerFields = <T extends BaseExtractedData>(
   primary: T,
   textLayer: T,
-  textLayerBlankFields?: readonly string[],
+  textLayerBlankFields: readonly string[] = [],
+  allowedFields?: ReadonlySet<string>,
 ): TextLayerMergeResult<T> => {
   const merged = fillGroup(
     primary as unknown as FieldGroup,
     textLayer as unknown as FieldGroup,
     textLayerBlankFields,
+    allowedFields,
   );
 
   if (isDeepStrictEqual(merged, primary)) {
@@ -129,19 +164,16 @@ export const mergeTextLayerFields = <T extends BaseExtractedData>(
   for (const [path, field] of collectAnchors(
     primary as unknown as FieldGroup,
   )) {
-    const other = textLayerAnchors.get(path);
+    const agrees = compareHighConfidenceFields(
+      field,
+      textLayerAnchors.get(path),
+    );
 
-    const anchor = normalizeAnchor(field.parsed);
-
-    if (
-      !isReadWithHighConfidence(field) ||
-      !isReadWithHighConfidence(other) ||
-      anchor.length === 0
-    ) {
+    if (agrees === undefined) {
       continue;
     }
 
-    if (anchor !== normalizeAnchor(other.parsed)) {
+    if (!agrees) {
       return { mismatchedField: path, outcome: 'disagreement' };
     }
 

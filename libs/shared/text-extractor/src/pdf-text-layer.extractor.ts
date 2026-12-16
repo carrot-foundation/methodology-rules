@@ -1,6 +1,5 @@
 import type { S3Client } from '@aws-sdk/client-s3';
 
-import { readFile } from 'node:fs/promises';
 import { getResolvedPDFJS } from 'unpdf';
 
 import type {
@@ -9,41 +8,20 @@ import type {
   TextExtractor,
 } from './text-extractor.types';
 
+import { readDocumentBytes } from './document-bytes.helpers';
 import {
   extractVisiblePage,
   type VisiblePage,
 } from './pdf-visible-text.helpers';
-import { downloadS3Object } from './s3-object.helpers';
 import {
   clusterBlocksByY,
   groupWordsIntoCells,
 } from './table-extraction.helpers';
-import {
-  assertTextExtractionInput,
-  assertTextExtractionResultRawText,
-} from './text-extractor.validators';
+import { assertTextExtractionResultRawText } from './text-extractor.validators';
 
 type TextBlock = TextExtractionResult['blocks'][number];
 
 const TEXT_LAYER_CONFIDENCE = 100;
-
-const readDocumentBytes = async (
-  input: TextExtractionInput,
-  s3Client: S3Client,
-  localFileBytes: Uint8Array | undefined,
-): Promise<Uint8Array> => {
-  if (input.filePath) {
-    return new Uint8Array(localFileBytes ?? (await readFile(input.filePath)));
-  }
-
-  if (input.s3Bucket && input.s3Key) {
-    return downloadS3Object(s3Client, input.s3Bucket, input.s3Key);
-  }
-
-  throw new Error(
-    'Either filePath or both s3Bucket and s3Key must be provided',
-  );
-};
 
 const mergeBoxes = (
   blocks: readonly TextBlock[],
@@ -119,8 +97,6 @@ export class PdfTextLayerExtractor implements TextExtractor {
     input: TextExtractionInput,
     localFileBytes?: Uint8Array,
   ): Promise<TextExtractionResult> {
-    assertTextExtractionInput(input);
-
     const { getDocument, VerbosityLevel } = await getResolvedPDFJS();
     const loadingTask = getDocument({
       data: await readDocumentBytes(input, this.s3Client, localFileBytes),

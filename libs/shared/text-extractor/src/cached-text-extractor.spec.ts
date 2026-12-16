@@ -50,6 +50,16 @@ describe('CachedTextExtractor', () => {
     vi.clearAllMocks();
   });
 
+  it('should bypass the source cache for supplied bytes', async () => {
+    const input = { filePath: 'rendered-mtr.png' };
+    const image = new Uint8Array([1]);
+
+    await expect(extractor.extractText(input, image)).resolves.toBe(stubResult);
+    expect(delegate.extractText).toHaveBeenCalledWith(input, image);
+    expect(mockLoadCachedResult).not.toHaveBeenCalled();
+    expect(mockSaveCachedResult).not.toHaveBeenCalled();
+  });
+
   describe('cache miss', () => {
     beforeEach(() => {
       mockLoadCachedResult.mockResolvedValue(undefined);

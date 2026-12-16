@@ -28,6 +28,7 @@ import {
   extractMtrDates,
   extractMtrEntityWithAddress,
   finalizeMtrExtraction,
+  getMtrExtractionConfidence,
   MTR_DEFAULT_PATTERNS,
   MTR_DEFAULT_SECTION_PATTERNS,
 } from './mtr-shared.helpers';
@@ -191,6 +192,8 @@ export class MtrSinfatParser implements DocumentParser<MtrExtractedData> {
   readonly documentType = 'transportManifest' as const;
   readonly layoutId = 'mtr-sinfat' as NonEmptyString;
   readonly textractMode = 'detect' as const;
+
+  readonly getExtractionConfidence = getMtrExtractionConfidence;
 
   getMatchScore(extractionResult: TextExtractionResult): number {
     return calculateMatchScore(

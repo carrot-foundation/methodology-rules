@@ -1,6 +1,7 @@
 import type { TextExtractionResult } from '@carrot-fndn/shared/text-extractor';
 
 import {
+  calculateOverallConfidence,
   createBlankField,
   createExtractedEntityWithAddress,
   createHighConfidenceField,
@@ -580,6 +581,21 @@ export const extractMtrDates = (
   }
 };
 
+const mtrConfidenceFields = (data: Partial<MtrExtractedData>) => [
+  data.documentNumber,
+  data.issueDate,
+  data.generator?.name,
+  data.generator?.taxId,
+  data.hauler?.name,
+  data.hauler?.taxId,
+  data.receiver?.name,
+  data.receiver?.taxId,
+  ...collectWasteTypeConfidenceFields(data.wasteTypes),
+];
+
+export const getMtrExtractionConfidence = (data: MtrExtractedData) =>
+  calculateOverallConfidence(mtrConfidenceFields(data));
+
 export const finalizeMtrExtraction = (
   partialData: Partial<MtrExtractedData>,
   matchScore: number,
@@ -587,17 +603,7 @@ export const finalizeMtrExtraction = (
 ): ExtractionOutput<MtrExtractedData> =>
   finalizeExtraction<MtrExtractedData>({
     allFields: [...MTR_ALL_FIELDS],
-    confidenceFields: [
-      partialData.documentNumber,
-      partialData.issueDate,
-      partialData.generator?.name,
-      partialData.generator?.taxId,
-      partialData.hauler?.name,
-      partialData.hauler?.taxId,
-      partialData.receiver?.name,
-      partialData.receiver?.taxId,
-      ...collectWasteTypeConfidenceFields(partialData.wasteTypes),
-    ],
+    confidenceFields: mtrConfidenceFields(partialData),
     documentType: 'transportManifest',
     matchScore,
     partialData,

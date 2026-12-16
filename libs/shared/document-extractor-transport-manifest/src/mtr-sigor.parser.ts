@@ -28,6 +28,7 @@ import {
   extractHaulerFields,
   extractMtrDates,
   finalizeMtrExtraction,
+  getMtrExtractionConfidence,
   MTR_ADDRESS_PATTERNS,
   MTR_DEFAULT_LABEL_PATTERNS,
   MTR_DEFAULT_PATTERNS,
@@ -358,6 +359,8 @@ export class MtrSigorParser implements DocumentParser<MtrExtractedData> {
     'transportDate',
   ] as const satisfies readonly (keyof MtrExtractedData)[];
   readonly textractMode = 'detect' as const;
+
+  readonly getExtractionConfidence = getMtrExtractionConfidence;
 
   getMatchScore(extractionResult: TextExtractionResult): number {
     return calculateMatchScore(

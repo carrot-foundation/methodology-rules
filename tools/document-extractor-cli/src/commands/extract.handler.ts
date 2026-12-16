@@ -19,6 +19,7 @@ import {
   computeLocalFileCacheKey,
   computeStringHash,
   loadCachedResult,
+  pdfPageRenderer,
   pdfTextLayerExtractor,
   saveCachedResult,
   textExtractor,
@@ -43,6 +44,7 @@ const createCliDocumentExtractor = (localFileBytes: Uint8Array | undefined) =>
       extractText: (input) =>
         pdfTextLayerExtractor.extractText(input, localFileBytes),
     },
+    (input) => pdfPageRenderer(input, localFileBytes),
   );
 
 interface ExtractOptions {
