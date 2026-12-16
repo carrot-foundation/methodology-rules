@@ -20,10 +20,11 @@ import {
   type DocumentExtractionCommentKey,
   LOW_CONFIDENCE_REASON_CODE_PREFIX,
 } from './document-extraction.constants';
+import { stripAccents } from './text-parsing.helpers';
 
 export type TextLayerMergeResult<T extends BaseExtractedData> =
   | UnmergedTextLayer
-  | { data: T; outcome: 'filled' };
+  | { data: T; filledWasteCode?: true; outcome: 'filled' };
 
 type FieldGroup = Record<string, unknown>;
 
@@ -31,7 +32,14 @@ type UnmergedTextLayer =
   | { mismatchedField: string; outcome: 'disagreement' }
   | { outcome: 'unverified' };
 
+type WasteCodeData = BaseExtractedData & {
+  documentNumber?: unknown;
+  wasteTypes?: unknown;
+};
+
 const ANCHOR_FIELD_NAMES = new Set(['documentNumber', 'taxId']);
+
+export const WASTE_CODE_FIELD = 'wasteTypes[0].code';
 
 const isReadWithHighConfidence = (
   field: unknown,
@@ -67,6 +75,94 @@ export const highConfidenceFieldsAgree = (
   primary: unknown,
   candidate: unknown,
 ): boolean => compareHighConfidenceFields(primary, candidate) === true;
+
+const getSingleWasteEntry = ({ wasteTypes }: WasteCodeData) =>
+  Array.isArray(wasteTypes) &&
+  wasteTypes.length === 1 &&
+  isExtractedEntityGroup(wasteTypes[0])
+    ? wasteTypes[0]
+    : undefined;
+
+const getEntryWithLowCode = (data: WasteCodeData) => {
+  const entry = getSingleWasteEntry(data);
+  const code = entry?.['code'];
+
+  return isExtractedField(code) &&
+    code.confidence === 'low' &&
+    code.blank !== true
+    ? entry
+    : undefined;
+};
+
+export const hasLowSingleWasteCode = (data: WasteCodeData): boolean =>
+  getEntryWithLowCode(data) !== undefined;
+
+const equalConfidentReads = (primary: unknown, candidate: unknown): boolean =>
+  isReadWithHighConfidence(primary) &&
+  isReadWithHighConfidence(candidate) &&
+  primary.parsed === candidate.parsed;
+
+const normalizeWasteDescription = (description: string): string =>
+  stripAccents(description).trim().replaceAll(/\s+/g, ' ').toUpperCase();
+
+const isSameWasteDescription = (
+  primary: unknown,
+  candidate: unknown,
+  code: string,
+): boolean => {
+  if (
+    !isExtractedField(primary) ||
+    typeof primary.parsed !== 'string' ||
+    !isExtractedField(candidate) ||
+    typeof candidate.parsed !== 'string'
+  ) {
+    return false;
+  }
+
+  const description = primary.parsed.trimStart();
+  const fragment = /^(\d+)(?=\s|[-–]|$)/.exec(description)?.[0];
+  const expected = normalizeWasteDescription(candidate.parsed);
+
+  return (
+    fragment !== undefined &&
+    code.startsWith(fragment) &&
+    expected.length > 0 &&
+    normalizeWasteDescription(
+      description.slice(fragment.length).trimStart().replace(/^[-–]/, ''),
+    ) === expected
+  );
+};
+
+const mergeSingleWasteCode = (
+  primary: WasteCodeData,
+  secondary: WasteCodeData,
+): FieldGroup | undefined => {
+  const entry = getEntryWithLowCode(primary);
+  const candidate = getSingleWasteEntry(secondary);
+  const code = candidate?.['code'];
+
+  if (
+    !entry ||
+    !candidate ||
+    !isReadWithHighConfidence(code) ||
+    typeof code.parsed !== 'string' ||
+    !highConfidenceFieldsAgree(
+      primary.documentNumber,
+      secondary.documentNumber,
+    ) ||
+    !equalConfidentReads(entry['quantity'], candidate['quantity']) ||
+    !equalConfidentReads(entry['unit'], candidate['unit']) ||
+    !isSameWasteDescription(
+      entry['description'],
+      candidate['description'],
+      code.parsed,
+    )
+  ) {
+    return undefined;
+  }
+
+  return { ...entry, code };
+};
 
 const collectAnchors = (
   group: FieldGroup,
@@ -185,6 +281,14 @@ export const mergeTextLayerFields = <T extends BaseExtractedData>(
     textLayerBlankFields,
     allowedFields,
   );
+  const wasteEntry =
+    !allowedFields || allowedFields.has(WASTE_CODE_FIELD)
+      ? mergeSingleWasteCode(primary, textLayer)
+      : undefined;
+
+  if (wasteEntry) {
+    merged['wasteTypes'] = [wasteEntry];
+  }
 
   if (isDeepStrictEqual(merged, primary)) {
     return { outcome: 'unverified' };
@@ -210,6 +314,7 @@ export const mergeTextLayerFields = <T extends BaseExtractedData>(
         Object.keys(merged),
       ),
     } as unknown as T,
+    ...(wasteEntry && { filledWasteCode: true }),
     outcome: 'filled',
   };
 };

@@ -48,7 +48,9 @@ class JsonMtrParser implements DocumentParser<BaseExtractedData> {
   readonly layoutId = 'json-mtr' as NonEmptyString;
 
   getExtractionConfidence(data: BaseExtractedData): 'high' | 'low' {
-    return data.lowConfidenceFields.some((field) => field.endsWith('.taxId'))
+    return data.lowConfidenceFields.some(
+      (field) => field.endsWith('.taxId') || field === 'wasteTypes[0].code',
+    )
       ? 'low'
       : 'high';
   }
@@ -587,6 +589,23 @@ describe('DocumentExtractor', () => {
       generator: { name, taxId },
       receiver,
     };
+    const wasteCode = createHighConfidenceField('123456');
+    const pdfWasteEntry = {
+      code: createLowConfidenceField(''),
+      description: createHighConfidenceField('12345 - Synthetic waste'),
+      quantity: createHighConfidenceField(1.25),
+      unit: createHighConfidenceField('Tonelada'),
+    };
+    const recoveredWasteEntry = {
+      ...pdfWasteEntry,
+      classification: createHighConfidenceField('Synthetic class'),
+      code: wasteCode,
+      description: createHighConfidenceField('Synthetic waste'),
+    };
+    const pdfWithLowWasteCode = mtrData(
+      { documentNumber, wasteTypes: [pdfWasteEntry] },
+      ['wasteTypes[0].code'],
+    );
     const pdfOcr = mtrData(pdfFields, ['generator.taxId']);
     const png = new Uint8Array([1]);
     const input = { filePath: 'mtr.pdf' };
@@ -661,6 +680,77 @@ describe('DocumentExtractor', () => {
         { filePath: 'rendered-mtr.png' },
         png,
       );
+    });
+
+    it('should fill the waste code from the text layer before rendering', async () => {
+      textLayer.extractText.mockResolvedValue(
+        mtrData({ documentNumber, wasteTypes: [recoveredWasteEntry] }),
+      );
+
+      expect(await extract(pdfWithLowWasteCode)).toMatchObject({
+        data: {
+          extractionConfidence: 'high',
+          lowConfidenceFields: [],
+          wasteTypes: [{ ...pdfWasteEntry, code: wasteCode }],
+        },
+        reviewReasons: [],
+        reviewRequired: false,
+        textExtractionResult: pdfWithLowWasteCode,
+      });
+      expect(render).not.toHaveBeenCalled();
+    });
+
+    it('should retry a low waste code when the text layer is unreadable', async () => {
+      mockTextExtractor.extractText.mockResolvedValue(
+        mtrData({ ...imageFields, wasteTypes: [recoveredWasteEntry] }),
+      );
+
+      const result = await extract(pdfWithLowWasteCode);
+
+      expect(result).toMatchObject({
+        data: {
+          extractionConfidence: 'high',
+          lowConfidenceFields: [],
+          wasteTypes: [{ ...pdfWasteEntry, code: wasteCode }],
+        },
+        reviewReasons: [],
+        reviewRequired: false,
+        textExtractionResult: pdfWithLowWasteCode,
+      });
+      expect(result.data).not.toHaveProperty('generator');
+      expect(render).toHaveBeenCalledOnce();
+    });
+
+    it('should keep the waste review when the recovered row is different', async () => {
+      mockTextExtractor.extractText.mockResolvedValue(
+        mtrData({
+          documentNumber,
+          wasteTypes: [
+            {
+              ...recoveredWasteEntry,
+              quantity: createHighConfidenceField(125),
+            },
+          ],
+        }),
+      );
+
+      expect(await extract(pdfWithLowWasteCode)).toEqual(
+        await extractor.extract(input, {
+          textExtractionResult: pdfWithLowWasteCode,
+        }),
+      );
+      expect(render).toHaveBeenCalledOnce();
+    });
+
+    it('should skip rendering for multiple waste entries without an eligible tax ID', async () => {
+      await extract(
+        mtrData(
+          { documentNumber, wasteTypes: [pdfWasteEntry, pdfWasteEntry] },
+          ['wasteTypes[0].code', 'wasteTypes[1].code'],
+        ),
+      );
+
+      expect(render).not.toHaveBeenCalled();
     });
 
     it.each([

@@ -24,8 +24,10 @@ import {
 import {
   applyTextLayerMerge,
   compareDocumentAnchors,
+  hasLowSingleWasteCode,
   highConfidenceFieldsAgree,
   mergeTextLayerFields,
+  WASTE_CODE_FIELD,
 } from './text-layer-merge.helpers';
 import { stripAccents } from './text-parsing.helpers';
 
@@ -61,21 +63,19 @@ const getMatchingTaxIdFields = (
   baseline: MtrRetryData,
   image: MtrRetryData,
   roles: readonly MtrTaxIdRole[],
-): ReadonlySet<string> =>
-  new Set(
-    roles.flatMap((role) => {
-      // eslint-disable-next-line security/detect-object-injection -- role comes from the fixed allow-list
-      const primary = baseline[role];
-      // eslint-disable-next-line security/detect-object-injection -- role comes from the fixed allow-list
-      const candidate = image[role];
+): string[] =>
+  roles.flatMap((role) => {
+    // eslint-disable-next-line security/detect-object-injection -- role comes from the fixed allow-list
+    const primary = baseline[role];
+    // eslint-disable-next-line security/detect-object-injection -- role comes from the fixed allow-list
+    const candidate = image[role];
 
-      return isExtractedEntityGroup(primary) &&
-        isExtractedEntityGroup(candidate) &&
-        highConfidenceFieldsAgree(primary['name'], candidate['name'])
-        ? [`${role}.taxId`]
-        : [];
-    }),
-  );
+    return isExtractedEntityGroup(primary) &&
+      isExtractedEntityGroup(candidate) &&
+      highConfidenceFieldsAgree(primary['name'], candidate['name'])
+      ? [`${role}.taxId`]
+      : [];
+  });
 
 const hasLowLayoutScore = (output: ExtractionOutput<BaseExtractedData>) =>
   output.reviewReasons.some(({ code }) => code === 'LOW_LAYOUT_MATCH_SCORE');
@@ -139,7 +139,7 @@ export class DocumentExtractor implements DocumentExtractorService {
 
     const baseline = await this.parseWithTextLayer(parser, input, output);
 
-    return this.retryEmptyTaxIds(parser, input, baseline);
+    return this.retryWithImageOcr(parser, input, baseline);
   }
 
   private async parseWithTextLayer<T extends BaseExtractedData>(
@@ -160,6 +160,16 @@ export class DocumentExtractor implements DocumentExtractorService {
         textLayerData,
         parser.textLayerBlankFields,
       );
+
+      if (
+        merge.outcome === 'filled' &&
+        merge.filledWasteCode &&
+        parser.getExtractionConfidence
+      ) {
+        merge.data.extractionConfidence = parser.getExtractionConfidence(
+          merge.data,
+        );
+      }
 
       logger.info(
         {
@@ -266,17 +276,18 @@ export class DocumentExtractor implements DocumentExtractorService {
     return bestMatch.parser;
   }
 
-  private async retryEmptyTaxIds<T extends BaseExtractedData>(
+  private async retryWithImageOcr<T extends BaseExtractedData>(
     parser: DocumentParser<T>,
     input: TextExtractionInput,
     { output: baseline, unmergedTextLayer }: PdfBaseline<T>,
   ): Promise<ExtractionOutput<T>> {
     const roles = getEmptyTaxIdRoles(baseline.data);
+    const lowWasteCode = hasLowSingleWasteCode(baseline.data);
 
     if (
       !this.renderSinglePagePdf ||
       !parser.getExtractionConfidence ||
-      roles.length === 0 ||
+      (roles.length === 0 && !lowWasteCode) ||
       hasLowLayoutScore(baseline) ||
       baseline.reviewReasons.some(({ code }) => code === 'TEXT_LAYER_MISMATCH')
     ) {
@@ -337,7 +348,12 @@ export class DocumentExtractor implements DocumentExtractorService {
       return baseline;
     }
 
-    const fields = getMatchingTaxIdFields(primary, candidate, roles);
+    const fields = new Set(getMatchingTaxIdFields(primary, candidate, roles));
+
+    if (lowWasteCode) {
+      fields.add(WASTE_CODE_FIELD);
+    }
+
     const merge = mergeTextLayerFields(baseline.data, image.data, [], fields);
 
     logger.info({ outcome: merge.outcome }, 'Rendered PDF page OCR retry');
