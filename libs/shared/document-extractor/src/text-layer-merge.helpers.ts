@@ -11,6 +11,7 @@ import {
   collectLowConfidenceFields,
   fieldReviewReasons,
   isExtractedEntityGroup,
+  isExtractedEntityGroupArray,
   isExtractedField,
 } from './confidence.helpers';
 import {
@@ -95,6 +96,12 @@ const fillGroup = (
       merged[key] = isExtractedEntityGroup(current)
         ? fillGroup(current, candidate)
         : (current ?? candidate);
+    } else if (
+      current === undefined &&
+      isExtractedEntityGroupArray(candidate)
+    ) {
+      // eslint-disable-next-line security/detect-object-injection
+      merged[key] = candidate;
     }
   }
 

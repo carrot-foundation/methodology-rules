@@ -115,7 +115,7 @@ export const isExtractedEntityGroup = (
     isExtractedField(v),
   );
 
-const isExtractedEntityGroupArray = (
+export const isExtractedEntityGroupArray = (
   value: unknown,
 ): value is Array<Record<string, unknown>> =>
   Array.isArray(value) &&

@@ -144,6 +144,14 @@ const findReceiptRemarksTop = (
       RECEIPT_REMARKS_PATTERN.test(block.text ?? ''),
   )?.boundingBox!.top;
 
+// SINFAT prints five decimals, so a dot before the last five digits is a misread decimal comma.
+const MISREAD_DECIMAL_COMMA_PATTERN = /\.(\d{5})$/;
+
+const parseSinfatQuantity = (value: string): number | undefined =>
+  parseBrazilianNumber(
+    value.trim().replace(MISREAD_DECIMAL_COMMA_PATTERN, ',$1'),
+  );
+
 // eslint-disable-next-line sonarjs/slow-regex
 const TRAILING_ITEM_MARKER_PATTERN = /\s*\b\d+\.\s*$/;
 
@@ -165,7 +173,7 @@ const parseSinfatWasteRow = (
   }
 
   if (row['quantity']) {
-    const quantity = parseBrazilianNumber(row['quantity']);
+    const quantity = parseSinfatQuantity(row['quantity']);
 
     if (quantity !== undefined) {
       entry.quantity = quantity;

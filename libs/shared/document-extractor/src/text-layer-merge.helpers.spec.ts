@@ -72,6 +72,28 @@ describe('mergeTextLayerFields', () => {
     });
   });
 
+  it('should take the text layer entries when OCR read none', () => {
+    const documentNumber = createHighConfidenceField('MTR-001');
+    const wasteTypes = [
+      {
+        code: createHighConfidenceField('200108'),
+        quantity: createLowConfidenceField(undefined),
+      },
+    ];
+
+    expect(
+      mergeTextLayerFields(
+        stubData({ documentNumber }),
+        stubData({ documentNumber, wasteTypes }),
+      ),
+    ).toEqual({
+      data: stubData({ documentNumber, wasteTypes }, [
+        'wasteTypes[0].quantity',
+      ]),
+      outcome: 'filled',
+    });
+  });
+
   it('should not fill from a low or empty text layer value', () => {
     const primary = stubData(
       {

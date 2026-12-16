@@ -1085,6 +1085,26 @@ Tecnologia: Compostagem`;
         expectedWasteX,
       ]);
     });
+
+    it.each(['1234.00000', '1.234.00000'])(
+      'should read the five-decimal quantity "%s" whose decimal comma OCR read as a dot',
+      (quantity) => {
+        const result = parser.parse(
+          stubTextExtractionResultWithBlocks(validSinfatText, [
+            ...headerCells(0.68),
+            ...wasteRowCells(0.71).map((block) =>
+              block.text === '1.234,00000'
+                ? { ...block, text: quantity }
+                : block,
+            ),
+          ]),
+        );
+
+        expect(result.data.wasteTypes?.map(toWasteTypeEntryData)).toEqual([
+          expectedWasteX,
+        ]);
+      },
+    );
   });
 
   describe('IMA/SC manifest', () => {
