@@ -200,26 +200,90 @@ const readValueWithoutGeometry = (
 
 type LabelValue = undefined | { blank: true } | { rawMatch: string };
 
-const SIGNATURE_CAPTION = /^nome\s+e\s+assinatura\s+do\s+responsavel$/i;
-
-const findSignatureCaption = (
+const isLineInValueArea = (
+  line: BoxedLine,
   label: BoxedLine,
-  firstBelow: BoxedLine,
+  caption: BoxedLine,
+): boolean =>
+  line !== label &&
+  line.boundingBox.left + line.boundingBox.width > label.boundingBox.left &&
+  line.boundingBox.top + line.boundingBox.height > label.boundingBox.top &&
+  line.boundingBox.top < caption.boundingBox.top;
+
+const hasGraphicInValueArea = (
+  page: TextBlock[],
+  label: BoxedLine['boundingBox'],
+  caption: BoxedLine['boundingBox'],
+): boolean => {
+  const { left, top, width } = label;
+  const right = left + width;
+
+  // Graphics in the value area can encode a date that is absent from the text layer.
+  return page.some(({ blockType, boundingBox }) => {
+    if (blockType !== 'IMAGE' && blockType !== 'DRAWING') {
+      return false;
+    }
+
+    if (!boundingBox) {
+      return true;
+    }
+
+    const boxBottom = boundingBox.top + boundingBox.height;
+    const boxRight = boundingBox.left + boundingBox.width;
+    const overlapsValueArea =
+      boxRight >= left &&
+      boundingBox.left < 1 &&
+      boxBottom >= top &&
+      boundingBox.top < caption.top;
+    // The form frame can enclose both labels and the caption can have its own printed rule.
+    const enclosesLabels =
+      boundingBox.left <= left &&
+      boundingBox.top <= top &&
+      boxRight >= right &&
+      boxBottom >= caption.top;
+    const isCaptionLine =
+      boundingBox.height === 0 &&
+      boundingBox.top >= caption.top - caption.height &&
+      boundingBox.left <= caption.left &&
+      boxRight >= caption.left + caption.width;
+    const isFormDecoration =
+      blockType === 'DRAWING' && (enclosesLabels || isCaptionLine);
+
+    return overlapsValueArea && !isFormDecoration;
+  });
+};
+
+const readSignatureBlank = (
+  page: TextBlock[],
+  label: BoxedLine,
   linesBelow: BoxedLine[],
-): BoxedLine | undefined => {
-  if (!isReliable(label) || isReliable(firstBelow)) {
+  captionPattern?: RegExp,
+): LabelValue => {
+  if (!captionPattern || !isReliable(label)) {
     return undefined;
   }
 
-  const captionIndex = linesBelow.findIndex((line) =>
-    SIGNATURE_CAPTION.test(stripAccents(line.text.trim())),
+  const caption = linesBelow.find((line) =>
+    captionPattern.test(stripAccents(line.text.trim())),
   );
 
-  return captionIndex > 0 &&
-    linesBelow
-      .slice(0, captionIndex)
-      .every((line) => !isReliable(line) && !/\d/.test(line.text))
-    ? linesBelow.at(captionIndex)
+  if (!caption) {
+    return undefined;
+  }
+
+  const fragments = page.filter(
+    (line): line is BoxedLine =>
+      isBoxedLine(line) && isLineInValueArea(line, label, caption),
+  );
+
+  return fragments.length > 0 &&
+    fragments.every((line) => !isReliable(line) && !/\d/.test(line.text)) &&
+    !page.some(
+      ({ blockType, boundingBox, text }) =>
+        blockType === 'LINE' && !boundingBox && Boolean(text),
+    ) &&
+    !hasGraphicInValueArea(page, label.boundingBox, caption.boundingBox)
+    ? { blank: true }
     : undefined;
 };
 
@@ -228,6 +292,7 @@ const readLabelValue = (
   blocks: TextExtractionResult['blocks'],
   labelPattern: RegExp,
   followingFieldPattern?: RegExp,
+  signatureCaptionPattern?: RegExp,
 ): LabelValue => {
   const page =
     blocksByPage(blocks).find((pageBlocks) =>
@@ -295,77 +360,28 @@ const readLabelValue = (
       ? { blank: true as const }
       : undefined;
 
-  const signatureCaption = followingFieldPattern
-    ? undefined
-    : findSignatureCaption(label, firstBelow, linesBelow);
-
-  if (!followingFieldPattern && !signatureCaption) {
+  if (!followingFieldPattern) {
     return /\d/.test(firstBelow.text)
       ? { rawMatch: firstBelow.text }
-      : reliableBlank;
+      : (reliableBlank ??
+          readSignatureBlank(page, label, linesBelow, signatureCaptionPattern));
   }
 
-  if (
-    followingFieldPattern &&
-    !followingFieldPattern.test(firstBelow.text.trim())
-  ) {
+  if (!followingFieldPattern.test(firstBelow.text.trim())) {
     return { rawMatch: firstBelow.text };
   }
 
-  const valueAboveFollowingField =
-    followingFieldPattern &&
-    lines.find(
-      (line) =>
-        line !== label &&
-        line.boundingBox.left + line.boundingBox.width > left &&
-        line.boundingBox.top + line.boundingBox.height > top &&
-        line.boundingBox.top < firstBelow.boundingBox.top,
-    );
+  const valueAboveFollowingField = lines.find((line) =>
+    isLineInValueArea(line, label, firstBelow),
+  );
 
   if (valueAboveFollowingField) {
     return { rawMatch: valueAboveFollowingField.text };
   }
 
-  // Graphics in the value area can encode a date that is absent from the text layer.
-  const hasGraphicInValueArea = page.some(({ blockType, boundingBox }) => {
-    if (blockType !== 'IMAGE' && blockType !== 'DRAWING') {
-      return false;
-    }
-
-    if (!boundingBox) {
-      return true;
-    }
-
-    const boxBottom = boundingBox.top + boundingBox.height;
-    const boxRight = boundingBox.left + boundingBox.width;
-    const caption = (signatureCaption ?? firstBelow).boundingBox;
-    const overlapsValueArea =
-      boxRight >= left &&
-      boundingBox.left < 1 &&
-      boxBottom >= top &&
-      boundingBox.top < caption.top;
-    // The form frame can enclose both labels and the caption can have its own printed rule.
-    const enclosesLabels =
-      boundingBox.left <= left &&
-      boundingBox.top <= top &&
-      boxRight >= right &&
-      boxBottom >= caption.top;
-    const isCaptionLine =
-      boundingBox.height === 0 &&
-      boundingBox.top >= caption.top - caption.height &&
-      boundingBox.left <= caption.left &&
-      boxRight >= caption.left + caption.width;
-    const isFormDecoration =
-      blockType === 'DRAWING' && (enclosesLabels || isCaptionLine);
-
-    return overlapsValueArea && !isFormDecoration;
-  });
-
-  if (hasGraphicInValueArea) {
-    return undefined;
-  }
-
-  return signatureCaption ? { blank: true } : reliableBlank;
+  return hasGraphicInValueArea(page, label.boundingBox, firstBelow.boundingBox)
+    ? undefined
+    : reliableBlank;
 };
 
 export const isLabelValueBlank = (
@@ -384,6 +400,7 @@ export const extractFieldWithLabelFallback = (
   labelPattern: RegExp,
   blocks?: TextExtractionResult['blocks'],
   followingFieldPattern?: RegExp,
+  signatureCaptionPattern?: RegExp,
 ): ExtractedField<NonEmptyString> | undefined => {
   const extracted = extractStringField(text, valuePattern);
 
@@ -396,7 +413,12 @@ export const extractFieldWithLabelFallback = (
   }
 
   const labelValue = blocks
-    ? readLabelValue(blocks, labelPattern, followingFieldPattern)
+    ? readLabelValue(
+        blocks,
+        labelPattern,
+        followingFieldPattern,
+        signatureCaptionPattern,
+      )
     : undefined;
 
   const boxedValue =
