@@ -1,8 +1,10 @@
 import type { NonEmptyString } from '@carrot-fndn/shared/types';
 import type { Mocked } from 'vitest';
 
+import { logger } from '@carrot-fndn/shared/helpers';
 import {
   stubTextExtractionResult,
+  type TextExtractionInput,
   type TextExtractionResult,
   type TextExtractor,
   UnreadableDocumentError,
@@ -25,6 +27,7 @@ import {
   createDocumentExtractor,
   DocumentExtractor,
   NoMatchingLayoutError,
+  RENDERED_PAGE_OCR_RETRY_MS,
 } from './document-extractor.service';
 import { clearRegistry, registerParser } from './layout-registry.helpers';
 
@@ -611,9 +614,12 @@ describe('DocumentExtractor', () => {
     const input = { filePath: 'mtr.pdf' };
     const render = vi.fn();
     const textLayer = { extractText: vi.fn() };
-    const extract = (baseline = pdfOcr) =>
+    const extract = (
+      baseline = pdfOcr,
+      extractionInput: TextExtractionInput = input,
+    ) =>
       new DocumentExtractor(mockTextExtractor, textLayer, render).extract(
-        input,
+        extractionInput,
         { textExtractionResult: baseline },
       );
 
@@ -927,6 +933,50 @@ describe('DocumentExtractor', () => {
       expect(await extract()).toEqual(
         await extractor.extract(input, { textExtractionResult: pdfOcr }),
       );
+    });
+
+    describe('with an invocation deadline', () => {
+      const now = 1_000_000;
+
+      beforeEach(() => {
+        vi.spyOn(Date, 'now').mockReturnValue(now);
+      });
+
+      afterEach(() => {
+        vi.restoreAllMocks();
+      });
+
+      it('should keep the baseline without rendering when the retry cannot finish in time', async () => {
+        const info = vi.spyOn(logger, 'info');
+        const deadlineMs = now + RENDERED_PAGE_OCR_RETRY_MS - 1;
+
+        expect(await extract(pdfOcr, { ...input, deadlineMs })).toEqual(
+          await extractor.extract(input, { textExtractionResult: pdfOcr }),
+        );
+        expect(render).not.toHaveBeenCalled();
+        expect(mockTextExtractor.extractText).not.toHaveBeenCalled();
+        expect(info).toHaveBeenCalledWith(
+          {
+            remainingMs: RENDERED_PAGE_OCR_RETRY_MS - 1,
+            requiredMs: RENDERED_PAGE_OCR_RETRY_MS,
+          },
+          'Rendered PDF page OCR retry skipped: not enough time left',
+        );
+      });
+
+      it('should run the retry under the same deadline when it can finish in time', async () => {
+        const deadlineMs = now + RENDERED_PAGE_OCR_RETRY_MS;
+
+        expect(await extract(pdfOcr, { ...input, deadlineMs })).toMatchObject({
+          data: { generator: { taxId } },
+          reviewRequired: false,
+        });
+        expect(render).toHaveBeenCalledWith({ ...input, deadlineMs });
+        expect(mockTextExtractor.extractText).toHaveBeenCalledWith(
+          { deadlineMs, filePath: 'rendered-mtr.png' },
+          png,
+        );
+      });
     });
 
     it('should propagate unexpected renderer and OCR errors', async () => {
