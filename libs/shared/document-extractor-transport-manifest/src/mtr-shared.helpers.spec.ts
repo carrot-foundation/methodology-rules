@@ -5,6 +5,8 @@ import {
 } from '@carrot-fndn/shared/document-extractor';
 import { stubTextExtractionResultWithBlocks } from '@carrot-fndn/shared/text-extractor';
 
+import type { MtrExtractedData } from './transport-manifest.types';
+
 import {
   extractAddressFields,
   extractDriverAndVehicle,
@@ -15,7 +17,6 @@ import {
   MTR_DEFAULT_PATTERNS,
   stripTrailingRegistrationNumber,
 } from './mtr-shared.helpers';
-import type { MtrExtractedData } from './transport-manifest.types';
 
 describe('MTR shared helpers', () => {
   beforeEach(() => {
