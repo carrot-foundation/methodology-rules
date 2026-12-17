@@ -276,7 +276,7 @@ const readSignatureBlank = (
       isBoxedLine(line) && isLineInValueArea(line, label, caption),
   );
 
-  return fragments.length > 0 &&
+  return fragments.some((line) => line.text.trim() !== '') &&
     fragments.every((line) => !isReliable(line) && !/\d/.test(line.text)) &&
     !page.some(
       ({ blockType, boundingBox, text }) =>

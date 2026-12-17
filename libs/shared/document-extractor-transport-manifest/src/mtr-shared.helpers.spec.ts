@@ -1,5 +1,3 @@
-import type { MtrExtractedData } from './transport-manifest.types';
-
 import {
   clearRegistry,
   createHighConfidenceField,
@@ -17,6 +15,7 @@ import {
   MTR_DEFAULT_PATTERNS,
   stripTrailingRegistrationNumber,
 } from './mtr-shared.helpers';
+import type { MtrExtractedData } from './transport-manifest.types';
 
 describe('MTR shared helpers', () => {
   beforeEach(() => {
