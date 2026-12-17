@@ -315,6 +315,11 @@ describe('text-parsing.helpers', () => {
       { description: 'an image in the value area', hasImage: true },
       { description: 'digit evidence without geometry', hasUnboxedLine: true },
       {
+        description: 'only whitespace in OCR fragments',
+        firstFragment: '',
+        fragment: ' ',
+      },
+      {
         description: 'an unreliable caption with no fragments',
         hasFragments: false,
       },
@@ -322,6 +327,7 @@ describe('text-parsing.helpers', () => {
       'should report the receiving date as expected with $description',
       ({
         expectedBlank,
+        firstFragment = 'Abc',
         fragment = 'Xyz',
         fragmentConfidence = 40,
         fragmentLeft = 0.5,
@@ -336,7 +342,7 @@ describe('text-parsing.helpers', () => {
           line('Data do recebimento:', { confidence: labelConfidence }),
           ...(hasFragments
             ? [
-                line('Abc', { confidence: 20, top: 0.125 }),
+                line(firstFragment, { confidence: 20, top: 0.125 }),
                 line(fragment, {
                   confidence: fragmentConfidence,
                   left: fragmentLeft,
