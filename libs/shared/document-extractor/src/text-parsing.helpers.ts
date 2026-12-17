@@ -200,6 +200,29 @@ const readValueWithoutGeometry = (
 
 type LabelValue = undefined | { blank: true } | { rawMatch: string };
 
+const SIGNATURE_CAPTION = /^nome\s+e\s+assinatura\s+do\s+responsavel$/i;
+
+const findSignatureCaption = (
+  label: BoxedLine,
+  firstBelow: BoxedLine,
+  linesBelow: BoxedLine[],
+): BoxedLine | undefined => {
+  if (!isReliable(label) || isReliable(firstBelow)) {
+    return undefined;
+  }
+
+  const captionIndex = linesBelow.findIndex((line) =>
+    SIGNATURE_CAPTION.test(stripAccents(line.text.trim())),
+  );
+
+  return captionIndex > 0 &&
+    linesBelow
+      .slice(0, captionIndex)
+      .every((line) => !isReliable(line) && !/\d/.test(line.text))
+    ? linesBelow.at(captionIndex)
+    : undefined;
+};
+
 // A hand-filled value can sit beside the label or above the next printed field.
 const readLabelValue = (
   blocks: TextExtractionResult['blocks'],
@@ -251,15 +274,17 @@ const readLabelValue = (
     return { rawMatch: valueOnRow.text };
   }
 
-  const firstBelow = lines
+  const linesBelow = lines
     .filter(
       (line) =>
         line.boundingBox.top >= bottom &&
         line.boundingBox.left < right &&
         line.boundingBox.left + line.boundingBox.width > left,
     )
-    .toSorted((first, second) => first.boundingBox.top - second.boundingBox.top)
-    .at(0);
+    .toSorted(
+      (first, second) => first.boundingBox.top - second.boundingBox.top,
+    );
+  const [firstBelow] = linesBelow;
 
   if (firstBelow === undefined) {
     return undefined;
@@ -270,23 +295,32 @@ const readLabelValue = (
       ? { blank: true as const }
       : undefined;
 
-  if (!followingFieldPattern) {
+  const signatureCaption = followingFieldPattern
+    ? undefined
+    : findSignatureCaption(label, firstBelow, linesBelow);
+
+  if (!followingFieldPattern && !signatureCaption) {
     return /\d/.test(firstBelow.text)
       ? { rawMatch: firstBelow.text }
       : reliableBlank;
   }
 
-  if (!followingFieldPattern.test(firstBelow.text.trim())) {
+  if (
+    followingFieldPattern &&
+    !followingFieldPattern.test(firstBelow.text.trim())
+  ) {
     return { rawMatch: firstBelow.text };
   }
 
-  const valueAboveFollowingField = lines.find(
-    (line) =>
-      line !== label &&
-      line.boundingBox.left + line.boundingBox.width > left &&
-      line.boundingBox.top + line.boundingBox.height > top &&
-      line.boundingBox.top < firstBelow.boundingBox.top,
-  );
+  const valueAboveFollowingField =
+    followingFieldPattern &&
+    lines.find(
+      (line) =>
+        line !== label &&
+        line.boundingBox.left + line.boundingBox.width > left &&
+        line.boundingBox.top + line.boundingBox.height > top &&
+        line.boundingBox.top < firstBelow.boundingBox.top,
+    );
 
   if (valueAboveFollowingField) {
     return { rawMatch: valueAboveFollowingField.text };
@@ -304,7 +338,7 @@ const readLabelValue = (
 
     const boxBottom = boundingBox.top + boundingBox.height;
     const boxRight = boundingBox.left + boundingBox.width;
-    const caption = firstBelow.boundingBox;
+    const caption = (signatureCaption ?? firstBelow).boundingBox;
     const overlapsValueArea =
       boxRight >= left &&
       boundingBox.left < 1 &&
@@ -327,7 +361,11 @@ const readLabelValue = (
     return overlapsValueArea && !isFormDecoration;
   });
 
-  return hasGraphicInValueArea ? undefined : reliableBlank;
+  if (hasGraphicInValueArea) {
+    return undefined;
+  }
+
+  return signatureCaption ? { blank: true } : reliableBlank;
 };
 
 export const isLabelValueBlank = (
