@@ -559,6 +559,8 @@ const MTR_DATE_FIELDS = [
   'transportDate',
   'receivingDate',
 ] as const;
+const RECEIVING_SIGNATURE_CAPTION =
+  /^nome\s+e\s+assinatura\s+do\s+responsavel$/i;
 
 export const extractMtrDates = (
   text: string,
@@ -573,6 +575,7 @@ export const extractMtrDates = (
       MTR_DEFAULT_LABEL_PATTERNS[field],
       blocks,
       field === 'transportDate' ? transportDateFollowingField : undefined,
+      field === 'receivingDate' ? RECEIVING_SIGNATURE_CAPTION : undefined,
     );
 
     if (extracted) {
