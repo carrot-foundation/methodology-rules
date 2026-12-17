@@ -12,10 +12,17 @@ export const RuleOutputStatus = RuleOutputStatusSchema.enum;
 
 export const RuleEnvironmentSchema = z.enum(['DEVELOPMENT', 'PRODUCTION']);
 export interface IRuleDataProcessor {
-  process(data: RuleInput): Promise<RuleOutput>;
+  process(
+    data: RuleInput,
+    execution?: RuleExecutionContext,
+  ): Promise<RuleOutput>;
 }
 
 export type RuleEnvironment = z.infer<typeof RuleEnvironmentSchema>;
+
+export interface RuleExecutionContext {
+  textractDeadlineMs: number;
+}
 
 export const RuleInputSchema = z.object({
   documentId: DocumentIdSchema,

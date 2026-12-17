@@ -41,6 +41,10 @@ const REPORT_ABORT_RESERVE_MS = 3000;
 // Allow for slow responses observed when the audit API is under load.
 const MIN_REPORT_ATTEMPT_MS = 8000;
 
+// Budget available at callback entry for one viable attempt and its cleanup.
+export const RULE_RESULT_CALLBACK_RESERVE_MS =
+  MIN_REPORT_ATTEMPT_MS + REPORT_ABORT_RESERVE_MS;
+
 interface ReportFailure {
   error: unknown;
   retryable: boolean;
