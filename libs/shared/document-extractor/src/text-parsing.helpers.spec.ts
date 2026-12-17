@@ -296,6 +296,44 @@ describe('text-parsing.helpers', () => {
       expect(result).toEqual({ confidence: 'low', parsed: '' });
     });
 
+    it.each([
+      { description: 'only signature fragments', expectedBlank: true },
+      { description: 'a digit in a later fragment', fragment: 'X1' },
+      { description: 'a reliable later line', fragmentConfidence: 99 },
+      { caption: '', description: 'no signature caption' },
+      { description: 'an unreliable label', labelConfidence: 40 },
+    ])(
+      'should report the receiving date as expected with $description',
+      ({
+        caption = 'Nome e assinatura do responsável',
+        expectedBlank,
+        fragment = 'Xyz',
+        fragmentConfidence = 40,
+        labelConfidence = 99,
+      }) => {
+        const blocks = [
+          line('Data do recebimento:', { confidence: labelConfidence }),
+          line('Abc', { confidence: 20, top: 0.125 }),
+          line(fragment, { confidence: fragmentConfidence, top: 0.13 }),
+          ...(caption ? [line(caption, { top: 0.16 })] : []),
+        ];
+        const text = blocks.map((block) => block.text).join('\n');
+
+        const result = extractFieldWithLabelFallback(
+          text,
+          /data do recebimento:\s*(\d{2}\/\d{2}\/\d{4})/i,
+          /data do recebimento:/i,
+          blocks,
+        );
+
+        expect(result).toEqual(
+          expectedBlank
+            ? { blank: true, confidence: 'low', parsed: '' }
+            : { confidence: 'low', parsed: '' },
+        );
+      },
+    );
+
     it('should retain the unread value when a following field bounds the value area', () => {
       const result = extractFieldWithLabelFallback(
         'Data:\n15/O3/2024\nEndereço:',
