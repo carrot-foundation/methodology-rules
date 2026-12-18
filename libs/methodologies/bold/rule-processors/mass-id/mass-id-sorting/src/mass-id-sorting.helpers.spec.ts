@@ -7,6 +7,7 @@ import {
   BoldAttributeName,
   BoldDocumentEvent,
   type BoldDocumentEventAttribute,
+  BoldWeighingCaptureMethod,
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import { DocumentEventAttributeFormat } from '@carrot-fndn/shared/types';
 
@@ -201,6 +202,60 @@ describe('mass-id-sorting helpers', () => {
       }
 
       expect(result.priorEventWithValue?.value).toBe(120);
+    });
+
+    it.each([
+      BoldWeighingCaptureMethod.DIGITAL,
+      BoldWeighingCaptureMethod.TRANSPORT_MANIFEST,
+    ])('uses the %s weighing value in every tied event order', (method) => {
+      const externalCreatedAt = '2026-01-01T00:00:00.000Z';
+      const manifest = stubBoldMassIDTransportManifestEvent({
+        partialDocumentEvent: { externalCreatedAt, value: 110 },
+      });
+      const weighing = stubBoldMassIDWeighingEvent({
+        metadataAttributes: [
+          [BoldAttributeName.WEIGHING_CAPTURE_METHOD, method],
+        ],
+        partialDocumentEvent: { externalCreatedAt, value: 100 },
+      });
+      const sorting = stubBoldMassIDSortingEvent({
+        partialDocumentEvent: { externalCreatedAt, value: 99 },
+      });
+
+      for (const events of [
+        [manifest, weighing, sorting],
+        [manifest, sorting, weighing],
+        [weighing, manifest, sorting],
+        [weighing, sorting, manifest],
+        [sorting, manifest, weighing],
+        [sorting, weighing, manifest],
+      ]) {
+        expect(findSortingEvents(events)).toEqual({
+          priorEventWithValue: weighing,
+          sortingEvent: sorting,
+        });
+      }
+    });
+
+    it('keeps a later declared value ahead of an earlier weighing', () => {
+      const weighing = stubBoldMassIDWeighingEvent({
+        partialDocumentEvent: {
+          externalCreatedAt: '2026-01-01T00:00:00.000Z',
+          value: 100,
+        },
+      });
+      const externalCreatedAt = '2026-01-01T01:00:00.000Z';
+      const manifest = stubBoldMassIDTransportManifestEvent({
+        partialDocumentEvent: { externalCreatedAt, value: 110 },
+      });
+      const sorting = stubBoldMassIDSortingEvent({
+        partialDocumentEvent: { externalCreatedAt, value: 99 },
+      });
+
+      expect(findSortingEvents([manifest, weighing, sorting])).toEqual({
+        priorEventWithValue: manifest,
+        sortingEvent: sorting,
+      });
     });
 
     it('should select the prior value event when every event shares the same externalCreatedAt', () => {

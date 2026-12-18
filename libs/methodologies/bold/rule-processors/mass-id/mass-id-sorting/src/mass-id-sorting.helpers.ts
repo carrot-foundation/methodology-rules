@@ -21,7 +21,7 @@ import {
 import { DocumentEventAttributeFormat } from '@carrot-fndn/shared/types';
 import { getYear } from 'date-fns';
 
-const { SORTING } = BoldDocumentEventName;
+const { SORTING, WEIGHING } = BoldDocumentEventName;
 const { DEDUCTED_WEIGHT, DESCRIPTION, GROSS_WEIGHT, SORTING_FACTOR } =
   BoldAttributeName;
 
@@ -121,7 +121,8 @@ export const findSortingEvents = (
     .sort(
       (a, b) =>
         new Date(a.externalCreatedAt).getTime() -
-        new Date(b.externalCreatedAt).getTime(),
+          new Date(b.externalCreatedAt).getTime() ||
+        Number(a.name === WEIGHING) - Number(b.name === WEIGHING),
     )
     .at(-1);
 
