@@ -7,6 +7,7 @@ import {
   type TextExtractionInput,
   type TextExtractionResult,
   type TextExtractor,
+  TextractDeadlineError,
   UnreadableDocumentError,
 } from '@carrot-fndn/shared/text-extractor';
 
@@ -968,6 +969,21 @@ describe('DocumentExtractor', () => {
           reviewRequired: false,
         });
         expect(render).toHaveBeenCalledWith({ ...input, deadlineMs });
+        expect(mockTextExtractor.extractText).toHaveBeenCalledWith(
+          { deadlineMs, filePath: 'rendered-mtr.png' },
+          png,
+        );
+      });
+
+      it('should bound the rendered page OCR by the caller deadline', async () => {
+        const deadlineMs = now + 30_000;
+        const error = new TextractDeadlineError();
+
+        mockTextExtractor.extractText.mockRejectedValueOnce(error);
+
+        await expect(extract(pdfOcr, { ...input, deadlineMs })).rejects.toBe(
+          error,
+        );
         expect(mockTextExtractor.extractText).toHaveBeenCalledWith(
           { deadlineMs, filePath: 'rendered-mtr.png' },
           png,
