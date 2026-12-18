@@ -12,6 +12,7 @@ import {
   BoldAttributeName,
   BoldDocumentEventLabel,
   BoldDocumentEventName,
+  BoldVehicleType,
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import {
   type InboundDocument,
@@ -29,7 +30,7 @@ vi.setConfig({ hookTimeout: 60_000, testTimeout: 60_000 });
 const { ACTOR } = BoldDocumentEventName;
 const { RECYCLER, WASTE_GENERATOR } = BoldDocumentEventLabel;
 const { DROP_OFF, MOVE, PICK_UP } = BoldDocumentEventName;
-const { VEHICLE_LICENSE_PLATE } = BoldAttributeName;
+const { VEHICLE_LICENSE_PLATE, VEHICLE_TYPE } = BoldAttributeName;
 
 describe('Waste Mass Is Unique Helpers E2E', () => {
   let auditApiService: AuditApiService;
@@ -191,6 +192,37 @@ describe('Waste Mass Is Unique Helpers E2E', () => {
           expect.objectContaining({ id: v2DocumentId }),
         ]),
       );
+    });
+
+    it('finds another active MassID for a plate-exempt pickup and excludes the audited MassID', async () => {
+      const pickUpEvent = stubBoldMassIDPickUpEvent({
+        metadataAttributes: [
+          [VEHICLE_LICENSE_PLATE, undefined],
+          [VEHICLE_TYPE, BoldVehicleType.BICYCLE],
+        ],
+      });
+      const plateExemptDocument = {
+        ...v2DocumentStub,
+        externalEvents: v2DocumentStub.externalEvents?.map((event) =>
+          event.name === (PICK_UP as string) ? pickUpEvent : event,
+        ),
+      };
+      const [subjectID, candidateID] = await Promise.all([
+        seedDocument({ partialDocument: plateExemptDocument }),
+        seedDocument({ partialDocument: plateExemptDocument }),
+      ]);
+
+      const result = await fetchSimilarMassIDDocuments({
+        auditApiService,
+        document: { ...plateExemptDocument, id: subjectID },
+        eventsData: {
+          ...eventsData,
+          pickUpEvent,
+          vehicleLicensePlate: undefined,
+        },
+      });
+
+      expect(result).toEqual([{ id: candidateID, status: 'OPEN' }]);
     });
   });
 });

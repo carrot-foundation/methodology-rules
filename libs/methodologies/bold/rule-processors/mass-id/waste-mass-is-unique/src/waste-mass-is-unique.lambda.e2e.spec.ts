@@ -1,5 +1,13 @@
 import { toDocumentKey } from '@carrot-fndn/shared/helpers';
-import { BoldStubsBuilder } from '@carrot-fndn/shared/methodologies/bold/testing';
+import {
+  BoldStubsBuilder,
+  stubBoldMassIDPickUpEvent,
+} from '@carrot-fndn/shared/methodologies/bold/testing';
+import {
+  BoldAttributeName,
+  BoldDocumentEventName,
+  BoldVehicleType,
+} from '@carrot-fndn/shared/methodologies/bold/types';
 import { type RuleOutput } from '@carrot-fndn/shared/rule/types';
 import {
   prepareEnvironmentTestE2E,
@@ -11,6 +19,7 @@ import { faker } from '@faker-js/faker';
 
 import { wasteMassIsUniqueLambda } from './waste-mass-is-unique.lambda';
 import {
+  truckPickUpEvent,
   wasteMassIsUniqueErrorTestCases,
   wasteMassIsUniqueTestCases,
 } from './waste-mass-is-unique.test-cases';
@@ -41,7 +50,11 @@ describe('WasteMassIsUniqueLambda E2E', () => {
         resultStatus,
       }) => {
         const { massIDAuditDocument, massIDDocument } = new BoldStubsBuilder()
-          .createMassIDDocuments()
+          .createMassIDDocuments({
+            externalEventsMap: {
+              [BoldDocumentEventName.PICK_UP]: truckPickUpEvent('FKE1A23'),
+            },
+          })
           .createMassIDAuditDocuments()
           .build();
 
@@ -71,6 +84,55 @@ describe('WasteMassIsUniqueLambda E2E', () => {
         expect(response.resultStatus).toBe(resultStatus);
       },
     );
+  });
+
+  it('returns the review finding and candidate evidence for an exempt pickup', async () => {
+    const { massIDDocument } = new BoldStubsBuilder()
+      .createMassIDDocuments({
+        externalEventsMap: {
+          [BoldDocumentEventName.PICK_UP]: stubBoldMassIDPickUpEvent({
+            metadataAttributes: [
+              [BoldAttributeName.VEHICLE_LICENSE_PLATE, undefined],
+              [BoldAttributeName.VEHICLE_TYPE, BoldVehicleType.BICYCLE],
+            ],
+          }),
+        },
+      })
+      .build();
+
+    mockCheckDuplicateDocuments
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: 'matching-legacy-mass', status: 'OPEN' }]);
+
+    prepareEnvironmentTestE2E([
+      {
+        document: massIDDocument,
+        documentKey: toDocumentKey({
+          documentId: massIDDocument.id,
+          documentKeyPrefix,
+        }),
+      },
+    ]);
+
+    const response = (await wasteMassIsUniqueLambda(
+      stubRuleInput({
+        documentKeyPrefix,
+        parentDocumentId: massIDDocument.id,
+      }),
+      stubContext(),
+      () => stubRuleResponse(),
+    )) as RuleOutput;
+
+    expect(response.resultStatus).toBe('REVIEW_REQUIRED');
+    expect(response.resultContent).toEqual({
+      duplicateCandidates: { count: 1, massIDs: ['matching-legacy-mass'] },
+      findings: [
+        {
+          code: 'waste-mass-is-unique.REVIEW_REQUIRED.AMBIGUOUS_PLATE_EXEMPT_MATCH',
+          defaultOwner: 'CARROT',
+        },
+      ],
+    });
   });
 
   describe('wasteMassIsUniqueErrorTestCases', () => {

@@ -15,6 +15,7 @@ import {
   BoldDocumentEventName,
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import {
+  DocumentStatus,
   type NonEmptyString,
   stripLicensePlateSeparators,
 } from '@carrot-fndn/shared/types';
@@ -31,7 +32,7 @@ export type EventsData = {
   dropOffEvent: BoldDocumentEvent;
   pickUpEvent: BoldDocumentEvent;
   recyclerEvent: BoldDocumentEvent;
-  vehicleLicensePlate: NonEmptyString;
+  vehicleLicensePlate: NonEmptyString | undefined;
   wasteGeneratorEvent: BoldDocumentEvent;
 };
 
@@ -51,6 +52,29 @@ export const createLicensePlateRegex = (licensePlate: NonEmptyString): string =>
     stripLicensePlateSeparators(licensePlate),
     `[-${REGEX_WHITESPACE}]*`,
   );
+
+const matchVehicleLicensePlate = (
+  name: string,
+  plate: NonEmptyString | undefined,
+) =>
+  plate === undefined
+    ? {}
+    : {
+        'metadata.attributes': {
+          $elemMatch: {
+            name,
+            value: { $options: 'i', $regex: createLicensePlateRegex(plate) },
+          },
+        },
+      };
+
+const matchOtherActiveMassIDs = (
+  document: BoldDocument,
+  vehicleLicensePlate: NonEmptyString | undefined,
+) =>
+  vehicleLicensePlate === undefined
+    ? { id: { $ne: document.id }, status: { $ne: DocumentStatus.CANCELLED } }
+    : {};
 
 /* v8 ignore next */
 export const createAuditApiService = (): AuditApiService =>
@@ -106,22 +130,19 @@ export const mapMassIDV2Query = (
     wasteGeneratorEvent,
   } = requiredData;
 
-  const licensePlateRegex = createLicensePlateRegex(vehicleLicensePlate);
-
   return {
     match: {
+      ...matchOtherActiveMassIDs(document, vehicleLicensePlate),
       $and: [
         {
           externalEvents: {
             $elemMatch: {
               'address.id': pickUpEvent.address.id,
               externalCreatedAt: pickUpEvent.externalCreatedAt,
-              'metadata.attributes': {
-                $elemMatch: {
-                  name: VEHICLE_LICENSE_PLATE,
-                  value: { $options: 'i', $regex: licensePlateRegex },
-                },
-              },
+              ...matchVehicleLicensePlate(
+                VEHICLE_LICENSE_PLATE,
+                vehicleLicensePlate,
+              ),
               ...matchWasteCode(pickUpEvent),
               name: PICK_UP,
             },
@@ -176,22 +197,19 @@ export const mapMassIDV1Query = (
     wasteGeneratorEvent,
   } = events;
 
-  const licensePlateRegex = createLicensePlateRegex(vehicleLicensePlate);
-
   return {
     match: {
+      ...matchOtherActiveMassIDs(document, vehicleLicensePlate),
       $and: [
         {
           externalEvents: {
             $elemMatch: {
               'address.id': pickUpEvent.address.id,
               externalCreatedAt: pickUpEvent.externalCreatedAt,
-              'metadata.attributes': {
-                $elemMatch: {
-                  name: 'vehicle-license-plate',
-                  value: { $options: 'i', $regex: licensePlateRegex },
-                },
-              },
+              ...matchVehicleLicensePlate(
+                'vehicle-license-plate',
+                vehicleLicensePlate,
+              ),
               ...matchWasteCode(pickUpEvent),
               name: 'OPEN',
             },
