@@ -102,12 +102,12 @@ export const WEIGHING_FINDINGS = defineRuleFindings(
     },
     'INVALID.SCALE_TICKET_LAYOUT_NOT_RECOGNIZED': {
       category: 'DOCUMENT_READING',
-      defaultOwner: 'INTEGRATOR',
+      defaultOwner: 'CARROT',
       description:
-        'Nenhum peso líquido pôde ser lido do ticket de balança anexado, porque o layout não é suportado.',
+        'A leitura automática não identificou o peso líquido no ticket de balança anexado.',
       guidance:
-        'Anexe o ticket de balança original emitido pela balança credenciada, legível e completo.',
-      title: 'Ticket de balança em layout não reconhecido',
+        'A Carrot deve conferir manualmente o peso líquido no ticket e compará-lo com o valor do evento "Weighing".',
+      title: 'Peso líquido do ticket requer conferência manual',
     },
     'INVALID.SCALE_TICKET_MISSING_SOURCE': {
       category: 'MISSING_DATA',

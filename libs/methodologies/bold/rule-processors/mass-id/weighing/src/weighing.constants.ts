@@ -64,7 +64,7 @@ export const INVALID_RESULT_COMMENTS = {
   SCALE_TICKET_EXTRACTION_FAILED:
     'The scale ticket could not be processed for verification.',
   SCALE_TICKET_LAYOUT_NOT_RECOGNIZED:
-    'The attached scale ticket does not match a supported layout: no net weight could be read from it.',
+    'The net weight could not be read automatically from the attached scale ticket. Manually compare the ticket with the "Weighing" event.',
   SCALE_TICKET_MISSING_SOURCE:
     'Scale ticket verification was required but no valid source for the scale ticket file could be determined.',
   SCALE_TICKET_NET_WEIGHT_MISMATCH: ({

@@ -256,7 +256,7 @@ describe('scale-ticket-verification', () => {
       },
     );
 
-    it('should return a layout not recognized error when no net weight can be read', async () => {
+    it('should return a manual review finding when no net weight can be read', async () => {
       vi.spyOn(textExtractor, 'extractText').mockResolvedValue(
         stubTextExtractionResult(`
           Controle de entrada
@@ -272,12 +272,10 @@ describe('scale-ticket-verification', () => {
       });
 
       expect(result.errors).toHaveLength(1);
-      expect(result.errors[0]?.message).toContain(
-        'does not match a supported layout',
-      );
+      expect(result.errors[0]?.message).toContain('Manually compare');
       expect(result.errors[0]?.finding).toEqual({
         code: 'weighing.INVALID.SCALE_TICKET_LAYOUT_NOT_RECOGNIZED',
-        defaultOwner: 'INTEGRATOR',
+        defaultOwner: 'CARROT',
       });
     });
   });
@@ -308,7 +306,7 @@ describe('scale-ticket-verification', () => {
       expect(result.errors).toHaveLength(0);
     });
 
-    it('should return a layout not recognized error when the ticket matches none of the layouts', async () => {
+    it('should return a manual review finding when the ticket matches none of the layouts', async () => {
       vi.spyOn(textExtractor, 'extractText').mockResolvedValue(
         stubTextExtractionResult(`
           Controle de entrada
@@ -326,7 +324,7 @@ describe('scale-ticket-verification', () => {
       expect(result.errors.map((error) => error.finding)).toEqual([
         {
           code: 'weighing.INVALID.SCALE_TICKET_LAYOUT_NOT_RECOGNIZED',
-          defaultOwner: 'INTEGRATOR',
+          defaultOwner: 'CARROT',
         },
       ]);
     });
