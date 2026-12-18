@@ -2,7 +2,7 @@
 
 > Methodology Verification Application
 
-[![MvA: v1.4.2](https://img.shields.io/badge/MvA-v1.4.2-blue)](./CHANGELOG.md)
+[![MvA: v1.4.3](https://img.shields.io/badge/MvA-v1.4.3-blue)](./CHANGELOG.md)
 [![MvF: v1.0.1](https://img.shields.io/badge/MvF-v1.0.1-green)](./CHANGELOG.md)
 
 **[Changelog](./CHANGELOG.md)**
@@ -27,7 +27,7 @@
 | 12  | [Document Manifest Data](../../../../apps/methodologies/bold-recycling/rule-processors/mass-id/transport-manifest-data/README.md)                                                                    | 1.2.1   |
 | 13  | [Processor Identification](../../../../apps/methodologies/bold-recycling/rule-processors/mass-id/processor-identification/README.md)                                                                 | 1.1.0   |
 | 14  | [Recycler Identification](../../../../apps/methodologies/bold-recycling/rule-processors/mass-id/recycler-identification/README.md)                                                                   | 1.1.0   |
-| 15  | [Weighing](../../../../apps/methodologies/bold-recycling/rule-processors/mass-id/weighing/README.md)                                                                                                 | 1.1.2   |
+| 15  | [Weighing](../../../../apps/methodologies/bold-recycling/rule-processors/mass-id/weighing/README.md)                                                                                                 | 1.1.3   |
 | 16  | [Drop-off At Recycling Facility](../../../../apps/methodologies/bold-recycling/rule-processors/mass-id/drop-off-at-recycler/README.md)                                                               | 1.1.1   |
 | 17  | [Mass Sorting](../../../../apps/methodologies/bold-recycling/rule-processors/mass-id/mass-id-sorting/README.md)                                                                                      | 1.1.1   |
 | 18  | [Composting Cycle Timeframe](../../../../apps/methodologies/bold-recycling/rule-processors/mass-id/composting-cycle-timeframe/README.md)                                                             | 1.1.1   |

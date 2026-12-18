@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.3 (2026-12-18)
+
+- refactor(rule): share scale ticket reading finding metadata
+- fix(rule): require manual review for unreadable scale ticket weights
+
 ## 1.1.2 (2026-12-18)
 
 - fix(shared): satisfy lint for the OCR deadline changes

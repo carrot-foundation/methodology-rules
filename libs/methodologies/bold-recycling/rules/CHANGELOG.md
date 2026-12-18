@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.3 (2026-12-18)
+
+### Rule updates
+
+- weighing: 1.1.2 → 1.1.3 (patch)
+
 ## 1.4.2 (2026-12-18)
 
 ### Rule updates
