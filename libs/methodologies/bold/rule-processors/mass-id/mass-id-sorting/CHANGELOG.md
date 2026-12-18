@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 (2026-12-18)
+
+- fix(rule): prefer weighing for tied values before sorting
+
 ## 1.1.0 (2026-12-09)
 
 - Improve BOLD rule checks and make release retries predictable (#545)

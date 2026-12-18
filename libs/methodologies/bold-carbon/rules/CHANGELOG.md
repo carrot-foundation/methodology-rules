@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.2 (2026-12-18)
+
+### Rule updates
+
+- mass-id-sorting: 1.1.0 → 1.1.1 (patch)
+
 ## 1.4.1 (2026-12-18)
 
 ### Rule updates
