@@ -10,6 +10,8 @@ import {
   stubBoldEmissionAndCompostingMetricsEvent,
   stubBoldMassIDDropOffEvent,
   stubBoldMassIDSortingEvent,
+  stubBoldMassIDTransportManifestEvent,
+  stubBoldMassIDWeighingEvent,
   stubDocumentEvent,
   stubParticipant,
 } from '@carrot-fndn/shared/methodologies/bold/testing';
@@ -43,6 +45,8 @@ const {
   DROP_OFF,
   EMISSION_AND_COMPOSTING_METRICS,
   SORTING,
+  TRANSPORT_MANIFEST,
+  WEIGHING,
 } = BoldDocumentEventName;
 const { DEDUCTED_WEIGHT, DESCRIPTION, GROSS_WEIGHT, SORTING_FACTOR } =
   BoldAttributeName;
@@ -239,6 +243,33 @@ interface MassIDSortingTestCase extends RuleTestCase {
 }
 
 export const massIDSortingTestCases: MassIDSortingTestCase[] = [
+  {
+    accreditationDocuments: createAccreditationDocuments(0.01),
+    actorParticipants,
+    massIDEvents: {
+      ...createMassIDEvents(100, 100, 1, 99),
+      [TRANSPORT_MANIFEST]: stubBoldMassIDTransportManifestEvent({
+        partialDocumentEvent: {
+          externalCreatedAt: SORTING_EXTERNAL_CREATED_AT,
+          value: 100,
+        },
+      }),
+      [WEIGHING]: stubBoldMassIDWeighingEvent({
+        partialDocumentEvent: {
+          externalCreatedAt: SORTING_EXTERNAL_CREATED_AT,
+          value: 110,
+        },
+      }),
+    },
+    partialDocument: {
+      ...massIDDocument,
+      currentValue: 99,
+      externalEvents: undefined,
+    },
+    resultComment: RESULT_COMMENTS.failed.GROSS_WEIGHT_MISMATCH(100, 110),
+    resultStatus: 'FAILED',
+    scenario: 'only the tied manifest matches sorting gross weight',
+  },
   ...[
     { deducted: 1.1, difference: 0, gross: 10, remaining: 8.9 },
     { deducted: 10.1, difference: 0, gross: 100, remaining: 89.9 },
