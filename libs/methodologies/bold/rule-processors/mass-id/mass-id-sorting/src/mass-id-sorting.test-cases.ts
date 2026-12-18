@@ -248,12 +248,7 @@ export const massIDSortingTestCases: MassIDSortingTestCase[] = [
     actorParticipants,
     massIDEvents: {
       ...createMassIDEvents(100, 100, 1, 99),
-      [TRANSPORT_MANIFEST]: stubBoldMassIDTransportManifestEvent({
-        partialDocumentEvent: {
-          externalCreatedAt: SORTING_EXTERNAL_CREATED_AT,
-          value: 100,
-        },
-      }),
+      [TRANSPORT_MANIFEST]: undefined,
       [WEIGHING]: stubBoldMassIDWeighingEvent({
         partialDocumentEvent: {
           externalCreatedAt: SORTING_EXTERNAL_CREATED_AT,
@@ -264,7 +259,14 @@ export const massIDSortingTestCases: MassIDSortingTestCase[] = [
     partialDocument: {
       ...massIDDocument,
       currentValue: 99,
-      externalEvents: undefined,
+      externalEvents: [
+        stubBoldMassIDTransportManifestEvent({
+          partialDocumentEvent: {
+            externalCreatedAt: SORTING_EXTERNAL_CREATED_AT,
+            value: 100,
+          },
+        }),
+      ],
     },
     resultComment: RESULT_COMMENTS.failed.GROSS_WEIGHT_MISMATCH(100, 110),
     resultStatus: 'FAILED',
