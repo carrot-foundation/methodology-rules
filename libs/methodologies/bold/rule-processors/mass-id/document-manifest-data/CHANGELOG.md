@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 (2026-12-18)
+
+- fix(shared): bound Textract calls by the Lambda deadline
+
 ## 1.2.0 (2026-12-16)
 
 - fix(rule): compare city and state when the generator street is blank
