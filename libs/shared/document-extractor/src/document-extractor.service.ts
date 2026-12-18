@@ -34,6 +34,9 @@ import { stripAccents } from './text-parsing.helpers';
 const EXPECTED_TEXT_LAYER_ERRORS = new Set(['InvalidPDFException', 'ZodError']);
 const MTR_TAX_ID_ROLES = ['generator', 'hauler'] as const;
 
+// Rendering alone took about 22 s in a 256 MB Lambda; one image OCR call follows it.
+const RENDERED_PAGE_OCR_RETRY_MS = 30_000;
+
 type MtrRetryData = BaseExtractedData &
   Partial<Record<'documentNumber' | MtrTaxIdRole, unknown>>;
 type MtrTaxIdRole = (typeof MTR_TAX_ID_ROLES)[number];
@@ -301,6 +304,24 @@ export class DocumentExtractor implements DocumentExtractorService {
     ) {
       logger.info(
         { outcome: 'text_layer_disagreement' },
+        'Rendered PDF page OCR retry',
+      );
+
+      return baseline;
+    }
+
+    const remainingMs =
+      input.deadlineMs === undefined
+        ? undefined
+        : input.deadlineMs - Date.now();
+
+    if (remainingMs !== undefined && remainingMs < RENDERED_PAGE_OCR_RETRY_MS) {
+      logger.info(
+        {
+          outcome: 'insufficient_time',
+          remainingMs,
+          requiredMs: RENDERED_PAGE_OCR_RETRY_MS,
+        },
         'Rendered PDF page OCR retry',
       );
 

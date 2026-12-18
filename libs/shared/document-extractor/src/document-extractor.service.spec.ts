@@ -1,8 +1,10 @@
 import type { NonEmptyString } from '@carrot-fndn/shared/types';
 import type { Mocked } from 'vitest';
 
+import { logger } from '@carrot-fndn/shared/helpers';
 import {
   stubTextExtractionResult,
+  type TextExtractionInput,
   type TextExtractionResult,
   type TextExtractor,
   TextractDeadlineError,
@@ -612,9 +614,12 @@ describe('DocumentExtractor', () => {
     const input = { filePath: 'mtr.pdf' };
     const render = vi.fn();
     const textLayer = { extractText: vi.fn() };
-    const extract = (baseline = pdfOcr) =>
+    const extract = (
+      baseline = pdfOcr,
+      extractionInput: TextExtractionInput = input,
+    ) =>
       new DocumentExtractor(mockTextExtractor, textLayer, render).extract(
-        input,
+        extractionInput,
         { textExtractionResult: baseline },
       );
 
@@ -930,22 +935,60 @@ describe('DocumentExtractor', () => {
       );
     });
 
-    it('should bound the rendered page OCR by the caller deadline', async () => {
-      const deadlineMs = 10_000;
-      const error = new TextractDeadlineError();
+    describe('with an invocation deadline', () => {
+      const now = 1_000_000;
 
-      mockTextExtractor.extractText.mockRejectedValueOnce(error);
+      beforeEach(() => {
+        vi.spyOn(Date, 'now').mockReturnValue(now);
+      });
 
-      await expect(
-        new DocumentExtractor(mockTextExtractor, textLayer, render).extract(
-          { ...input, deadlineMs },
-          { textExtractionResult: pdfOcr },
-        ),
-      ).rejects.toBe(error);
-      expect(mockTextExtractor.extractText).toHaveBeenCalledWith(
-        { deadlineMs, filePath: 'rendered-mtr.png' },
-        png,
-      );
+      it('should keep the baseline without rendering when the retry cannot finish in time', async () => {
+        const info = vi.spyOn(logger, 'info');
+        const deadlineMs = now + 29_999;
+
+        expect(await extract(pdfOcr, { ...input, deadlineMs })).toEqual(
+          await extractor.extract(input, { textExtractionResult: pdfOcr }),
+        );
+        expect(render).not.toHaveBeenCalled();
+        expect(mockTextExtractor.extractText).not.toHaveBeenCalled();
+        expect(info).toHaveBeenCalledWith(
+          {
+            outcome: 'insufficient_time',
+            remainingMs: 29_999,
+            requiredMs: 30_000,
+          },
+          'Rendered PDF page OCR retry',
+        );
+      });
+
+      it('should run the retry under the same deadline when it can finish in time', async () => {
+        const deadlineMs = now + 30_000;
+
+        expect(await extract(pdfOcr, { ...input, deadlineMs })).toMatchObject({
+          data: { generator: { taxId } },
+          reviewRequired: false,
+        });
+        expect(render).toHaveBeenCalledWith({ ...input, deadlineMs });
+        expect(mockTextExtractor.extractText).toHaveBeenCalledWith(
+          { deadlineMs, filePath: 'rendered-mtr.png' },
+          png,
+        );
+      });
+
+      it('should bound the rendered page OCR by the caller deadline', async () => {
+        const deadlineMs = now + 30_000;
+        const error = new TextractDeadlineError();
+
+        mockTextExtractor.extractText.mockRejectedValueOnce(error);
+
+        await expect(extract(pdfOcr, { ...input, deadlineMs })).rejects.toBe(
+          error,
+        );
+        expect(mockTextExtractor.extractText).toHaveBeenCalledWith(
+          { deadlineMs, filePath: 'rendered-mtr.png' },
+          png,
+        );
+      });
     });
 
     it('should propagate unexpected renderer and OCR errors', async () => {
