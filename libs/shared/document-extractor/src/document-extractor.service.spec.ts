@@ -27,7 +27,6 @@ import {
   createDocumentExtractor,
   DocumentExtractor,
   NoMatchingLayoutError,
-  RENDERED_PAGE_OCR_RETRY_MS,
 } from './document-extractor.service';
 import { clearRegistry, registerParser } from './layout-registry.helpers';
 
@@ -942,13 +941,9 @@ describe('DocumentExtractor', () => {
         vi.spyOn(Date, 'now').mockReturnValue(now);
       });
 
-      afterEach(() => {
-        vi.restoreAllMocks();
-      });
-
       it('should keep the baseline without rendering when the retry cannot finish in time', async () => {
         const info = vi.spyOn(logger, 'info');
-        const deadlineMs = now + RENDERED_PAGE_OCR_RETRY_MS - 1;
+        const deadlineMs = now + 29_999;
 
         expect(await extract(pdfOcr, { ...input, deadlineMs })).toEqual(
           await extractor.extract(input, { textExtractionResult: pdfOcr }),
@@ -957,15 +952,16 @@ describe('DocumentExtractor', () => {
         expect(mockTextExtractor.extractText).not.toHaveBeenCalled();
         expect(info).toHaveBeenCalledWith(
           {
-            remainingMs: RENDERED_PAGE_OCR_RETRY_MS - 1,
-            requiredMs: RENDERED_PAGE_OCR_RETRY_MS,
+            outcome: 'insufficient_time',
+            remainingMs: 29_999,
+            requiredMs: 30_000,
           },
-          'Rendered PDF page OCR retry skipped: not enough time left',
+          'Rendered PDF page OCR retry',
         );
       });
 
       it('should run the retry under the same deadline when it can finish in time', async () => {
-        const deadlineMs = now + RENDERED_PAGE_OCR_RETRY_MS;
+        const deadlineMs = now + 30_000;
 
         expect(await extract(pdfOcr, { ...input, deadlineMs })).toMatchObject({
           data: { generator: { taxId } },

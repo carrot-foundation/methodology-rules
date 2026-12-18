@@ -35,7 +35,7 @@ const EXPECTED_TEXT_LAYER_ERRORS = new Set(['InvalidPDFException', 'ZodError']);
 const MTR_TAX_ID_ROLES = ['generator', 'hauler'] as const;
 
 // Rendering alone took about 22 s in a 256 MB Lambda; one image OCR call follows it.
-export const RENDERED_PAGE_OCR_RETRY_MS = 30_000;
+const RENDERED_PAGE_OCR_RETRY_MS = 30_000;
 
 type MtrRetryData = BaseExtractedData &
   Partial<Record<'documentNumber' | MtrTaxIdRole, unknown>>;
@@ -317,8 +317,12 @@ export class DocumentExtractor implements DocumentExtractorService {
 
     if (remainingMs !== undefined && remainingMs < RENDERED_PAGE_OCR_RETRY_MS) {
       logger.info(
-        { remainingMs, requiredMs: RENDERED_PAGE_OCR_RETRY_MS },
-        'Rendered PDF page OCR retry skipped: not enough time left',
+        {
+          outcome: 'insufficient_time',
+          remainingMs,
+          requiredMs: RENDERED_PAGE_OCR_RETRY_MS,
+        },
+        'Rendered PDF page OCR retry',
       );
 
       return baseline;
