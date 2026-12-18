@@ -97,6 +97,7 @@ const LOW_CONFIDENCE_DRIVER_NAME_CODE =
   lowConfidenceReviewReason('driverName').code;
 
 type ManifestValidationInput = ManifestAttachments & {
+  deadlineMs?: number | undefined;
   dropOffEvent: BoldDocumentEvent | undefined;
   haulerEvent: BoldDocumentEvent | undefined;
   mtrEventDocumentNumbers?: string[];
@@ -143,6 +144,7 @@ const isMtrEventData = (
 const validateManifestAttachments = async (
   {
     attachmentInfos,
+    deadlineMs,
     documentManifestEvents,
     dropOffEvent,
     haulerEvent,
@@ -240,6 +242,7 @@ const validateManifestAttachments = async (
       },
     },
     documentExtractor,
+    deadlineMs,
   );
 
   return { hasReadLowConfidencePlate, result };

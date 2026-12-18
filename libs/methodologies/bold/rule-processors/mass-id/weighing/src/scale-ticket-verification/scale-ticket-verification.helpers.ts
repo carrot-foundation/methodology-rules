@@ -14,7 +14,10 @@ import {
   isNonEmptyArray,
   logger,
 } from '@carrot-fndn/shared/helpers';
-import { textExtractor } from '@carrot-fndn/shared/text-extractor';
+import {
+  textExtractor,
+  TextractDeadlineError,
+} from '@carrot-fndn/shared/text-extractor';
 
 import type {
   ScaleTicketVerificationContext,
@@ -103,6 +106,10 @@ export const verifyScaleTicketNetWeight = async ({
 
     return { errors: [] };
   } catch (error) {
+    if (error instanceof TextractDeadlineError) {
+      throw error;
+    }
+
     if (error instanceof NoMatchingLayoutError) {
       return layoutNotRecognizedResult();
     }

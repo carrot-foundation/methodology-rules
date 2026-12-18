@@ -1,5 +1,6 @@
 import type {
   IRuleDataProcessor,
+  RuleExecutionContext,
   RuleInput,
   RuleOutput,
 } from '@carrot-fndn/shared/rule/types';
@@ -29,5 +30,8 @@ export abstract class RuleDataProcessor<
     };
   }
 
-  abstract process(data: RuleInput): Promise<RuleOutput>;
+  abstract process(
+    data: RuleInput,
+    execution?: RuleExecutionContext,
+  ): Promise<RuleOutput>;
 }

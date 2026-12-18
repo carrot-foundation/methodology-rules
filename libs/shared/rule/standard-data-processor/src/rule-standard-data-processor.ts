@@ -7,6 +7,7 @@ import {
   SHARED_FINDINGS,
 } from '@carrot-fndn/shared/rule/result';
 import {
+  type RuleExecutionContext,
   type RuleFinding,
   type RuleInput,
   type RuleOutput,
@@ -24,7 +25,10 @@ export abstract class RuleStandardDataProcessor<
   InputDocument,
   RuleSubject,
 > extends RuleDataProcessor {
-  async process(ruleInput: RuleInput): Promise<RuleOutput> {
+  async process(
+    ruleInput: RuleInput,
+    execution?: RuleExecutionContext,
+  ): Promise<RuleOutput> {
     const document = await this.loadDocument(ruleInput);
 
     if (isNil(document)) {
@@ -47,7 +51,7 @@ export abstract class RuleStandardDataProcessor<
     }
 
     const { resultComment, resultContent, resultFindings, resultStatus } =
-      await this.evaluateResult(ruleSubject);
+      await this.evaluateResult(ruleSubject, execution);
 
     return mapToRuleOutput(ruleInput, resultStatus, {
       ...(resultComment && {
@@ -62,6 +66,7 @@ export abstract class RuleStandardDataProcessor<
 
   protected abstract evaluateResult(
     data: RuleSubject,
+    execution?: RuleExecutionContext,
   ): EvaluateResultOutput | Promise<EvaluateResultOutput>;
 
   protected getMissingRuleSubjectResultComment(): string {

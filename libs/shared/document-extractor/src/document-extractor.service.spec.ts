@@ -5,6 +5,7 @@ import {
   stubTextExtractionResult,
   type TextExtractionResult,
   type TextExtractor,
+  TextractDeadlineError,
   UnreadableDocumentError,
 } from '@carrot-fndn/shared/text-extractor';
 
@@ -926,6 +927,24 @@ describe('DocumentExtractor', () => {
 
       expect(await extract()).toEqual(
         await extractor.extract(input, { textExtractionResult: pdfOcr }),
+      );
+    });
+
+    it('should bound the rendered page OCR by the caller deadline', async () => {
+      const deadlineMs = 10_000;
+      const error = new TextractDeadlineError();
+
+      mockTextExtractor.extractText.mockRejectedValueOnce(error);
+
+      await expect(
+        new DocumentExtractor(mockTextExtractor, textLayer, render).extract(
+          { ...input, deadlineMs },
+          { textExtractionResult: pdfOcr },
+        ),
+      ).rejects.toBe(error);
+      expect(mockTextExtractor.extractText).toHaveBeenCalledWith(
+        { deadlineMs, filePath: 'rendered-mtr.png' },
+        png,
       );
     });
 
