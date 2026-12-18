@@ -668,10 +668,17 @@ export const weighingTestCases: WeighingTestCase[] = [
       withScaleTicketVerification: true,
     }),
     massIDDocumentEvents: {
-      [WEIGHING]: createWeighingEvent(validWeighingAttributes),
+      [WEIGHING]: {
+        ...createWeighingEvent(validWeighingAttributes),
+        attachments: [
+          stubDocumentEventAttachment({
+            label: BoldAttachmentLabel.WEIGHING_TICKET,
+          }),
+        ],
+      },
     },
     resultComment: INVALID_RESULT_COMMENTS.SCALE_TICKET_LAYOUT_NOT_RECOGNIZED,
-    resultStatus: 'FAILED',
+    resultStatus: 'REVIEW_REQUIRED',
     scaleTicketVerificationError: WEIGHING_FINDINGS.render(
       'INVALID.SCALE_TICKET_LAYOUT_NOT_RECOGNIZED',
     ),

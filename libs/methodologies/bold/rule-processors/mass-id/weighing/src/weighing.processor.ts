@@ -342,6 +342,14 @@ export class WeighingProcessor extends RuleDataProcessor {
     });
 
     if (scaleTicketValidation.errors.length > 0) {
+      const unreadableTicket = WEIGHING_FINDINGS.finding(
+        'INVALID.SCALE_TICKET_LAYOUT_NOT_RECOGNIZED',
+      );
+
+      const requiresReview = scaleTicketValidation.errors.every(
+        ({ finding }) => finding.code === unreadableTicket.code,
+      );
+
       return {
         errorResult: {
           ...joinRenderedFindings(scaleTicketValidation.errors),
@@ -350,7 +358,7 @@ export class WeighingProcessor extends RuleDataProcessor {
               crossValidation: scaleTicketValidation.crossValidation,
             },
           }),
-          resultStatus: 'FAILED',
+          resultStatus: requiresReview ? 'REVIEW_REQUIRED' : 'FAILED',
         },
         validated: false,
       };
