@@ -6,6 +6,7 @@ import {
   type DocumentParser,
   type ExtractionOutput,
   isBrazilianStateCode,
+  isLabelValueBlank,
   registerParser,
   stripAccents,
 } from '@carrot-fndn/shared/document-extractor';
@@ -24,9 +25,21 @@ const SIGNATURE_PATTERNS = [
 ];
 
 // OCR can omit a field label's colon, so reject label text as well as punctuation.
-const ADDRESS_CONTINUATION =
+const LINE_CONTINUATION =
   /^(?!(?:Bairro|CEP|CNPJ|Complemento|CPF|Endereco|Identificacao|Municipio|UF)\b)[a-z][^:]*$/i;
 const GENERATOR_TAX_ID_LABEL = /(?:^|\s)CPF\/CNPJ\s*:\s*\d/i;
+
+const GENERATOR_HEADING = /^Identificacao do Gerador$/i;
+const WASTE_HEADING = /^Identificacao dos Residuos$/i;
+
+const readCity = (line: string): string | undefined =>
+  /^Municipio:\s*([a-z][a-z .'-]*)$/i.exec(line)?.[1];
+
+const readState = (line: string): string | undefined => {
+  const state = /^UF:\s*([a-z]{2})$/i.exec(line)?.[1];
+
+  return state && isBrazilianStateCode(state) ? state : undefined;
+};
 
 const recoverWrappedGeneratorAddress: NonNullable<
   CdfParseConfig['recoverGeneratorAddress']
@@ -37,45 +50,57 @@ const recoverWrappedGeneratorAddress: NonNullable<
       boundingBox,
       text: stripAccents(text?.trim() ?? ''),
     }));
-  const heading = lines.findIndex(({ text }) =>
-    /^Identificacao do Gerador$/i.test(text),
+  const heading = lines.findIndex(({ text }) => GENERATOR_HEADING.test(text));
+
+  const streetIndex = lines.findIndex(
+    ({ text }, index) => index > heading && /^Endereco:/i.test(text),
+  );
+  const nextHeading = lines.findIndex(
+    ({ text }, index) => index > streetIndex && WASTE_HEADING.test(text),
   );
 
-  if (heading === -1) {
+  if (heading === -1 || streetIndex === -1 || nextHeading === -1) {
     return;
   }
 
-  const nameLine = lines[heading + 1]?.text ?? '';
-  const taxIdOnNameLine = GENERATOR_TAX_ID_LABEL.exec(nameLine);
-  const name = nameLine.slice(0, taxIdOnNameLine?.index ?? nameLine.length);
-  const addressStart = heading + (taxIdOnNameLine ? 2 : 3);
-  const [streetLine, continuation, cityLine, stateLine, nextHeading] =
-    lines.slice(addressStart, addressStart + 5);
-  const street = /^Endereco:([^:]+)$/i
-    .exec(streetLine?.text ?? '')?.[1]
-    ?.trim();
-  const city = /^Municipio:\s*([a-z][a-z .'-]*)$/i.exec(
-    cityLine?.text ?? '',
-  )?.[1];
-  const state = /^UF:\s*([a-z]{2})$/i.exec(stateLine?.text ?? '')?.[1];
+  // The generator name may wrap too, before or after a tax ID on its own line.
+  const [nameLine, ...identity] = lines.slice(heading + 1, streetIndex);
+  const nameText = nameLine?.text ?? '';
+  const taxIdOnNameLine = GENERATOR_TAX_ID_LABEL.exec(nameText);
+  const name = nameText.slice(0, taxIdOnNameLine?.index ?? nameText.length);
+  const nameContinuations = identity.filter(
+    ({ text }) => GENERATOR_TAX_ID_LABEL.exec(text)?.index !== 0,
+  );
+  const taxIdLines = identity.length - nameContinuations.length;
+
+  const [streetLine, ...addressLines] = lines.slice(streetIndex, nextHeading);
+  const continuations = addressLines.filter(({ text }) =>
+    LINE_CONTINUATION.test(text),
+  );
+  const [continuation] = continuations;
+  const [cityLine, stateLine] = addressLines.filter(
+    (line) => line !== continuation,
+  );
+  const street = /^Endereco:([^:]+)$/i.exec(streetLine!.text)?.[1]?.trim();
+  const city = readCity(cityLine?.text ?? '');
+  const state = readState(stateLine?.text ?? '');
 
   if (
     !/^Razao Social:\s*\S/i.test(name) ||
-    (!taxIdOnNameLine &&
-      GENERATOR_TAX_ID_LABEL.exec(lines[heading + 2]?.text ?? '')?.index !==
-        0) ||
-    !street ||
+    taxIdLines !== (taxIdOnNameLine ? 0 : 1) ||
+    nameContinuations.length > 1 ||
+    !nameContinuations.every(({ text }) => LINE_CONTINUATION.test(text)) ||
+    addressLines.length !== 3 ||
+    continuations.length !== 1 ||
     !continuation ||
-    !ADDRESS_CONTINUATION.test(continuation.text) ||
+    !street ||
     !city ||
-    !state ||
-    !isBrazilianStateCode(state) ||
-    !/^Identificacao dos Residuos$/i.test(nextHeading?.text ?? '')
+    !state
   ) {
     return;
   }
 
-  const streetBox = streetLine?.boundingBox;
+  const streetBox = streetLine!.boundingBox;
   const continuationBox = continuation.boundingBox;
 
   // A continuation starts directly below the street in the same column.
@@ -91,6 +116,51 @@ const recoverWrappedGeneratorAddress: NonNullable<
   }
 
   return { address: `${street} ${continuation.text}`, city, state };
+};
+
+// The city and state labels share the street's printed row, so they are not the street's value.
+const recoverBlankGeneratorStreet: NonNullable<
+  CdfParseConfig['recoverGeneratorAddress']
+> = (blocks) => {
+  const stripped = blocks.map((block) => ({
+    ...block,
+    text: stripAccents(block.text?.trim() ?? ''),
+  }));
+  const heading = stripped.findIndex(({ text }) =>
+    GENERATOR_HEADING.test(text),
+  );
+  const wasteHeading = stripped.findIndex(
+    ({ text }, index) => index > heading && WASTE_HEADING.test(text),
+  );
+
+  if (heading === -1 || wasteHeading === -1) {
+    return;
+  }
+
+  const sectionLines = stripped
+    .slice(heading + 1, wasteHeading)
+    .filter(({ blockType }) => blockType === 'LINE');
+  // Graphics and page markers stay: the blank check reads them.
+  const blankEvidence = stripped.filter(
+    ({ blockType, text }, index) =>
+      blockType !== 'LINE' ||
+      (index > heading &&
+        index <= wasteHeading &&
+        !/^(?:Municipio|UF)\s*:/i.test(text)),
+  );
+
+  if (!isLabelValueBlank(blankEvidence, /^Endereco\s*:/i, WASTE_HEADING)) {
+    return;
+  }
+
+  const city = sectionLines.map(({ text }) => readCity(text)).find(Boolean);
+  const state = sectionLines.map(({ text }) => readState(text)).find(Boolean);
+
+  return {
+    isAddressBlank: true,
+    ...(city && { city }),
+    ...(state && { state }),
+  };
 };
 
 const CDF_SINFAT_CONFIG: CdfParseConfig = {
@@ -118,7 +188,9 @@ const CDF_SINFAT_CONFIG: CdfParseConfig = {
     recyclerPreamble:
       /^(.+?),\s*CPF\/CNPJ\s+(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})\s+certifica/m,
   },
-  recoverGeneratorAddress: recoverWrappedGeneratorAddress,
+  recoverGeneratorAddress: (blocks) =>
+    recoverWrappedGeneratorAddress(blocks) ??
+    recoverBlankGeneratorStreet(blocks),
   wasteTable: {
     anchorColumn: 'waste',
     // eslint-disable-next-line sonarjs/slow-regex

@@ -72,6 +72,28 @@ describe('mergeTextLayerFields', () => {
     });
   });
 
+  it('should take the text layer entries when OCR read none', () => {
+    const documentNumber = createHighConfidenceField('MTR-001');
+    const wasteTypes = [
+      {
+        code: createHighConfidenceField('200108'),
+        quantity: createLowConfidenceField(undefined),
+      },
+    ];
+
+    expect(
+      mergeTextLayerFields(
+        stubData({ documentNumber }),
+        stubData({ documentNumber, wasteTypes }),
+      ),
+    ).toEqual({
+      data: stubData({ documentNumber, wasteTypes }, [
+        'wasteTypes[0].quantity',
+      ]),
+      outcome: 'filled',
+    });
+  });
+
   it('should not fill from a low or empty text layer value', () => {
     const primary = stubData(
       {
@@ -116,6 +138,37 @@ describe('mergeTextLayerFields', () => {
       outcome: 'filled',
     });
   });
+
+  it.each([
+    {
+      description: 'an anchor disagrees',
+      expected: { mismatchedField: 'documentNumber', outcome: 'disagreement' },
+      primary: stubData({
+        documentNumber: createHighConfidenceField('MTR-001'),
+      }),
+    },
+    {
+      description: 'OCR read an empty entry list',
+      expected: { outcome: 'unverified' },
+      primary: stubData({
+        documentNumber: createHighConfidenceField('MTR-002'),
+        wasteTypes: [],
+      }),
+    },
+  ])(
+    'should not take the text layer entries when $description',
+    ({ expected, primary }) => {
+      expect(
+        mergeTextLayerFields(
+          primary,
+          stubData({
+            documentNumber: createHighConfidenceField('MTR-002'),
+            wasteTypes: [{ code: createHighConfidenceField('200108') }],
+          }),
+        ),
+      ).toEqual(expected);
+    },
+  );
 
   it('should report the first disagreeing anchor', () => {
     const primary = stubData({
@@ -250,6 +303,222 @@ describe('mergeTextLayerFields with blank fields', () => {
       },
       outcome: 'filled',
     });
+  });
+});
+
+describe('mergeTextLayerFields with a single waste entry', () => {
+  const documentNumber = createHighConfidenceField('MTR-001');
+  const code = createHighConfidenceField('123456');
+  const baselineEntry = {
+    classification: createLowConfidenceField(''),
+    code: createLowConfidenceField(''),
+    description: createHighConfidenceField('12345 - Resíduo   sintético'),
+    quantity: createHighConfidenceField(1.25),
+    unit: createHighConfidenceField('Tonelada'),
+  };
+  const candidateEntry = {
+    ...baselineEntry,
+    classification: createHighConfidenceField('Synthetic class'),
+    code,
+    description: createHighConfidenceField('RESIDUO SINTETICO'),
+  };
+  const primary = (wasteTypes: Record<string, unknown>[] = [baselineEntry]) =>
+    stubData({ documentNumber, wasteTypes }, [
+      'wasteTypes[0].classification',
+      'wasteTypes[0].code',
+    ]);
+  const secondary = (
+    wasteTypes: Record<string, unknown>[] = [candidateEntry],
+  ) => stubData({ documentNumber, wasteTypes });
+
+  it.each(['12345 - ', '12345 ', '12345–'])(
+    'should fill only the code after removing the leading fragment %s',
+    (prefix) => {
+      const entry = {
+        ...baselineEntry,
+        description: createHighConfidenceField(`${prefix}Resíduo   sintético`),
+      };
+
+      expect(mergeTextLayerFields(primary([entry]), secondary())).toMatchObject(
+        {
+          data: {
+            lowConfidenceFields: ['wasteTypes[0].classification'],
+            wasteTypes: [{ ...entry, code }],
+          },
+          outcome: 'filled',
+        },
+      );
+    },
+  );
+
+  it.each([
+    { baseline: [baselineEntry, baselineEntry], name: 'two PDF entries' },
+    {
+      candidate: [candidateEntry, candidateEntry],
+      name: 'two secondary entries',
+    },
+    { candidate: [], name: 'no secondary entry' },
+    {
+      candidate: [
+        { ...candidateEntry, quantity: createHighConfidenceField(125) },
+      ],
+      name: 'different quantity',
+    },
+    {
+      candidate: [
+        { ...candidateEntry, quantity: createLowConfidenceField(1.25) },
+      ],
+      name: 'low secondary quantity confidence',
+    },
+    {
+      baseline: [
+        { ...baselineEntry, quantity: createLowConfidenceField(1.25) },
+      ],
+      name: 'low PDF quantity confidence',
+    },
+    {
+      candidate: [{ ...candidateEntry, unit: createHighConfidenceField('kg') }],
+      name: 'different unit',
+    },
+    {
+      candidate: [
+        { ...candidateEntry, unit: createLowConfidenceField('Tonelada') },
+      ],
+      name: 'low secondary unit confidence',
+    },
+    {
+      baseline: [
+        { ...baselineEntry, unit: createLowConfidenceField('Tonelada') },
+      ],
+      name: 'low PDF unit confidence',
+    },
+    {
+      candidate: [
+        {
+          ...candidateEntry,
+          description: createHighConfidenceField('Other waste'),
+        },
+      ],
+      name: 'different description after prefix removal',
+    },
+    {
+      baseline: [
+        {
+          ...baselineEntry,
+          description: createHighConfidenceField('12344 - Resíduo sintético'),
+        },
+      ],
+      name: 'digits are not a prefix of the candidate code',
+    },
+    {
+      baseline: [
+        {
+          ...baselineEntry,
+          description: createHighConfidenceField('Resíduo sintético'),
+        },
+      ],
+      name: 'description has no code fragment',
+    },
+    {
+      baseline: [
+        {
+          ...baselineEntry,
+          description: createHighConfidenceField('12345 - '),
+        },
+      ],
+      candidate: [
+        { ...candidateEntry, description: createHighConfidenceField('') },
+      ],
+      name: 'matching empty descriptions',
+    },
+    {
+      candidate: [
+        { ...candidateEntry, code: createLowConfidenceField('123456') },
+      ],
+      name: 'low secondary code confidence',
+    },
+    {
+      candidate: [{ ...candidateEntry, code: createHighConfidenceField('') }],
+      name: 'empty secondary code',
+    },
+    {
+      baseline: [
+        { ...baselineEntry, code: createHighConfidenceField('111111') },
+      ],
+      name: 'high PDF code confidence',
+    },
+    {
+      baseline: [{ ...baselineEntry, code: createBlankField('') }],
+      name: 'explicitly blank PDF code',
+    },
+  ])('should keep the code with $name', ({ baseline, candidate }) => {
+    expect(
+      mergeTextLayerFields(primary(baseline), secondary(candidate)),
+    ).toEqual({
+      outcome: 'unverified',
+    });
+  });
+
+  it.each([
+    createLowConfidenceField('MTR-001'),
+    createHighConfidenceField('MTR-002'),
+  ])(
+    'should require a matching high document number even with a matching tax ID',
+    (candidateNumber) => {
+      const generator = entity('00.000.000/0000-00');
+      const result = mergeTextLayerFields(
+        { ...primary(), generator },
+        { ...secondary(), documentNumber: candidateNumber, generator },
+      );
+
+      expect(result.outcome).not.toBe('filled');
+    },
+  );
+
+  it.each([
+    {
+      baseline: [{ ...baselineEntry, description: undefined }],
+      name: 'no PDF description',
+    },
+    {
+      baseline: [
+        { ...baselineEntry, description: createHighConfidenceField(12_345) },
+      ],
+      name: 'a non-text PDF description',
+    },
+    {
+      candidate: [{ ...candidateEntry, description: undefined }],
+      name: 'no secondary description',
+    },
+    {
+      candidate: [
+        { ...candidateEntry, description: createHighConfidenceField(12_345) },
+      ],
+      name: 'a non-text secondary description',
+    },
+    {
+      candidate: [
+        { ...candidateEntry, code: createHighConfidenceField(123_456) },
+      ],
+      name: 'a non-text secondary code',
+    },
+  ])('should keep the code with $name', ({ baseline, candidate }) => {
+    expect(
+      mergeTextLayerFields(primary(baseline), secondary(candidate)),
+    ).toEqual({
+      outcome: 'unverified',
+    });
+  });
+
+  it('should honor the field allow-list', () => {
+    expect(
+      mergeTextLayerFields(
+        primary(),
+        secondary(),
+        [],
+        new Set(['hauler.taxId']),
+      ),
+    ).toEqual({ outcome: 'unverified' });
   });
 });
 

@@ -15,7 +15,8 @@ ZIP_FILE_NAME=$(basename "$ZIP_PATH")
 # Verify the inputs before installing dependencies or packaging them.
 node "$SCRIPT_DIR/check-lambda-package.cjs" "$BUILD_PATH"
 
-if ! pnpm install --prod --no-frozen-lockfile --ignore-scripts --dir "$BUILD_PATH"; then
+# The rule Lambdas run on Linux arm64, regardless of the build host.
+if ! pnpm install --prod --no-frozen-lockfile --ignore-scripts --os=linux --cpu=arm64 --libc=glibc --dir "$BUILD_PATH"; then
   echo "Error: Failed to install dependencies." >&2
   exit 1
 fi

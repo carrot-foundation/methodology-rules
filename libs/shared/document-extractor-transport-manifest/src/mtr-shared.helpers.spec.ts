@@ -1,10 +1,19 @@
-import { clearRegistry } from '@carrot-fndn/shared/document-extractor';
+import {
+  clearRegistry,
+  createHighConfidenceField,
+  createLowConfidenceField,
+} from '@carrot-fndn/shared/document-extractor';
+import { stubTextExtractionResultWithBlocks } from '@carrot-fndn/shared/text-extractor';
+
+import type { MtrExtractedData } from './transport-manifest.types';
 
 import {
   extractAddressFields,
   extractDriverAndVehicle,
+  extractMtrDates,
   extractMtrEntityWithAddress,
   finalizeMtrExtraction,
+  getMtrExtractionConfidence,
   MTR_DEFAULT_PATTERNS,
   stripTrailingRegistrationNumber,
 } from './mtr-shared.helpers';
@@ -12,6 +21,47 @@ import {
 describe('MTR shared helpers', () => {
   beforeEach(() => {
     clearRegistry();
+  });
+
+  describe('extractMtrDates', () => {
+    it.each([
+      {
+        expected: { blank: true, confidence: 'low', parsed: '' },
+        field: 'receivingDate',
+        label: 'Data do recebimento:',
+      },
+      {
+        expected: { confidence: 'low', parsed: '' },
+        field: 'transportDate',
+        label: 'Data do transporte:',
+      },
+    ] as const)(
+      'should handle signature fragments below $label',
+      ({ expected, field, label }) => {
+        const texts = [label, 'Abc', 'nome e assinatura do responsavel'];
+        const extraction = stubTextExtractionResultWithBlocks(
+          texts.join('\n'),
+          texts.map((text, index) => ({
+            boundingBox: {
+              height: 0.01,
+              left: 0.5,
+              top: 0.1 + index * 0.025,
+              width: 0.2,
+            },
+            text,
+          })),
+        );
+        const blocks = extraction.blocks.map((block, index) => ({
+          ...block,
+          confidence: index === 1 ? 20 : 99,
+        }));
+        const data: Partial<MtrExtractedData> = {};
+
+        extractMtrDates(extraction.rawText, blocks, data);
+
+        expect(data).toEqual({ [field]: expected });
+      },
+    );
   });
 
   describe('stripTrailingRegistrationNumber', () => {
@@ -881,6 +931,26 @@ describe('MTR shared helpers', () => {
   });
 
   describe('finalizeMtrExtraction', () => {
+    it('should recompute confidence using the same fields as the initial parse', () => {
+      const { data } = finalizeMtrExtraction(
+        {
+          documentNumber: createHighConfidenceField('MTR-1'),
+          vehiclePlate: createLowConfidenceField(''),
+        },
+        1,
+        'test',
+      );
+
+      expect(data.extractionConfidence).toBe('high');
+      expect(getMtrExtractionConfidence(data)).toBe(data.extractionConfidence);
+      expect(
+        getMtrExtractionConfidence({
+          ...data,
+          documentNumber: createLowConfidenceField(''),
+        }),
+      ).toBe('low');
+    });
+
     it('should return extraction output with review required for low match score', () => {
       const result = finalizeMtrExtraction(
         {

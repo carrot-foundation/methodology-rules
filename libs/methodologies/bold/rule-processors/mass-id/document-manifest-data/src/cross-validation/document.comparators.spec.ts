@@ -60,6 +60,30 @@ describe('cross-validation document comparators', () => {
       expect(result.validation[0]?.failReason?.code).toBe('PERIOD_MISMATCH');
     });
 
+    it.each([
+      { eventDate: '2023-12-24T12:00:00Z', expected: 'failReason' },
+      { eventDate: '2023-12-25T12:00:00Z', expected: 'reviewReason' },
+      { eventDate: '2024-02-07T12:00:00Z', expected: 'reviewReason' },
+      { eventDate: '2024-02-08T12:00:00Z', expected: 'failReason' },
+    ] as const)(
+      'should return $expected when a high-confidence period excludes $eventDate',
+      ({ eventDate, expected }) => {
+        const result = comparePeriod(
+          {
+            confidence: 'high',
+            parsed: '01/01/2024 ate 31/01/2024',
+            rawMatch: '01/01/2024 ate 31/01/2024',
+          },
+          eventDate,
+          { onMismatch: onPeriodMismatch },
+        );
+
+        expect(result.debug.isMatch).toBe(false);
+        expect(result.validation).toHaveLength(1);
+        expect(result.validation[0]?.[expected]?.code).toBe('PERIOD_MISMATCH');
+      },
+    );
+
     it('should return reviewReason when event date is outside period and confidence is low', () => {
       const result = comparePeriod(
         {

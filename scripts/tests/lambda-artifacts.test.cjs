@@ -43,11 +43,15 @@ test('packages valid JS and stops before zip when a dev module or a missing bund
 
   fs.mkdirSync(build);
   fs.writeFileSync(path.join(build, 'package.json'), '{}');
-  mock('pnpm', '#!/bin/sh\ntouch installed\n');
+  mock('pnpm', '#!/bin/sh\nprintf "%s\\n" "$@" > installed\n');
 
   fs.writeFileSync(main, 'const onx = "nx"; module.exports = onx;');
   const valid = run('sh', 'package-lambda.sh', build, output);
   assert.equal(valid.status, 0, valid.stderr);
+  const installArgs = fs.readFileSync(marker, 'utf8').trim().split('\n');
+  assert.ok(installArgs.includes('--os=linux'));
+  assert.ok(installArgs.includes('--cpu=arm64'));
+  assert.ok(installArgs.includes('--libc=glibc'));
   assert.match(
     execFileSync('unzip', ['-l', output], { encoding: 'utf8' }),
     /main\.js/,

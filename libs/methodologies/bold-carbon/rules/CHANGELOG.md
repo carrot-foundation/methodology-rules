@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.4.0 (2026-12-16)
+
+### Rule updates
+
+- transport-manifest-data: 1.1.8 → 1.2.0 (minor)
+- recycling-manifest-data: 1.1.8 → 1.2.0 (minor)
+
+## 1.3.12 (2026-12-15)
+
+### Rule updates
+
+- transport-manifest-data: 1.1.7 → 1.1.8 (patch)
+- recycling-manifest-data: 1.1.7 → 1.1.8 (patch)
+
+## 1.3.11 (2026-12-14)
+
+### Rule updates
+
+- transport-manifest-data: 1.1.6 → 1.1.7 (patch)
+- recycling-manifest-data: 1.1.6 → 1.1.7 (patch)
+
+## 1.3.10 (2026-12-14)
+
+### Rule updates
+
+- geolocation-and-address-precision: 1.2.4 → 1.2.5 (patch)
+
 ## 1.3.9 (2026-12-14)
 
 ### Rule updates

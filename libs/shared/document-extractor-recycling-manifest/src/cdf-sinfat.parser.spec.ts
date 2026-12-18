@@ -34,6 +34,54 @@ const withGeneratorLines = (
   );
 };
 
+// [text, left, top, confidence, blockType]
+type AddressRow = [string, number, number, number, string?];
+
+const withAddressRow = ({
+  city = 'Municipio: Cidade Interior',
+  headingConfidence = 99,
+  labelConfidence = 99,
+  street = 'Endereço:',
+  valueRows = [],
+  wasteRows = [],
+}: {
+  city?: string;
+  headingConfidence?: number;
+  labelConfidence?: number;
+  street?: string;
+  valueRows?: AddressRow[];
+  wasteRows?: AddressRow[];
+} = {}) => {
+  // The three address labels share one printed row.
+  const rows: AddressRow[] = [
+    ['Identificação do Gerador', 0.04, 0.248, 99],
+    ['Razão Social: Refeições Exemplo LTDA', 0.04, 0.276, 99],
+    ['CPF/CNPJ: 55.666.777/0035-99', 0.69, 0.275, 99],
+    [street, 0.04, 0.3, labelConfidence],
+    [city, 0.51, 0.3, 99],
+    ['UF: RS', 0.89, 0.299, 99],
+    ...valueRows,
+    ['Identificação dos Resíduos', 0.04, 0.33, headingConfidence],
+    ...wasteRows,
+  ];
+  const input = stubTextExtractionResultWithBlocks(
+    rows.map(([text]) => text).join('\n'),
+    rows.map(([text, left, top, , blockType = 'LINE']) => ({
+      blockType,
+      boundingBox: { height: 0.012, left, top, width: 0.3 },
+      text,
+    })),
+  );
+
+  return {
+    ...input,
+    blocks: input.blocks.map((block, index) => ({
+      ...block,
+      confidence: rows[index]![3],
+    })),
+  };
+};
+
 describe('CdfSinfatParser', () => {
   const parser = new CdfSinfatParser();
 
@@ -144,6 +192,86 @@ describe('CdfSinfatParser', () => {
       },
     );
 
+    const [, taxId, street, continuation, city, state] = wrappedAddress as [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+    ];
+    const name = 'Razão Social: UNIDADE MODELO - EMPRESA EXEMPLO DE';
+    const nameTail = 'SANEAMENTO S.A.';
+
+    // Table cells put each wrapped half on its own line, in an order OCR picks.
+    it.each([
+      [name, nameTail, taxId, street, continuation, city, state],
+      [name, taxId, nameTail, street, continuation, city, state],
+      [name, nameTail, taxId, street, city, continuation, state],
+      [`${name} ${taxId}`, nameTail, street, continuation, city, state],
+    ])(
+      'should read the address when the generator name also wraps: %#',
+      (...generatorLines) => {
+        const streetIndex = generatorLines.indexOf(street);
+        const input = withGeneratorLines(generatorLines);
+        const streetBox = input.blocks[streetIndex + 2]!.boundingBox!;
+        const blocks = input.blocks.map((block) =>
+          block.text === continuation
+            ? {
+                ...block,
+                boundingBox: { ...streetBox, top: streetBox.top + 0.012 },
+              }
+            : block,
+        );
+
+        const { data } = parser.parse({ ...input, blocks });
+
+        expect(data.generator).toMatchObject({
+          address: {
+            confidence: 'high',
+            parsed:
+              'Avenida dos Ipes, nº 840 RESTAURANTE INTERNO BLOCO DE SERVICOS',
+          },
+          city: { confidence: 'high', parsed: 'Cidade Interior' },
+          state: { confidence: 'high', parsed: 'RS' },
+        });
+      },
+    );
+
+    it.each([
+      [name, nameTail, 'OUTRA LINHA', taxId],
+      [name, taxId, taxId],
+      [name, nameTail],
+      [name, 'Nome Fantasia: UNIDADE', taxId],
+    ])(
+      'should abstain when the identity lines are ambiguous: %#',
+      (...identity) => {
+        const { data } = parser.parse(
+          withGeneratorLines([...identity, ...wrappedAddress.slice(2)]),
+        );
+
+        expect(data.generator?.address.confidence ?? 'low').toBe('low');
+      },
+    );
+
+    it('should abstain when no identity line precedes the street', () => {
+      const input = withGeneratorLines(wrappedAddress.slice(2));
+      const { data } = parser.parse({
+        ...input,
+        rawText: `${input.rawText}\n${wrappedAddress.slice(0, 2).join('\n')}`,
+      });
+
+      expect(data.generator?.address.confidence).toBe('low');
+    });
+
+    it('should abstain when the address tail is missing', () => {
+      const { data } = parser.parse(
+        withGeneratorLines(wrappedAddress.slice(0, 3)),
+      );
+
+      expect(data.generator?.address.confidence).toBe('low');
+    });
+
     it('should abstain when a combined identity line has a blank name', () => {
       const { data } = parser.parse(
         withGeneratorLines([
@@ -240,6 +368,112 @@ describe('CdfSinfatParser', () => {
       });
 
       expect(data.generator?.address.confidence).toBe('low');
+    });
+
+    it('should report a blank street and read the city and state on their own', () => {
+      const { data, reviewReasons } = parser.parse(withAddressRow());
+
+      expect(data.generator).toMatchObject({
+        address: { blank: true, confidence: 'low', parsed: '' },
+        city: { confidence: 'high', parsed: 'Cidade Interior' },
+        state: { confidence: 'high', parsed: 'RS' },
+      });
+      expect(data.blankFields).toContain('generator.address');
+
+      const codes = reviewReasons.map(({ code }) => code);
+
+      expect(codes).toContain('BLANK_FIELD_GENERATOR.ADDRESS');
+      expect(
+        codes.filter((code) =>
+          /^LOW_CONFIDENCE_GENERATOR\.(?:ADDRESS|CITY|STATE)$/.test(code),
+        ),
+      ).toEqual([]);
+    });
+
+    it('should keep an unreadable city low beside a blank street', () => {
+      const { data } = parser.parse(withAddressRow({ city: 'Municipio:' }));
+
+      expect(data.generator).toMatchObject({
+        address: { blank: true },
+        city: { confidence: 'low', parsed: '' },
+        state: { confidence: 'high', parsed: 'RS' },
+      });
+    });
+
+    it('should not take the city and state from below the generator section', () => {
+      const { data } = parser.parse(
+        withAddressRow({
+          city: 'Municipio:',
+          wasteRows: [['Municipio: Outra Cidade', 0.51, 0.5, 99]],
+        }),
+      );
+
+      expect(data.generator).toMatchObject({
+        address: { blank: true },
+        city: { confidence: 'low', parsed: '' },
+      });
+    });
+
+    it.each(['Identificação do Gerador', 'Identificação dos Resíduos'])(
+      'should keep the street low confidence without the "%s" heading',
+      (heading) => {
+        const input = withAddressRow();
+        const { data } = parser.parse({
+          ...input,
+          blocks: input.blocks.filter(({ text }) => text !== heading),
+        });
+
+        expect(data.generator?.address.confidence).toBe('low');
+        expect(data.generator?.address.blank).toBeUndefined();
+      },
+    );
+
+    it('should read a filled street on the same row', () => {
+      const { data } = parser.parse(
+        withAddressRow({ street: 'Endereço: Avenida dos Ipês, nº 840' }),
+      );
+
+      expect(data.generator).toMatchObject({
+        address: { confidence: 'high', parsed: 'Avenida dos Ipes, nº 840' },
+        city: { confidence: 'high', parsed: 'Cidade Interior' },
+        state: { confidence: 'high', parsed: 'RS' },
+      });
+      expect(data.blankFields).toBeUndefined();
+    });
+
+    it.each([
+      { case: 'the label is poorly read', input: { labelConfidence: 60 } },
+      {
+        case: 'the next heading is poorly read',
+        input: { headingConfidence: 60 },
+      },
+      {
+        case: 'something is printed under the label',
+        input: { valueRows: [['Av1 ///', 0.04, 0.313, 60] as AddressRow] },
+      },
+      {
+        case: 'something is printed below and right of the label',
+        input: { valueRows: [['Av1 ///', 0.4, 0.313, 60] as AddressRow] },
+      },
+      {
+        case: 'something is printed beside the label',
+        input: { valueRows: [['Av1 ///', 0.36, 0.3, 60] as AddressRow] },
+      },
+      {
+        case: 'an image sits under the label',
+        input: {
+          valueRows: [['', 0.04, 0.313, 99, 'IMAGE'] as AddressRow],
+        },
+      },
+    ])('should keep the street low confidence when $case', ({ input }) => {
+      const { data } = parser.parse(withAddressRow(input));
+
+      expect(data.generator).toMatchObject({
+        address: { confidence: 'low', parsed: '' },
+        city: { confidence: 'low' },
+        state: { confidence: 'low' },
+      });
+      expect(data.generator?.address.blank).toBeUndefined();
     });
 
     it('should parse all fields from a valid CDF document', () => {

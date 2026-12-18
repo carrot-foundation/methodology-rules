@@ -16,6 +16,7 @@ import {
   computeLocalFileCacheKey,
   computeStringHash,
   loadCachedResult,
+  pdfPageRenderer,
   pdfTextLayerExtractor,
   saveCachedResult,
   stubPdfWithLines,
@@ -44,6 +45,7 @@ vi.mock('@carrot-fndn/shared/text-extractor', async (importOriginal) => {
     loadCachedResult: vi.fn((_directory: string, hash: string) =>
       actual.loadCachedResult(fixture.cacheDirectory, hash),
     ),
+    pdfPageRenderer: vi.fn(),
     saveCachedResult: vi.fn(
       (_directory: string, hash: string, result: TextExtractionResult) =>
         actual.saveCachedResult(fixture.cacheDirectory, hash, result),
@@ -204,6 +206,40 @@ describe('extract command', () => {
 
   const s3Text = { blocks: [], rawText: 'remote snapshot' };
   const s3Hash = computeStringHash('s3://example-bucket/source.pdf');
+
+  it('should only use cached OCR when an S3 manifest has no local PDF snapshot', async () => {
+    registerParser('transportManifest', 'mtr-sinfat', MtrSinfatParser);
+    const ocr = stubTextExtractionResult(
+      [
+        'Manifesto de Transporte de Residuos',
+        'Fundacao Estadual de Protecao Ambiental',
+        'MTR nº 0000000001',
+        'Gerador',
+        'Razao Social: Gerador Sintetico',
+        'CPF/CNPJ:',
+      ].join('\n'),
+    );
+    const parsed = new MtrSinfatParser().parse(ocr);
+
+    expect(parsed.data.generator?.taxId).toMatchObject({
+      confidence: 'low',
+      parsed: '',
+    });
+    expect(parsed.reviewReasons.map(({ code }) => code)).not.toContain(
+      'LOW_LAYOUT_MATCH_SCORE',
+    );
+    await saveCachedResult(fixture.cacheDirectory, s3Hash, ocr);
+
+    await handleExtract(['s3://example-bucket/source.pdf'], {
+      ...options,
+      cache: true,
+      documentType: 'transportManifest',
+      layout: 'mtr-sinfat',
+    });
+
+    expect(fixture.extractS3Text).not.toHaveBeenCalled();
+    expect(pdfPageRenderer).not.toHaveBeenCalled();
+  });
 
   it.each([
     { cache: true, reads: 1, writes: [{ hash: s3Hash, result: s3Text }] },

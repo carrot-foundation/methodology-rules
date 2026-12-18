@@ -261,7 +261,7 @@ export const compareIssueDate = (
         eventIssueDate: event,
         extractedIssueDate: extracted,
       }),
-    reviewWindow: { max: 0, min: 0 },
+    reviewWindow: { max: 1, min: -1 },
     // Some integrations encode a calendar date as midnight at UTC−03:00.
     // Its UTC date already carries the declared day.
     timezone:
@@ -407,13 +407,16 @@ const validateEntityAddress = (
   eventAddress: DocumentAddress,
   addressReasons: NonNullable<EntityComparisonReasons['address']>,
 ): FieldValidationResult | undefined => {
-  if (entityWithAddress.address.confidence !== 'high') {
+  // A street the document leaves blank still leaves its city and UF to compare.
+  const isStreetBlank = entityWithAddress.address.blank === true;
+
+  if (!isStreetBlank && entityWithAddress.address.confidence !== 'high') {
     return undefined;
   }
 
   const eventAddressString = buildEventAddressString(
     entityWithAddress,
-    eventAddress,
+    isStreetBlank ? { ...eventAddress, number: '', street: '' } : eventAddress,
   );
   const extractedAddress = buildExtractedAddress(entityWithAddress);
   const { isMatch, score } = isAddressMatch(
@@ -421,18 +424,20 @@ const validateEntityAddress = (
     eventAddressString,
   );
   const extractedCity = entityWithAddress.city.parsed;
-  const sameCity = isSameCity(
-    extractedCity,
-    eventAddress.city,
+  const isSameState =
     hasUsableState(entityWithAddress) &&
-      isSameCountryState(
-        eventAddress.countryCode,
-        entityWithAddress.state.parsed,
-        eventAddress.countryState,
-      ),
-  );
+    isSameCountryState(
+      eventAddress.countryCode,
+      entityWithAddress.state.parsed,
+      eventAddress.countryState,
+    );
+  const sameCity = isSameCity(extractedCity, eventAddress.city, isSameState);
+  // Without a street the whole-address score cannot tell two states apart.
+  const isRestMatch = isStreetBlank
+    ? isSameState || !hasUsableState(entityWithAddress)
+    : isMatch;
 
-  if (isMatch && sameCity) {
+  if (isRestMatch && sameCity) {
     return undefined;
   }
 

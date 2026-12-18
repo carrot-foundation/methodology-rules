@@ -6,6 +6,7 @@ import {
   buildExtractionOutput,
   calculateMatchScore,
   calculateOverallConfidence,
+  collectBlankFields,
   collectLowConfidenceFields,
   collectMissingRequiredFields,
   createBlankField,
@@ -281,6 +282,24 @@ describe('confidence.helpers', () => {
     });
   });
 
+  describe('collectBlankFields', () => {
+    it('should name blank fields at the top level and inside entity groups', () => {
+      const data = {
+        entity: {
+          address: createBlankField(''),
+          city: createHighConfidenceField('a'),
+        },
+        fieldA: createBlankField(''),
+        fieldB: createLowConfidenceField(''),
+        list: [{ code: createBlankField('') }],
+      };
+
+      expect(
+        collectBlankFields(data, ['entity', 'fieldA', 'fieldB', 'list']),
+      ).toEqual(['entity.address', 'fieldA', 'list[0].code']);
+    });
+  });
+
   describe('collectMissingRequiredFields', () => {
     it('should return names of missing fields', () => {
       const data = {
@@ -526,7 +545,7 @@ describe('confidence.helpers', () => {
         rawText,
       });
 
-      expect(result.data.blankFields).toEqual(['fieldA']);
+      expect(result.data.blankFields).toEqual(['fieldA', 'group.name']);
       expect(result.data.lowConfidenceFields).toEqual(['fieldB']);
       expect(result.reviewReasons).toEqual([
         {
@@ -536,6 +555,10 @@ describe('confidence.helpers', () => {
         {
           code: 'BLANK_FIELD_FIELD_A',
           description: 'Field left blank on the document: fieldA',
+        },
+        {
+          code: 'BLANK_FIELD_GROUP.NAME',
+          description: 'Field left blank on the document: group.name',
         },
       ]);
     });

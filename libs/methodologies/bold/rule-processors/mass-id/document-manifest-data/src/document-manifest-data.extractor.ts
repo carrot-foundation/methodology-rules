@@ -19,6 +19,7 @@ import {
   type BoldDocumentEvent,
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import {
+  pdfPageRenderer,
   pdfTextLayerExtractor,
   textExtractor,
 } from '@carrot-fndn/shared/text-extractor';
@@ -44,6 +45,7 @@ import {
 const documentExtractor = createDocumentExtractor(
   textExtractor,
   pdfTextLayerExtractor,
+  pdfPageRenderer,
 );
 
 const { DRIVER_IDENTIFIER_EXEMPTION_JUSTIFICATION } = BoldAttributeName;

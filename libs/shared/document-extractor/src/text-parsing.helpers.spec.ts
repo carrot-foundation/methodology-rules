@@ -296,6 +296,107 @@ describe('text-parsing.helpers', () => {
       expect(result).toEqual({ confidence: 'low', parsed: '' });
     });
 
+    it.each([
+      { description: 'only signature fragments', expectedBlank: true },
+      { description: 'a digit in a later fragment', fragment: 'X1' },
+      {
+        description: 'a digit to the right of the label',
+        fragment: 'X1',
+        fragmentLeft: 0.73,
+      },
+      {
+        description: 'a digit overlapping the bottom of the label',
+        fragment: 'X1',
+        fragmentTop: 0.106,
+      },
+      { description: 'a reliable later line', fragmentConfidence: 99 },
+      { description: 'no signature caption', hasCaption: false },
+      { description: 'an unreliable label', labelConfidence: 40 },
+      { description: 'an image in the value area', hasImage: true },
+      { description: 'digit evidence without geometry', hasUnboxedLine: true },
+      {
+        description: 'only whitespace in OCR fragments',
+        firstFragment: '',
+        fragment: ' ',
+      },
+      {
+        description: 'an unreliable caption with no fragments',
+        hasFragments: false,
+      },
+    ])(
+      'should report the receiving date as expected with $description',
+      ({
+        expectedBlank,
+        firstFragment = 'Abc',
+        fragment = 'Xyz',
+        fragmentConfidence = 40,
+        fragmentLeft = 0.5,
+        fragmentTop = 0.13,
+        hasCaption = true,
+        hasFragments = true,
+        hasImage = false,
+        hasUnboxedLine = false,
+        labelConfidence = 99,
+      }) => {
+        const blocks = [
+          line('Data do recebimento:', { confidence: labelConfidence }),
+          ...(hasFragments
+            ? [
+                line(firstFragment, { confidence: 20, top: 0.125 }),
+                line(fragment, {
+                  confidence: fragmentConfidence,
+                  left: fragmentLeft,
+                  top: fragmentTop,
+                }),
+              ]
+            : []),
+          ...(hasUnboxedLine
+            ? [{ blockType: 'LINE', id: 'unboxed', text: 'X1' }]
+            : []),
+          ...(hasCaption
+            ? [
+                line('Nome e assinatura do responsável', {
+                  confidence: hasFragments ? 99 : 30,
+                  top: 0.16,
+                }),
+              ]
+            : []),
+          ...(hasImage
+            ? [
+                {
+                  blockType: 'IMAGE',
+                  boundingBox: {
+                    height: 0.02,
+                    left: 0.52,
+                    top: 0.12,
+                    width: 0.08,
+                  },
+                  id: 'value-image',
+                },
+              ]
+            : []),
+        ];
+        const text = blocks
+          .map((block) => ('text' in block ? block.text : ''))
+          .join('\n');
+
+        const result = extractFieldWithLabelFallback(
+          text,
+          /data do recebimento:\s*(\d{2}\/\d{2}\/\d{4})/i,
+          /data do recebimento:/i,
+          blocks,
+          undefined,
+          /^nome\s+e\s+assinatura\s+do\s+responsavel$/i,
+        );
+
+        expect(result).toEqual(
+          expectedBlank
+            ? { blank: true, confidence: 'low', parsed: '' }
+            : { confidence: 'low', parsed: '' },
+        );
+      },
+    );
+
     it('should retain the unread value when a following field bounds the value area', () => {
       const result = extractFieldWithLabelFallback(
         'Data:\n15/O3/2024\nEndereço:',
@@ -672,6 +773,31 @@ describe('text-parsing.helpers', () => {
       expect(result.city.parsed).toBe('Curitiba');
       expect(result.state.parsed).toBe('PR');
     });
+
+    it.each([
+      { city: 'Cidade Interior', confidence: 'high' },
+      { city: undefined, confidence: 'low' },
+    ])(
+      'should mark a blank address and read city $city on its own',
+      ({ city, confidence }) => {
+        const result = createExtractedEntityWithAddress({
+          rawMatch: 'raw section text',
+          value: {
+            ...(city && { city }),
+            isAddressBlank: true,
+            name: 'Company Name' as NonEmptyString,
+          },
+        });
+
+        expect(result.address).toEqual({
+          blank: true,
+          confidence: 'low',
+          parsed: '',
+        });
+        expect(result.city).toMatchObject({ confidence, parsed: city ?? '' });
+        expect(result.state).toMatchObject({ confidence: 'low', parsed: '' });
+      },
+    );
 
     it('should default city and state to empty when address is present but they are missing', () => {
       const extracted = {

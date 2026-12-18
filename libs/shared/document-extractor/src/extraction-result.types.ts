@@ -10,6 +10,7 @@ export interface EntityInfo {
 export interface EntityWithAddressInfo extends EntityInfo {
   address?: string;
   city?: string;
+  isAddressBlank?: boolean;
   state?: string;
 }
 

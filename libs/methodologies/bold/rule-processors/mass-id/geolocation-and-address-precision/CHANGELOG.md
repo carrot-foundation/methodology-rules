@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.5 (2026-12-14)
+
+- Evaluate recycler GPS in the intermediate address band (#587)
+
 ## 1.2.4 (2026-12-11)
 
 - Accept approved recycler address equivalences in the geolocation rule (#595)
