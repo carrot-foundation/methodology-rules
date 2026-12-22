@@ -191,8 +191,7 @@ const CDF_SINFAT_CONFIG: CdfParseConfig = {
     environmentalLicense: /Licenca\s*Ambiental\s*:?\s*([a-z0-9\-/]+)/i,
 
     generatorAddress:
-      // eslint-disable-next-line sonarjs/slow-regex
-      /Endereco\s*:\s*(?!MTR)((?:\d+ )?[a-z].*?)\s+Municipio\s*:\s*(\S.+?)\s+UF\s*:\s*(\w{2})/i,
+      /Endereco\s*:\s*(?!MTR)((?:\d+[ºª]? )?[a-z].*?)(?<!\s)\s+Municipio\s*:\s*(\S.*?\S)\s+UF\s*:\s*(\w{2})/i,
     // eslint-disable-next-line sonarjs/slow-regex
     generatorName: /Razao\s*Social\s*:\s*(.+?)\s+CPF\/CNPJ/is,
     generatorTaxId:
