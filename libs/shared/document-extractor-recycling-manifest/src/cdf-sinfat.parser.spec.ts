@@ -278,6 +278,8 @@ describe('CdfSinfatParser', () => {
       [street, '12', city, state],
       ['Endereço:', '12', city, state],
       ['Endereço:', '12A', city, state],
+      ['Endereço:', '12A MTR 123456789', city, state],
+      ['Endereço:', '12 MTR 123456789', city, state],
       ['Endereço:', '12 13', city, state],
       ['Endereço:', `12 ${city} ${state}`],
       ['Endereço:', 'MTR 123456789', city, state],
