@@ -15,6 +15,7 @@ import {
   isAddressMatch,
   isNameMatch,
   isSameCountryState,
+  resolveBrazilianStateCode,
   utcIsoToLocalDate,
 } from '@carrot-fndn/shared/helpers';
 
@@ -309,67 +310,6 @@ const buildEntityNotExtractedReasons = (
 const hasUsableState = (entityWithAddress: ExtractedEntityWithAddressInfo) =>
   isBrazilianStateCode(entityWithAddress.state.parsed);
 
-const buildExtractedAddress = (
-  entityWithAddress: ExtractedEntityWithAddressInfo,
-): string =>
-  [
-    entityWithAddress.address.parsed,
-    entityWithAddress.city.parsed,
-    hasUsableState(entityWithAddress) ? entityWithAddress.state.parsed : '',
-  ]
-    .filter(Boolean)
-    .join(', ');
-
-// The document prints the UF while the event may spell the same state another way (its name, its
-// ISO 3166-2 code): the event takes the document's spelling so only a different state weighs.
-const buildEventAddressString = (
-  entityWithAddress: ExtractedEntityWithAddressInfo,
-  eventAddress: DocumentAddress,
-): string => {
-  if (!hasUsableState(entityWithAddress)) {
-    return buildAddressString({ ...eventAddress, countryState: '' });
-  }
-
-  const extractedState = entityWithAddress.state.parsed;
-
-  return buildAddressString(
-    isSameCountryState(
-      eventAddress.countryCode,
-      extractedState,
-      eventAddress.countryState,
-    )
-      ? { ...eventAddress, countryState: extractedState }
-      : eventAddress,
-  );
-};
-
-const buildAddressDebug = (
-  entityWithAddress: ExtractedEntityWithAddressInfo,
-  eventAddress: DocumentAddress | undefined,
-): NonNullable<EntityComparison['address']> => {
-  const extractedAddress = buildExtractedAddress(entityWithAddress);
-
-  if (!eventAddress) {
-    return {
-      confidence: entityWithAddress.address.confidence,
-      extracted: extractedAddress,
-    };
-  }
-
-  const eventAddressString = buildEventAddressString(
-    entityWithAddress,
-    eventAddress,
-  );
-  const { score } = isAddressMatch(extractedAddress, eventAddressString);
-
-  return {
-    addressSimilarity: formatScoreAsPercent(score),
-    confidence: entityWithAddress.address.confidence,
-    event: eventAddressString,
-    extracted: extractedAddress,
-  };
-};
-
 const CONTAINED_CITY_MIN_SCORE = 0.6;
 
 const isWholeWordSubset = (
@@ -402,69 +342,100 @@ const isSameCity = (
   );
 };
 
-const validateEntityAddress = (
-  entityWithAddress: ExtractedEntityWithAddressInfo,
-  eventAddress: DocumentAddress,
-  addressReasons: NonNullable<EntityComparisonReasons['address']>,
-): FieldValidationResult | undefined => {
-  // A street the document leaves blank still leaves its city and UF to compare.
-  const isStreetBlank = entityWithAddress.address.blank === true;
+const compareEntityAddress = (
+  entity: ExtractedEntityWithAddressInfo,
+  eventAddress: DocumentAddress | undefined,
+  addressReasons: EntityComparisonReasons['address'],
+): ComparisonOutput<NonNullable<EntityComparison['address']>> => {
+  const extractedState = hasUsableState(entity) ? entity.state.parsed : '';
+  const extractedCity = entity.city.parsed;
+  const extractedAddress = [
+    entity.address.parsed,
+    extractedCity,
+    extractedState,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const debug: NonNullable<EntityComparison['address']> = {
+    confidence: entity.address.confidence,
+    extracted: extractedAddress,
+  };
 
-  if (!isStreetBlank && entityWithAddress.address.confidence !== 'high') {
-    return undefined;
+  if (!eventAddress) {
+    return { debug, validation: [] };
   }
 
-  const eventAddressString = buildEventAddressString(
-    entityWithAddress,
-    isStreetBlank ? { ...eventAddress, number: '', street: '' } : eventAddress,
-  );
-  const extractedAddress = buildExtractedAddress(entityWithAddress);
-  const { isMatch, score } = isAddressMatch(
-    extractedAddress,
-    eventAddressString,
-  );
-  const extractedCity = entityWithAddress.city.parsed;
+  const { countryCode, countryState } = eventAddress;
   const isSameState =
-    hasUsableState(entityWithAddress) &&
-    isSameCountryState(
-      eventAddress.countryCode,
-      entityWithAddress.state.parsed,
-      eventAddress.countryState,
-    );
-  const sameCity = isSameCity(extractedCity, eventAddress.city, isSameState);
-  // Without a street the whole-address score cannot tell two states apart.
-  const isRestMatch = isStreetBlank
-    ? isSameState || !hasUsableState(entityWithAddress)
-    : isMatch;
+    extractedState !== '' &&
+    isSameCountryState(countryCode, extractedState, countryState);
+  const differentState = extractedState !== '' && !isSameState;
+  const normalizedEvent = differentState
+    ? eventAddress
+    : { ...eventAddress, countryState: extractedState };
+  const event = buildAddressString(normalizedEvent);
+  const match = isAddressMatch(extractedAddress, event);
 
-  if (isRestMatch && sameCity) {
-    return undefined;
+  debug.event = event;
+  debug.addressSimilarity = formatScoreAsPercent(match.score);
+
+  const isStreetBlank = entity.address.blank === true;
+
+  if (
+    !addressReasons ||
+    (!isStreetBlank && entity.address.confidence !== 'high')
+  ) {
+    return { debug, validation: [] };
   }
+
+  const sameCity = isSameCity(extractedCity, eventAddress.city, isSameState);
+  const stateConflict =
+    differentState &&
+    (isStreetBlank ||
+      (entity.state.confidence === 'high' &&
+        countryCode.trim().toUpperCase() === 'BR' &&
+        resolveBrazilianStateCode(countryState) !== undefined));
+
+  if (sameCity && !stateConflict && (isStreetBlank || match.isMatch)) {
+    return { debug, validation: [] };
+  }
+
+  const eventAddressString = isStreetBlank
+    ? buildAddressString({ ...normalizedEvent, number: '', street: '' })
+    : event;
+  const { score } = isStreetBlank
+    ? isAddressMatch(extractedAddress, eventAddressString)
+    : match;
 
   return {
-    reviewReason: {
-      ...addressReasons.mismatchReason({ score }),
-      comparedFields: [
-        {
-          event: eventAddressString,
-          extracted: extractedAddress,
-          field: 'address',
-          similarity: formatScoreAsPercent(score),
+    debug,
+    validation: [
+      {
+        reviewReason: {
+          ...addressReasons.mismatchReason({ score }),
+          comparedFields: [
+            {
+              event: eventAddressString,
+              extracted: extractedAddress,
+              field: 'address',
+              similarity: formatScoreAsPercent(score),
+            },
+            ...(sameCity
+              ? []
+              : [
+                  {
+                    event: eventAddress.city,
+                    extracted: extractedCity,
+                    field: 'city',
+                    similarity: formatScoreAsPercent(
+                      isNameMatch(extractedCity, eventAddress.city).score,
+                    ),
+                  },
+                ]),
+          ],
         },
-        ...(sameCity
-          ? []
-          : [
-              {
-                event: eventAddress.city,
-                extracted: extractedCity,
-                field: 'city',
-                similarity: formatScoreAsPercent(
-                  isNameMatch(extractedCity, eventAddress.city).score,
-                ),
-              },
-            ]),
-      ],
-    },
+      },
+    ],
   };
 };
 
@@ -550,10 +521,6 @@ export const compareEntity = (
     taxIdMatch,
   };
 
-  if (entityWithAddress) {
-    base.address = buildAddressDebug(entityWithAddress, eventAddress);
-  }
-
   const validation: FieldValidationResult[] = [];
 
   if (entity.taxId.confidence === 'high' && taxIdMatch === false) {
@@ -571,16 +538,15 @@ export const compareEntity = (
     });
   }
 
-  if (entityWithAddress && eventAddress && reasons.address) {
-    const addressResult = validateEntityAddress(
+  if (entityWithAddress) {
+    const address = compareEntityAddress(
       entityWithAddress,
       eventAddress,
       reasons.address,
     );
 
-    if (addressResult) {
-      validation.push(addressResult);
-    }
+    base.address = address.debug;
+    validation.push(...address.validation);
   }
 
   return { debug: base, validation };

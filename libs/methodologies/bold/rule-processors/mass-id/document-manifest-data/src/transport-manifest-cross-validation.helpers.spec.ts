@@ -2022,6 +2022,46 @@ describe('transport-manifest-cross-validation.helpers', () => {
       expect(addressReason).toBeDefined();
     });
 
+    it('should review conflicting UFs despite a matching long street and city', () => {
+      const street = 'Avenida das Palmeiras do Vale Inventado';
+      const city = 'Vila Ficticia';
+      const generator = stubEntityWithHighAddress(
+        'Fictional Co',
+        '11.111.111/0001-11',
+        `${street}, 10`,
+        city,
+        'SC',
+      );
+
+      const result = validateMtrExtractedData(
+        createExtractionResult({ generator }),
+        {
+          ...baseEventData,
+          wasteGeneratorEvent: stubDocumentEvent({
+            address: {
+              city,
+              countryCode: 'BR',
+              countryState: 'SP',
+              number: '10',
+              street,
+            },
+            participant: {
+              name: generator.name.parsed,
+              taxId: generator.taxId.parsed,
+            },
+          }),
+        },
+      );
+
+      expect(result.reviewRequired).toBe(true);
+      expect(result.reviewReasons).toContainEqual(
+        expect.objectContaining({
+          code: 'GENERATOR_ADDRESS_MISMATCH',
+          comparedFields: [expect.objectContaining({ field: 'address' })],
+        }),
+      );
+    });
+
     it('should set reviewRequired when generator address does not match', () => {
       const extractionResult = createExtractionResult({
         generator: stubEntityWithHighAddress(
