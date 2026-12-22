@@ -212,6 +212,7 @@ export const finalizeCdfExtraction = (
   });
 
 export interface CdfParseConfig {
+  generatorSection?: (text: string) => string;
   issueDatePatterns: RegExp[];
   mtrDigitRange: MtrDigitRange;
   mtrSectionPattern: RegExp;
@@ -429,7 +430,8 @@ export const parseCdfDocument = (
 
   partialData.recycler = createRecyclerEntity(recyclerExtracted);
 
-  const generatorExtracted = extractGenerator(text, {
+  const generatorText = config.generatorSection?.(text) ?? text;
+  const generatorExtracted = extractGenerator(generatorText, {
     generatorAddress: config.patterns.generatorAddress,
     generatorName: config.patterns.generatorName,
     generatorTaxId: config.patterns.generatorTaxId,

@@ -50,7 +50,62 @@ Quantidade: 1.500,50 kg
 
 IBAMA - Instituto Brasileiro do Meio Ambiente`;
 
+  const parseGenerator = (field: string) => {
+    const text = [
+      'Identificacao do Gerador',
+      'Razao Social: Gerador Sintetico',
+      field,
+      'Endereco: Rua Sintetica',
+      'Municipio: Cidade Modelo',
+      'UF: SP',
+      'Transportador',
+      'Transportador Sintetico',
+      'CPF/CNPJ: 99888777000166',
+      'Destinatario',
+      'Destino Sintetico',
+      'CNPJ: 88777666000155',
+    ].join('\n');
+
+    return parser.parse(stubTextExtractionResult(text)).data.generator;
+  };
+
   describe('parse', () => {
+    it.each([
+      ['CNPJ/CPF: 01234567890', '01234567890'],
+      ['CPF/CNPJ\n012.345.678-90', '012.345.678-90'],
+      ['CNPJ/CPF: 01234567000189', '01234567000189'],
+      ['CNPJ: 01.234.567/0001-89', '01.234.567/0001-89'],
+    ])(
+      'should preserve generator identity and address for %s',
+      (field, taxId) => {
+        expect(parseGenerator(field)).toMatchObject({
+          address: { confidence: 'high', parsed: 'Rua Sintetica' },
+          name: { confidence: 'high', parsed: 'Gerador Sintetico' },
+          taxId: { confidence: 'high', parsed: taxId },
+        });
+      },
+    );
+
+    it.each([
+      '',
+      'CNPJ/CPF:',
+      'CNPJ/CPF:\nResponsavel\nCPF/CNPJ: 01234567890',
+      'CNPJ/CPF: 0123456789',
+      'CNPJ/CPF: 012345678901',
+      'CNPJ/CPF: 0123456789012',
+      'CPF/CNPJ: 012345678901234',
+      'CNPJ/CPF: 012.345.678-901',
+      'CNPJ: 01.234.567/0001-890',
+    ])(
+      'should leave an absent or malformed generator ID unread for "%s"',
+      (field) => {
+        expect(parseGenerator(field)?.taxId).toMatchObject({
+          confidence: 'low',
+          parsed: '',
+        });
+      },
+    );
+
     it('should parse a valid MTR document with high confidence', () => {
       const result = parser.parse(stubTextExtractionResult(validMtrText));
 
