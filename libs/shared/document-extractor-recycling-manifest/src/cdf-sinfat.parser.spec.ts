@@ -203,21 +203,24 @@ describe('CdfSinfatParser', () => {
     const name = 'Razão Social: UNIDADE MODELO - EMPRESA EXEMPLO DE';
     const nameTail = 'SANEAMENTO S.A.';
 
-    it('should preserve an ordinal street name on a filled row', () => {
-      const { data } = parser.parse(
-        withGeneratorLines([
-          name,
-          taxId,
-          `Endereço: 1º de Exemplo, 42 ${city} ${state}`,
-        ]),
-      );
+    it.each(['1º de Exemplo, 42', '15  de Exemplo, 42', '1ª\tde Exemplo, 42'])(
+      'should preserve the filled street %s',
+      (fullStreet) => {
+        const { data } = parser.parse(
+          withGeneratorLines([
+            name,
+            taxId,
+            `Endereço: ${fullStreet} ${city} ${state}`,
+          ]),
+        );
 
-      expect(data.generator).toMatchObject({
-        address: { confidence: 'high', parsed: '1º de Exemplo, 42' },
-        city: { parsed: 'Cidade Interior' },
-        state: { parsed: 'RS' },
-      });
-    });
+        expect(data.generator).toMatchObject({
+          address: { confidence: 'high', parsed: fullStreet },
+          city: { parsed: 'Cidade Interior' },
+          state: { parsed: 'RS' },
+        });
+      },
+    );
 
     it.each(['Rua Exemplo, 42', '15 de Exemplo, 42'])(
       'should preserve a full street on the line after its label: %s',
