@@ -869,6 +869,7 @@ describe('cross-validation field comparators', () => {
 
     it.each([
       { label: 'blank state', state: '' },
+      { label: 'ambiguous state', state: 'SP/SC' },
       { label: 'stray non-UF token', state: 'Id' },
     ])(
       'should match the address when the document state is unusable ($label) and the event carries one',
@@ -1086,7 +1087,6 @@ describe('cross-validation field comparators', () => {
         },
       );
 
-      // A different state stays in the compared text as written, so it weighs exactly as before.
       it.each([
         {
           eventState: 'Rio Grande do Norte',
@@ -1095,8 +1095,13 @@ describe('cross-validation field comparators', () => {
         },
         {
           eventState: 'SC',
-          expectedMismatch: false,
+          expectedMismatch: true,
           label: 'another state code',
+        },
+        {
+          eventState: 'ZZ',
+          expectedMismatch: false,
+          label: 'an invalid code',
         },
         {
           eventState: 'Estado Inventado',
@@ -1117,6 +1122,29 @@ describe('cross-validation field comparators', () => {
           expect(hasAddressMismatch(result)).toBe(expectedMismatch);
         },
       );
+
+      it('should tolerate a low-confidence UF on an otherwise matching address', () => {
+        const entity = {
+          ...stubMtrEntityWithHighAddress(
+            'Fictional Generator',
+            '11.111.111/0001-11',
+            'Rua ABC, 123',
+            'Sao Paulo',
+            'SC',
+          ),
+          state: { confidence: 'low', parsed: 'SC' } as const,
+        };
+
+        const result = compareEntity(
+          entity,
+          undefined,
+          undefined,
+          entityReasonsWithAddress,
+          stubEventAddress(),
+        );
+
+        expect(result.validation).toEqual([]);
+      });
 
       it('should review a different street even when the states name the same state', () => {
         const result = compareAddressWithStates({
