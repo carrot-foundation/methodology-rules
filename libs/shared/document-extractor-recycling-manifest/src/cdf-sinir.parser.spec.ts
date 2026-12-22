@@ -355,7 +355,7 @@ describe('CdfSinirParser', () => {
         'Identificacao do Gerador',
         'Razao Social Alimentos Exemplo Brasil Ltda',
         'CNPJ/CPF',
-        '123.456.789-09',
+        '123.456.789-0',
         'Identificacao dos Residuos',
         'Transportador',
         'CNPJ 99888777000166',
