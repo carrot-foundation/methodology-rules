@@ -35,7 +35,7 @@ const CDF_SINIR_CONFIG: CdfParseConfig = {
         /^[ \t]*(?:Identificacao do )?(?:Transportador|Destinador|Destinatario|Responsavel(?: Tecnico)?)[ \t]*(?::|$)/im,
         1,
       )[0]!;
-    const start = section.search(/^[^\S\n]*(?:Razao\s*Social|Nome)\b/im);
+    const start = section.search(/^[ \t]*(?:Razao\s*Social|Nome)\b/im);
 
     return start === -1 ? '' : section.slice(start);
   },
