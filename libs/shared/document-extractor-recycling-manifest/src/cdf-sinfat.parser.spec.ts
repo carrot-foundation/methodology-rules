@@ -520,6 +520,7 @@ describe('CdfSinfatParser', () => {
     describe('split waste rows', () => {
       const row = '1. 990011 - Resíduo de teste';
       const details = 'Classe II A 7,25000 Tonelada Compostagem';
+
       it.each([
         [details, 7.25],
         ['Classe I 13,8 Tonelada Tratamento térmico', 13.8],
@@ -598,7 +599,7 @@ describe('CdfSinfatParser', () => {
       it.each([
         [row, 'Classe II A 1.2,50 Tonelada Compostagem'],
         [row, 'Classe II A 7,25000 Compostagem'],
-        [row + ' 8,2 Tonelada', details],
+        [`${row} 8,2 Tonelada`, details],
         ['Identificação dos Resíduos', row, details],
         ['Lote 990011 - Teste', details],
         [row, 'Classe II A 7,25 9,50 Tonelada Compostagem'],
