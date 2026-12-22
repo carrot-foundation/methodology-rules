@@ -6,6 +6,11 @@ import {
 
 import { CdfSinfatParser } from './cdf-sinfat.parser';
 
+const cell = (text: string, left: number, top: number, width = 0.06) => ({
+  boundingBox: { height: 0.01, left, top, width },
+  text,
+});
+
 const documentText = (...lines: string[]) =>
   [
     'Identificação dos Resíduos',
@@ -522,6 +527,65 @@ describe('CdfSinfatParser', () => {
       const details = 'Classe II A 7,25000 Tonelada Compostagem';
 
       it.each([
+        'Resíduos orgânicos não abrangidos em 98 76 54 (*)',
+        'Materiais não especificados em 97 65 43',
+      ])('keeps a textual code reference in %s', (description) => {
+        const text = documentText(`1. 990022 - ${description}`, details);
+
+        expect(
+          parser.parse(stubTextExtractionResult(text)).data.wasteEntries
+            ?.parsed,
+        ).toMatchObject([{ code: '990022', quantity: 7.25, unit: 'Tonelada' }]);
+      });
+
+      it.each([true, false])(
+        'stops at the MTR list with merged cells = %s',
+        (merged) => {
+          const blocks = [
+            cell('Identificação dos Resíduos', 0.05, 0.26),
+            ...sinfatWasteHeaderBlocks,
+            cell(
+              '1. 990022 - Resíduos orgânicos não abrangidos em 98 76 54 (*)',
+              0.05,
+              0.31,
+            ),
+            ...(merged
+              ? [
+                  cell(
+                    'Classe II A   6,45000   Tonelada   Compostagem',
+                    0.46,
+                    0.33,
+                  ),
+                ]
+              : [
+                  cell('Classe II A', 0.46, 0.33),
+                  cell('6,45000', 0.56, 0.33),
+                  cell('Tonelada', 0.66, 0.33),
+                  cell('Compostagem', 0.76, 0.33),
+                ]),
+            cell('MTRs incluídos', 0.05, 0.38),
+            cell('9900000001, 9900000002', 0.05, 0.4),
+          ];
+          const { data } = parser.parse(
+            stubTextExtractionResultWithBlocks(
+              blocks.map(({ text }) => text).join('\n'),
+              blocks,
+            ),
+          );
+
+          expect(data.wasteEntries?.parsed).toMatchObject([
+            {
+              code: '990022',
+              description: expect.stringContaining('98 76 54 (*)'),
+              quantity: 6.45,
+              unit: 'Tonelada',
+            },
+          ]);
+          expect(data.transportManifests?.parsed).toHaveLength(2);
+        },
+      );
+
+      it.each([
         [details, 7.25],
         ['Classe I 13,8 Tonelada Tratamento térmico', 13.8],
       ] as const)('reads the printed mass once from %s', (line, quantity) => {
@@ -556,37 +620,9 @@ describe('CdfSinfatParser', () => {
               ),
               [
                 ...sinfatWasteHeaderBlocks,
-                {
-                  boundingBox: {
-                    height: 0.01,
-                    left: 0.05,
-                    top: 0.31,
-                    width: 0.3,
-                  },
-                  text: row.replace('990011', code),
-                },
-                {
-                  boundingBox: {
-                    height: 0.01,
-                    left: 0.46,
-                    top: 0.33,
-                    width: 0.4,
-                  },
-                  text: details,
-                },
-                ...(unit
-                  ? [
-                      {
-                        boundingBox: {
-                          height: 0.01,
-                          left: 0.66,
-                          top: 0.31,
-                          width: 0.05,
-                        },
-                        text: unit,
-                      },
-                    ]
-                  : []),
+                cell(row.replace('990011', code), 0.05, 0.31, 0.3),
+                cell(details, 0.46, 0.33, 0.4),
+                ...(unit ? [cell(unit, 0.66, 0.31)] : []),
               ],
             ),
           );
@@ -601,6 +637,11 @@ describe('CdfSinfatParser', () => {
         [row, 'Classe II A 7,25000 Compostagem'],
         [`${row} 8,2 Tonelada`, details],
         [`${row} 8 Tonelada`, details],
+        [`${row} 98 76 54 (*)`, details],
+        [`${row} em 98 76 54 32`, details],
+        [`${row} em 98 76 54 8 Tonelada`, details],
+        [`${row} 8 kg em 98 76 54 (*)`, details],
+        [`${row} em 987654`, details],
         [`${row} 2. 990012 - Outro material`, details],
         ['Identificação dos Resíduos', row, details],
         ['Lote 990011 - Teste', details],

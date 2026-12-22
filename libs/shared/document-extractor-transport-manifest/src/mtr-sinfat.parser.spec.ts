@@ -1063,6 +1063,26 @@ Tecnologia: Compostagem`;
       ]);
     });
 
+    it('keeps internal identification lines separate from waste', () => {
+      const blocks = [
+        ...headerCells(0.68),
+        ...wasteRowCells(0.71),
+        cell('Identificação interna do Gerador: 998822', 0.04, 0.76, 0.26),
+        cell('Identificação interna do Destinador:', 0.04, 0.78, 0.24),
+        cell('Não Informado', 0.04, 0.8, 0.12),
+      ];
+      const { data } = parser.parse(
+        stubTextExtractionResultWithBlocks(
+          blocks.map(({ text }) => text).join('\n'),
+          blocks,
+        ),
+      );
+
+      expect(data.wasteTypes?.map(toWasteTypeEntryData)).toEqual([
+        expectedWasteX,
+      ]);
+    });
+
     it.each([
       '991234 ID Interno do Destinador:',
       '987654 Identificação Interna do Destinador:',

@@ -164,6 +164,10 @@ const recoverBlankGeneratorStreet: NonNullable<
   };
 };
 
+const WASTE_SECTION_END = /^(?:Observacoes|Declaracao|MTRs? incluidos)\b/i;
+const CODE_REFERENCE =
+  /\b(?:abrangid|especificad)[oa]s? em \d{2} \d{2} \d{2}(?: \(\*\))?$/i;
+
 const recoverSplitWasteEntry: NonNullable<
   CdfParseConfig['recoverWasteEntry']
 > = (text, entry) => {
@@ -179,9 +183,7 @@ const recoverSplitWasteEntry: NonNullable<
 
   const start = lines.indexOf(headings[0]!) + 1;
   const end = lines.findIndex(
-    (line, index) =>
-      index >= start &&
-      /^(?:Observacoes|Declaracao|MTRs? incluidos)\b/i.test(line),
+    (line, index) => index >= start && WASTE_SECTION_END.test(line),
   );
   const rows = lines.slice(start, end === -1 ? lines.length : end);
   const [anchor, details] = rows.slice(-2);
@@ -197,7 +199,7 @@ const recoverSplitWasteEntry: NonNullable<
   }
 
   // A second code or quantity can be folded into the description by OCR.
-  const waste = /^(\d{6}) - (\D+)$/.exec(anchor.replace(/^\d+\. /, ''));
+  const waste = /^(\d{6}) - (.+)$/.exec(anchor.replace(/^\d+\. /, ''));
   const fields =
     /^(Classe I{1,2}(?: [AB])?) ([\d.]+,\d+) (Tonelada) ([a-z][a-z -]*)$/i.exec(
       details,
@@ -205,6 +207,7 @@ const recoverSplitWasteEntry: NonNullable<
 
   if (
     !waste ||
+    /\d/.test(waste[2]!.replace(CODE_REFERENCE, '')) ||
     !fields ||
     (entry && entry.code !== waste[1]) ||
     (entry?.unit && entry.unit.toLowerCase() !== fields[3]!.toLowerCase())
@@ -268,7 +271,7 @@ const CDF_SINFAT_CONFIG: CdfParseConfig = {
       { headerPattern: /^Unidade$/i, name: 'unit' },
       { headerPattern: /^Tecnologia$/i, name: 'technology' },
     ],
-    tableEndPattern: /^Observacoes$/i,
+    tableEndPattern: WASTE_SECTION_END,
     technologyColumn: 'technology',
   },
 };
