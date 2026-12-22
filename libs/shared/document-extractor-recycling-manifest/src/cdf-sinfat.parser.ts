@@ -192,7 +192,7 @@ const CDF_SINFAT_CONFIG: CdfParseConfig = {
 
     generatorAddress:
       // eslint-disable-next-line sonarjs/slow-regex
-      /Endereco\s*:\s*(?!MTR)(?!\d(?!.* [a-z]))(\S.*?)\s+Municipio\s*:\s*(\S.+?)\s+UF\s*:\s*(\w{2})/i,
+      /Endereco\s*:\s*(?!MTR)((?:\d+ )?[a-z].*?)\s+Municipio\s*:\s*(\S.+?)\s+UF\s*:\s*(\w{2})/i,
     // eslint-disable-next-line sonarjs/slow-regex
     generatorName: /Razao\s*Social\s*:\s*(.+?)\s+CPF\/CNPJ/is,
     generatorTaxId:
