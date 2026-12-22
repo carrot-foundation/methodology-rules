@@ -229,6 +229,7 @@ describe('CdfSinfatParser', () => {
       'Ramal',
       'Estrada Interna',
       'Complemento: Via Interna',
+      'Complemento:Via Interna',
     ])('should append a number to the street ending in %s', (suffix) => {
       const { data } = parser.parse(
         withGeneratorLines([
@@ -255,6 +256,7 @@ describe('CdfSinfatParser', () => {
       [street, '12', city, state],
       ['Endereço:', '12', city, state],
       ['Endereço:', '12A', city, state],
+      ['Endereço:', '12 13', city, state],
       ['Endereço:', 'MTR 123456789', city, state],
       ['Endereço: Complemento Via Interna', '12', city, state],
       [street, 'MTR123456789', city, state],
