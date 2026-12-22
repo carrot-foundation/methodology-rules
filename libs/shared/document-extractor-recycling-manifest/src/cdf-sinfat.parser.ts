@@ -164,7 +164,7 @@ const recoverBlankGeneratorStreet: NonNullable<
   };
 };
 
-const WASTE_SECTION_END = /^(?:Observacoes|Declaracao|MTRs? incluidos)\b/i;
+const WASTE_SECTION_END = /^\s*(?:Observacoes|Declaracao|MTRs?\s+incluidos)\b/i;
 const CODE_REFERENCE =
   /\b(?:abrangid|especificad)[oa]s? em \d{2} \d{2} \d{2}(?: \(\*\))?$/i;
 

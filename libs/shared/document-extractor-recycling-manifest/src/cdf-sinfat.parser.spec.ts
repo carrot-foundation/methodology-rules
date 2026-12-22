@@ -563,7 +563,7 @@ describe('CdfSinfatParser', () => {
                   cell('Tonelada', 0.66, 0.33),
                   cell('Compostagem', 0.76, 0.33),
                 ]),
-            cell('MTRs incluídos', 0.05, 0.38),
+            cell('  MTRs   incluídos', 0.05, 0.38),
             cell('9900000001, 9900000002', 0.05, 0.4),
           ];
           const { data } = parser.parse(
