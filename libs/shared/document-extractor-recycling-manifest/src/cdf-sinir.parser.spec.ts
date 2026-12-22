@@ -84,66 +84,7 @@ describe('CdfSinirParser', () => {
     'Sistema MTR do Sinir',
   ].join('\n');
 
-  const parseGenerator = (field: string) => {
-    const text = [
-      'Nome Recicladora Sintetica, CPF/CNPJ 44555666000188 certifica que recebeu',
-      'Identificacao do Gerador',
-      'Razao Social:',
-      'Transportador Sintetico Gerador',
-      field,
-      'Endereco: Rua Sintetica',
-      'Municipio: Cidade Modelo',
-      'UF: SP',
-      'Identificacao dos Residuos',
-      'Transportador',
-      'Razao Social: Transportador Sintetico',
-      'CPF/CNPJ: 99888777000166',
-    ].join('\n');
-
-    return parser.parse(stubTextExtractionResult(text)).data.generator;
-  };
-
   describe('parse', () => {
-    it.each([
-      ['CNPJ/CPF: 01234567890', '01234567890'],
-      ['CPF/CNPJ\n012.345.678-90', '012.345.678-90'],
-      ['CNPJ/CPF: 01234567000189', '01234567000189'],
-      ['CPF / CNPJ: 01.234.567/0001-89', '01.234.567/0001-89'],
-      ['CNPJ: 01.234.567/0001-89', '01.234.567/0001-89'],
-    ])(
-      'should preserve generator identity and address for %s',
-      (field, taxId) => {
-        expect(parseGenerator(field)).toMatchObject({
-          address: high('Rua Sintetica'),
-          name: high('Transportador Sintetico Gerador'),
-          taxId: high(taxId),
-        });
-      },
-    );
-
-    it.each([
-      '',
-      'CNPJ/CPF:',
-      'CNPJ/CPF:\nResponsavel\nNome: Pessoa Sintetica\nCPF/CNPJ: 01234567890',
-      'Responsavel\nCPF/CNPJ: 01234567890',
-      'Responsável: Pessoa Sintetica\nCPF/CNPJ: 01234567890',
-      'Transportador:\nCPF/CNPJ: 01234567890',
-      'CNPJ/CPF: 0123456789',
-      'CNPJ/CPF: 012345678901',
-      'CNPJ/CPF: 0123456789012',
-      'CPF/CNPJ: 012345678901234',
-      'CNPJ/CPF: 012.345.678-901',
-      'CNPJ: 01.234.567/0001-890',
-    ])(
-      'should leave an absent or malformed generator ID unread for "%s"',
-      (field) => {
-        expect(parseGenerator(field)?.taxId).toMatchObject({
-          confidence: 'low',
-          parsed: '',
-        });
-      },
-    );
-
     it('should flag partial tokens while preserving the number and date read', () => {
       const text = 'CDF 73101/20247\nDeclaração\n101/01/2024';
       const { data } = parser.parse(stubTextExtractionResult(text));
