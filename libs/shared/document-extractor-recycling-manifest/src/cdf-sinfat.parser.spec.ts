@@ -236,6 +236,10 @@ describe('CdfSinfatParser', () => {
     it.each([
       [street, '12', city, state],
       ['Endereço:', '12', city, state],
+      ['Endereço:', '12A', city, state],
+      ['Endereço:', 'MTR 123456789', city, state],
+      ['Endereço: Complemento Via Interna', '12', city, state],
+      [street, 'MTR123456789', city, state],
       ['Endereço: Complemento:', '12', city, state],
       ['Endereço: Rua Exemplo CEP: Ramal', '12', city, state],
       [numericStreet, '123456789', city, state],

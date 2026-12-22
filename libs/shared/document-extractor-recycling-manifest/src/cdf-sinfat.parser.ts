@@ -81,12 +81,12 @@ const recoverWrappedGeneratorAddress: NonNullable<
     if (index === 0 && /^\d{1,4}$/.test(line.text)) {
       const suffix = NUMBERED_STREET_SUFFIX.exec(street);
 
-      return suffix && /^[a-z][^:]*$/i.test(street.slice(0, suffix.index));
+      return suffix && LINE_CONTINUATION.test(street.slice(0, suffix.index));
     }
 
     return (
       !street.includes(':') &&
-      !/^MTRs?\b/i.test(line.text) &&
+      !/^MTRs?(?:\b|\d)/i.test(line.text) &&
       LINE_CONTINUATION.test(line.text)
     );
   });
@@ -190,7 +190,7 @@ const CDF_SINFAT_CONFIG: CdfParseConfig = {
 
     generatorAddress:
       // eslint-disable-next-line sonarjs/slow-regex
-      /Endereco\s*:(?!\s*\d+\s+Municipio)\s*(.+?)\s+Municipio\s*:\s*(\S.+?)\s+UF\s*:\s*(\w{2})/i,
+      /Endereco\s*:[^\S\r\n]*(\S.*?)\s+Municipio\s*:\s*(\S.+?)\s+UF\s*:\s*(\w{2})/i,
     // eslint-disable-next-line sonarjs/slow-regex
     generatorName: /Razao\s*Social\s*:\s*(.+?)\s+CPF\/CNPJ/is,
     generatorTaxId:
