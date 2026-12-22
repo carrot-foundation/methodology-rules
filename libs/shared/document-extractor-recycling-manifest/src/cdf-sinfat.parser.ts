@@ -27,6 +27,8 @@ const SIGNATURE_PATTERNS = [
 // OCR can omit a field label's colon, so reject label text as well as punctuation.
 const LINE_CONTINUATION =
   /^(?!(?:Bairro|CEP|CNPJ|Complemento|CPF|Endereco|Identificacao|Municipio|UF)\b)[a-z][^:]*$/i;
+const NUMBERED_STREET_SUFFIX =
+  /\s(?:Complemento:|Complemento: )?(?:Complemento|Extensao|Ramal|(?:Via|Rua|Estrada) Interna):?$/i;
 const GENERATOR_TAX_ID_LABEL = /(?:^|\s)CPF\/CNPJ\s*:\s*\d/i;
 
 const GENERATOR_HEADING = /^Identificacao do Gerador$/i;
@@ -74,14 +76,26 @@ const recoverWrappedGeneratorAddress: NonNullable<
   const taxIdLines = identity.length - nameContinuations.length;
 
   const [streetLine, ...addressLines] = lines.slice(streetIndex, nextHeading);
-  const continuations = addressLines.filter(({ text }) =>
-    LINE_CONTINUATION.test(text),
-  );
+  const street = streetLine!.text.slice('Endereco:'.length).trim();
+  const continuations = addressLines.filter((line, index) => {
+    if (index === 0 && /^\d{1,4}$/.test(line.text)) {
+      const suffix = NUMBERED_STREET_SUFFIX.exec(street);
+
+      return (
+        suffix !== null && LINE_CONTINUATION.test(street.slice(0, suffix.index))
+      );
+    }
+
+    return (
+      !street.includes(':') &&
+      !/^MTRs?(?:\b|\d)/i.test(line.text) &&
+      LINE_CONTINUATION.test(line.text)
+    );
+  });
   const [continuation] = continuations;
   const [cityLine, stateLine] = addressLines.filter(
     (line) => line !== continuation,
   );
-  const street = /^Endereco:([^:]+)$/i.exec(streetLine!.text)?.[1]?.trim();
   const city = readCity(cityLine?.text ?? '');
   const state = readState(stateLine?.text ?? '');
 
@@ -108,6 +122,7 @@ const recoverWrappedGeneratorAddress: NonNullable<
     !streetBox ||
     !continuationBox ||
     streetBox.height <= 0 ||
+    continuationBox.height <= 0 ||
     Math.abs(continuationBox.left - streetBox.left) > streetBox.height ||
     continuationBox.top < streetBox.top + streetBox.height ||
     continuationBox.top - streetBox.top > 2 * streetBox.height
@@ -176,8 +191,7 @@ const CDF_SINFAT_CONFIG: CdfParseConfig = {
     environmentalLicense: /Licenca\s*Ambiental\s*:?\s*([a-z0-9\-/]+)/i,
 
     generatorAddress:
-      // eslint-disable-next-line sonarjs/slow-regex
-      /Endereco\s*:\s*(.+?)\s+Municipio\s*:\s*(\S.+?)\s+UF\s*:\s*(\w{2})/i,
+      /Endereco\s*:\s*((?:[\dºª]+[^\S\r\n]+)?(?!MTR)[a-z].*?\S)\s+Municipio\s*:\s*(\S.*?\S)\s+UF\s*:\s*(\w{2})/i,
     // eslint-disable-next-line sonarjs/slow-regex
     generatorName: /Razao\s*Social\s*:\s*(.+?)\s+CPF\/CNPJ/is,
     generatorTaxId:

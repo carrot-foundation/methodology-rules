@@ -203,6 +203,175 @@ describe('CdfSinfatParser', () => {
     const name = 'Razão Social: UNIDADE MODELO - EMPRESA EXEMPLO DE';
     const nameTail = 'SANEAMENTO S.A.';
 
+    it.each(['1º de Exemplo, 42', '15  de Exemplo, 42', '1ª\tde Exemplo, 42'])(
+      'should preserve the filled street %s',
+      (fullStreet) => {
+        const { data } = parser.parse(
+          withGeneratorLines([
+            name,
+            taxId,
+            `Endereço: ${fullStreet} ${city} ${state}`,
+          ]),
+        );
+
+        expect(data.generator).toMatchObject({
+          address: { confidence: 'high', parsed: fullStreet },
+          city: { parsed: 'Cidade Interior' },
+          state: { parsed: 'RS' },
+        });
+      },
+    );
+
+    it.each(['Rua Exemplo, 42', '15 de Exemplo, 42'])(
+      'should preserve a full street on the line after its label: %s',
+      (fullStreet) => {
+        const { data } = parser.parse(
+          withGeneratorLines([
+            name,
+            taxId,
+            'Endereço:',
+            fullStreet,
+            city,
+            state,
+          ]),
+        );
+
+        expect(data.generator?.address).toMatchObject({
+          confidence: 'high',
+          parsed: fullStreet,
+        });
+      },
+    );
+
+    const numericStreet = 'Endereço: Rua Exemplo, 42 Complemento: Via Interna';
+
+    it.each([
+      'Complemento:',
+      'Extensão',
+      'Ramal',
+      'Estrada Interna',
+      'Complemento: Via Interna',
+      'Complemento:Via Interna',
+    ])('should append a number to the street ending in %s', (suffix) => {
+      const { data } = parser.parse(
+        withGeneratorLines([
+          name,
+          taxId,
+          `Endereço: Rua Exemplo, 42 ${suffix}`,
+          '12',
+          city,
+          state,
+        ]),
+      );
+
+      expect(data.generator).toMatchObject({
+        address: {
+          confidence: 'high',
+          parsed: `Rua Exemplo, 42 ${suffix.replace('ã', 'a')} 12`,
+        },
+        city: { confidence: 'high', parsed: 'Cidade Interior' },
+        state: { confidence: 'high', parsed: 'RS' },
+      });
+    });
+
+    it.each([
+      [street, '12', city, state],
+      ['Endereço:', '12', city, state],
+      ['Endereço:', '12A', city, state],
+      ['Endereço:', '12A MTR 123456789', city, state],
+      ['Endereço:', '12 MTR 123456789', city, state],
+      ['Endereço:', '12 13', city, state],
+      ['Endereço:', `12 ${city} ${state}`],
+      ['Endereço:', 'MTR 123456789', city, state],
+      ['Endereço: Complemento Via Interna', '12', city, state],
+      [street, 'MTR123456789', city, state],
+      ['Endereço: Complemento:', '12', city, state],
+      ['Endereço: Rua Exemplo CEP: Ramal', '12', city, state],
+      [numericStreet, '123456789', city, state],
+      [numericStreet, '1234567890', city, state],
+      [street, 'MTR 123456789', city, state],
+      [numericStreet, '12345', city, state],
+      [numericStreet, '12A', city, state],
+      [numericStreet, '12', '13', city, state],
+      [numericStreet, city, '12', state],
+      [numericStreet, '12', city, 'UF: XX'],
+      [numericStreet, '12', 'Município:', state],
+      [numericStreet, '12', city, state, 'Outra linha'],
+    ])('should reject ambiguous numeric address lines %#', (...lines) => {
+      const { data } = parser.parse(
+        withGeneratorLines([name, taxId, ...lines]),
+      );
+
+      expect(data.generator?.address).toMatchObject({
+        confidence: 'low',
+        parsed: '',
+      });
+    });
+
+    it.each([
+      [0.51, 0.29],
+      [0.04, 0.279],
+      [0.04, 0.32],
+    ])('should reject a misplaced number at %f, %f', (left, top) => {
+      const { data } = parser.parse(
+        withGeneratorLines(
+          [name, taxId, numericStreet, '12', city, state],
+          left,
+          top,
+        ),
+      );
+
+      expect(data.generator?.address.confidence).toBe('low');
+    });
+
+    it.each([
+      [2, 'Razão Social:'],
+      [3, '12'],
+      [4, 'Endereço:'],
+      [5, 'Identificação dos Resíduos'],
+      [8, 'Outra seção'],
+    ] as const)(
+      'should require the generator block at index %i',
+      (index, text) => {
+        const input = withGeneratorLines([
+          name,
+          taxId,
+          numericStreet,
+          '12',
+          city,
+          state,
+        ]);
+        const blocks = input.blocks.with(index, {
+          ...input.blocks[index]!,
+          text,
+        });
+
+        expect(
+          parser.parse({ ...input, blocks }).data.generator?.address.confidence,
+        ).toBe('low');
+      },
+    );
+
+    it('should reject a number without a readable line height', () => {
+      const input = withGeneratorLines([
+        name,
+        taxId,
+        numericStreet,
+        '12',
+        city,
+        state,
+      ]);
+      const number = input.blocks[5]!;
+      const blocks = input.blocks.with(5, {
+        ...number,
+        boundingBox: { ...number.boundingBox!, height: 0 },
+      });
+
+      expect(
+        parser.parse({ ...input, blocks }).data.generator?.address.confidence,
+      ).toBe('low');
+    });
+
     // Table cells put each wrapped half on its own line, in an order OCR picks.
     it.each([
       [name, nameTail, taxId, street, continuation, city, state],
