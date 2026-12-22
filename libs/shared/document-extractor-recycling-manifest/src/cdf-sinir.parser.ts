@@ -29,10 +29,12 @@ const CDF_SINIR_CONFIG: CdfParseConfig = {
       .split(/\b(?:certifica|Identificacao\s+do\s+Gerador)\b/i)
       .at(-1)!;
 
-    return body.split(
-      /Identificacao\s+dos?\s+Residuos|Nome\s+do\s+Responsavel|^(?:Identificacao do )?(?:Transportador|Destinador|Destinatario)\b/im,
-      1,
-    )[0]!;
+    return body
+      .split(/Identificacao\s+dos?\s+Residuos|Nome\s+do\s+Responsavel/i, 1)[0]!
+      .split(
+        /^[ \t]*(?:Identificacao do )?(?:Transportador|Destinador|Destinatario|Responsavel):?[ \t]*$/im,
+        1,
+      )[0]!;
   },
   issueDatePatterns: [
     /Declaracao[\s\S]*?(\d{2}\/\d{2}\/\d{4})/i,
@@ -58,7 +60,7 @@ const CDF_SINIR_CONFIG: CdfParseConfig = {
     generatorTaxId:
       // Stop at the first tax label even when its value is missing.
       // eslint-disable-next-line sonarjs/slow-regex, sonarjs/regex-complexity
-      /^[^\S\n]*(?:Razao\s*Social|Nome)\b(?:(?!\b(?:CPF|CNPJ)\b)[\s\S])*?\b(?:CPF\/CNPJ|CNPJ\/CPF|CNPJ)\s*:?\s*(\d{14}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{11}|\d{3}\.\d{3}\.\d{3}-\d{2})(?=\s|$)/im,
+      /^[^\S\n]*(?:Razao\s*Social|Nome)\b(?:(?!\b(?:CPF|CNPJ)\b)[\s\S])*?\b(?:CPF[ \t]*\/[ \t]*CNPJ|CNPJ[ \t]*\/[ \t]*CPF|CNPJ)\s*:?\s*(\d{14}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{11}|\d{3}\.\d{3}\.\d{3}-\d{2})(?=\s|$)/im,
     processingPeriod:
       // eslint-disable-next-line sonarjs/slow-regex
       /Periodo\s*:?\s*(\d{2}\/\d{2}\/\d{4}\s+(?:a|ate)\s+\d{2}\/\d{2}\/\d{4})/is,

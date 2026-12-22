@@ -88,7 +88,8 @@ describe('CdfSinirParser', () => {
     const text = [
       'Nome Recicladora Sintetica, CPF/CNPJ 44555666000188 certifica que recebeu',
       'Identificacao do Gerador',
-      'Razao Social: Gerador Sintetico',
+      'Razao Social:',
+      'Transportador Sintetico Gerador',
       field,
       'Endereco: Rua Sintetica',
       'Municipio: Cidade Modelo',
@@ -107,13 +108,14 @@ describe('CdfSinirParser', () => {
       ['CNPJ/CPF: 01234567890', '01234567890'],
       ['CPF/CNPJ\n012.345.678-90', '012.345.678-90'],
       ['CNPJ/CPF: 01234567000189', '01234567000189'],
+      ['CPF / CNPJ: 01.234.567/0001-89', '01.234.567/0001-89'],
       ['CNPJ: 01.234.567/0001-89', '01.234.567/0001-89'],
     ])(
       'should preserve generator identity and address for %s',
       (field, taxId) => {
         expect(parseGenerator(field)).toMatchObject({
           address: high('Rua Sintetica'),
-          name: high('Gerador Sintetico'),
+          name: high('Transportador Sintetico Gerador'),
           taxId: high(taxId),
         });
       },
@@ -122,7 +124,8 @@ describe('CdfSinirParser', () => {
     it.each([
       '',
       'CNPJ/CPF:',
-      'CNPJ/CPF:\nResponsavel\nCPF/CNPJ: 01234567890',
+      'CNPJ/CPF:\nResponsavel\nNome: Pessoa Sintetica\nCPF/CNPJ: 01234567890',
+      'Responsavel\nCPF/CNPJ: 01234567890',
       'CNPJ/CPF: 0123456789',
       'CNPJ/CPF: 012345678901',
       'CNPJ/CPF: 0123456789012',

@@ -31,12 +31,12 @@ import {
 const MTR_PATTERNS = { ...MTR_DEFAULT_PATTERNS } as const;
 const SECTION_PATTERNS = { ...MTR_DEFAULT_SECTION_PATTERNS } as const;
 
-const FIRST_TAX_LABEL =
-  /^(?:(?!\b(?:CPF|CNPJ)\b)[\s\S])*?\b(?:CPF\/CNPJ|CNPJ\/CPF|CNPJ)[\s:/]*/;
+const BEFORE_TAX_LABEL = /^(?:(?!\b(?:CPF|CNPJ|Responsavel)\b)[\s\S])*?\b/;
+const TAX_LABEL = /(?:CPF[ \t]*\/[ \t]*CNPJ|CNPJ[ \t]*\/[ \t]*CPF|CNPJ)[\s:/]*/;
 const CNPJ = /\d{2}[.,]?\s*\d{3}[.,]?\s*\d{3}\/?\s*\d{4}-?\s*\d{2}/;
 const CPF = /\d{11}|\d{3}\.\d{3}\.\d{3}-\d{2}/;
 const GENERATOR_TAX_ID = new RegExp(
-  String.raw`${FIRST_TAX_LABEL.source}(${CNPJ.source}|${CPF.source})(?=\s|$)`,
+  String.raw`${BEFORE_TAX_LABEL.source}${TAX_LABEL.source}(${CNPJ.source}|${CPF.source})(?=\s|$)`,
   'i',
 );
 

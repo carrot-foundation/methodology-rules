@@ -74,6 +74,7 @@ IBAMA - Instituto Brasileiro do Meio Ambiente`;
       ['CNPJ/CPF: 01234567890', '01234567890'],
       ['CPF/CNPJ\n012.345.678-90', '012.345.678-90'],
       ['CNPJ/CPF: 01234567000189', '01234567000189'],
+      ['CPF / CNPJ: 01.234.567/0001-89', '01.234.567/0001-89'],
       ['CNPJ: 01.234.567/0001-89', '01.234.567/0001-89'],
     ])(
       'should preserve generator identity and address for %s',
@@ -89,7 +90,8 @@ IBAMA - Instituto Brasileiro do Meio Ambiente`;
     it.each([
       '',
       'CNPJ/CPF:',
-      'CNPJ/CPF:\nResponsavel\nCPF/CNPJ: 01234567890',
+      'CNPJ/CPF:\nResponsavel\nNome: Pessoa Sintetica\nCPF/CNPJ: 01234567890',
+      'Responsavel\nCPF/CNPJ: 01234567890',
       'CNPJ/CPF: 0123456789',
       'CNPJ/CPF: 012345678901',
       'CNPJ/CPF: 0123456789012',
