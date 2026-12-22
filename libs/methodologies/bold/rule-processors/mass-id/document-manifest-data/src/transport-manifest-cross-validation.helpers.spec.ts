@@ -1633,6 +1633,45 @@ describe('transport-manifest-cross-validation.helpers', () => {
         ]);
       });
 
+      it('should review missing waste quantity even when another code covers the weighing', () => {
+        const result = validateMtrExtractedData(
+          createExtractionResult({
+            wasteTypes: [
+              createExtractedWasteTypeEntry({
+                code: '190812',
+                description: 'Lodos de tratamento',
+              }),
+              createExtractedWasteTypeEntry({
+                code: '020101',
+                description: 'Lodos da lavagem',
+                quantity: 1,
+                unit: 't',
+              }),
+            ],
+          }),
+          {
+            ...baseEventData,
+            pickUpEvent: makePickUpEventWithClassification(
+              '190812',
+              'Lodos de tratamento',
+            ),
+            weighingEvents: [makeWeighingEvent(1000)],
+          },
+        );
+
+        expect(result.crossValidation).toMatchObject({
+          wasteQuantityWeight: { extracted: null, isMatch: null },
+          wasteType: { isMatch: true },
+        });
+        expect(result.failMessages).toHaveLength(0);
+        expect(result.reviewRequired).toBe(true);
+        expect(result.reviewReasons).toContainEqual(
+          expect.objectContaining({
+            description: expect.stringContaining('waste quantity'),
+          }),
+        );
+      });
+
       it('should set reviewRequired when matched entry has no quantity and weighing exists', () => {
         const extractionResult = createExtractionResult({
           wasteTypes: [
