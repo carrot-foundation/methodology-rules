@@ -54,7 +54,7 @@ const SIGNATURE_PATTERNS = [
 const ALL_SECTION_PATTERNS = Object.values(SECTION_PATTERNS);
 const GENERATOR_BOUNDARIES = [
   ...ALL_SECTION_PATTERNS,
-  /^\s*(?:Nome do )?Responsavel\s*(?::|$)/i,
+  /^\s*(?:Nome do )?Responsavel(?: Tecnico)?\s*(?::|$)/i,
   /^\s*(?:Identificacao do )?(?:Transportador|Destinador|Destinatario|Receptor)\s*:/i,
 ];
 

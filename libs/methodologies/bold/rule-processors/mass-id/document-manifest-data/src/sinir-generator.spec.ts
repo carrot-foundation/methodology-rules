@@ -62,6 +62,8 @@ describe.each([
     'CNPJ/CPF:',
     'CNPJ/CPF:\nResponsavel\nNome: Pessoa Sintetica\nCPF/CNPJ: 01234567890',
     'Responsavel\nCPF/CNPJ: 01234567890',
+    'CNPJ/CPF:\nResponsavel Tecnico\nNome: Pessoa Sintetica\nCPF/\nCNPJ: 01234567890',
+    'Responsavel Tecnico\nCPF/CNPJ: 01234567890',
     'Responsável: Pessoa Sintetica\nCPF/CNPJ: 01234567890',
     'Transportador:\nCPF/CNPJ: 01234567890',
     'CNPJ/CPF: 0123456789',
