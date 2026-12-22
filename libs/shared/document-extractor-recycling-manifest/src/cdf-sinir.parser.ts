@@ -32,7 +32,7 @@ const CDF_SINIR_CONFIG: CdfParseConfig = {
     return body
       .split(/Identificacao\s+dos?\s+Residuos|Nome\s+do\s+Responsavel/i, 1)[0]!
       .split(
-        /^[ \t]*(?:Identificacao do )?(?:Transportador|Destinador|Destinatario|Responsavel):?[ \t]*$/im,
+        /^[ \t]*(?:Identificacao do )?(?:Transportador|Destinador|Destinatario|Responsavel)[ \t]*(?::|$)/im,
         1,
       )[0]!;
   },

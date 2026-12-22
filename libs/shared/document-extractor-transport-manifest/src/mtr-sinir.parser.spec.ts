@@ -53,7 +53,7 @@ IBAMA - Instituto Brasileiro do Meio Ambiente`;
   const parseGenerator = (field: string) => {
     const text = [
       'Identificacao do Gerador',
-      'Razao Social: Gerador Sintetico',
+      'Razao Social: Consumo Responsavel Sintetico',
       field,
       'Endereco: Rua Sintetica',
       'Municipio: Cidade Modelo',
@@ -81,7 +81,7 @@ IBAMA - Instituto Brasileiro do Meio Ambiente`;
       (field, taxId) => {
         expect(parseGenerator(field)).toMatchObject({
           address: { confidence: 'high', parsed: 'Rua Sintetica' },
-          name: { confidence: 'high', parsed: 'Gerador Sintetico' },
+          name: { confidence: 'high', parsed: 'Consumo Responsavel Sintetico' },
           taxId: { confidence: 'high', parsed: taxId },
         });
       },
@@ -92,6 +92,8 @@ IBAMA - Instituto Brasileiro do Meio Ambiente`;
       'CNPJ/CPF:',
       'CNPJ/CPF:\nResponsavel\nNome: Pessoa Sintetica\nCPF/CNPJ: 01234567890',
       'Responsavel\nCPF/CNPJ: 01234567890',
+      'Responsável: Pessoa Sintetica\nCPF/CNPJ: 01234567890',
+      'Transportador:\nCPF/CNPJ: 01234567890',
       'CNPJ/CPF: 0123456789',
       'CNPJ/CPF: 012345678901',
       'CNPJ/CPF: 0123456789012',

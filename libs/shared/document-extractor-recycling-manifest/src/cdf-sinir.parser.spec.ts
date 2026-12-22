@@ -126,6 +126,8 @@ describe('CdfSinirParser', () => {
       'CNPJ/CPF:',
       'CNPJ/CPF:\nResponsavel\nNome: Pessoa Sintetica\nCPF/CNPJ: 01234567890',
       'Responsavel\nCPF/CNPJ: 01234567890',
+      'Responsável: Pessoa Sintetica\nCPF/CNPJ: 01234567890',
+      'Transportador:\nCPF/CNPJ: 01234567890',
       'CNPJ/CPF: 0123456789',
       'CNPJ/CPF: 012345678901',
       'CNPJ/CPF: 0123456789012',

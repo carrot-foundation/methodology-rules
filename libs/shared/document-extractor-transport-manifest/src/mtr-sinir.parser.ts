@@ -31,7 +31,7 @@ import {
 const MTR_PATTERNS = { ...MTR_DEFAULT_PATTERNS } as const;
 const SECTION_PATTERNS = { ...MTR_DEFAULT_SECTION_PATTERNS } as const;
 
-const BEFORE_TAX_LABEL = /^(?:(?!\b(?:CPF|CNPJ|Responsavel)\b)[\s\S])*?\b/;
+const BEFORE_TAX_LABEL = /^(?:(?!\b(?:CPF|CNPJ)\b)[\s\S])*?\b/;
 const TAX_LABEL = /(?:CPF[ \t]*\/[ \t]*CNPJ|CNPJ[ \t]*\/[ \t]*CPF|CNPJ)[\s:/]*/;
 const CNPJ = /\d{2}[.,]?\s*\d{3}[.,]?\s*\d{3}\/?\s*\d{4}-?\s*\d{2}/;
 const CPF = /\d{11}|\d{3}\.\d{3}\.\d{3}-\d{2}/;
@@ -52,6 +52,11 @@ const SIGNATURE_PATTERNS = [
 ];
 
 const ALL_SECTION_PATTERNS = Object.values(SECTION_PATTERNS);
+const GENERATOR_BOUNDARIES = [
+  ...ALL_SECTION_PATTERNS,
+  /^\s*(?:Nome do )?Responsavel\s*(?::|$)/i,
+  /^\s*(?:Identificacao do )?(?:Transportador|Destinador|Destinatario|Receptor)\s*:/i,
+];
 
 export class MtrSinirParser implements DocumentParser<MtrExtractedData> {
   readonly documentType = 'transportManifest' as const;
@@ -95,7 +100,7 @@ export class MtrSinirParser implements DocumentParser<MtrExtractedData> {
     partialData.generator = extractMtrEntityWithAddress(
       text,
       SECTION_PATTERNS.generator,
-      ALL_SECTION_PATTERNS,
+      GENERATOR_BOUNDARIES,
       GENERATOR_TAX_ID,
     );
 
