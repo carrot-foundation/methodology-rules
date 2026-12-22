@@ -189,7 +189,6 @@ const recoverSplitWasteEntry: NonNullable<
   if (
     !anchor ||
     !details ||
-    /\d[.,]\d/.test(anchor) ||
     !/^(?:Residuo Classe Quantidade Unidade Tecnologia)?$/i.test(
       rows.slice(0, -2).join(' '),
     )
@@ -197,7 +196,8 @@ const recoverSplitWasteEntry: NonNullable<
     return;
   }
 
-  const waste = /^(\d{6}) - (.+)$/.exec(anchor.replace(/^\d+\. /, ''));
+  // A second code or quantity can be folded into the description by OCR.
+  const waste = /^(\d{6}) - (\D+)$/.exec(anchor.replace(/^\d+\. /, ''));
   const fields =
     /^(Classe I{1,2}(?: [AB])?) ([\d.]+,\d+) (Tonelada) ([a-z][a-z -]*)$/i.exec(
       details,

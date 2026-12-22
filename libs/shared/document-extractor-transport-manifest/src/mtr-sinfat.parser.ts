@@ -129,13 +129,22 @@ const SINFAT_WASTE_CODE_PATTERN = /\b(\d{6})\b[\s.,\-–]*([\s\S]+)/;
 // eslint-disable-next-line sonarjs/slow-regex
 const SINFAT_WASTE_ITEM_PATTERN = /\d+\.\s+(\d{6})\s+(.+)/g;
 
-const RECEIPT_REMARKS_PATTERN = /^Observa..o\s+do\s+Recebimento/i;
 const INTERNAL_ID_PATTERN =
   /^(?:ID Interno|Identificacao Interna) do (?:Gerador|Destinador)\b/i;
 
+const isInternalId = (description: string): boolean =>
+  INTERNAL_ID_PATTERN.test(
+    stripAccents(description)
+      .trim()
+      .replaceAll(/\s+/g, ' ')
+      .replace(/^\d+ /, ''),
+  );
+
+const RECEIPT_REMARKS_PATTERN = /^Observa..o\s+do\s+Recebimento/i;
+
 type TextBlock = TextExtractionResult['blocks'][number];
 
-const findWasteTableEnd = (
+const findReceiptRemarksTop = (
   blocks: readonly TextBlock[],
   headerTop: number,
 ): number | undefined =>
@@ -144,13 +153,7 @@ const findWasteTableEnd = (
       block.blockType === 'LINE' &&
       block.boundingBox !== undefined &&
       block.boundingBox.top > headerTop &&
-      (RECEIPT_REMARKS_PATTERN.test(block.text ?? '') ||
-        INTERNAL_ID_PATTERN.test(
-          stripAccents(block.text ?? '')
-            .trim()
-            .replaceAll(/\s+/g, ' ')
-            .replace(/^\d+ /, ''),
-        )),
+      RECEIPT_REMARKS_PATTERN.test(block.text ?? ''),
   )?.boundingBox!.top;
 
 // SINFAT prints five decimals, so a dot before the last five digits is a misread decimal comma.
@@ -290,7 +293,7 @@ export class MtrSinfatParser implements DocumentParser<MtrExtractedData> {
       splitSpanningLines: true,
       yRange: {
         max:
-          (findWasteTableEnd(blocks, detected.headerTop) ??
+          (findReceiptRemarksTop(blocks, detected.headerTop) ??
             Number.POSITIVE_INFINITY) - 0.001,
         min: detected.headerTop + 0.01,
       },
@@ -299,7 +302,8 @@ export class MtrSinfatParser implements DocumentParser<MtrExtractedData> {
     const rowsWithDescription = rows.filter(
       (row): row is typeof row & { description: string } =>
         row.description !== undefined &&
-        SINFAT_WASTE_CODE_PATTERN.test(row.description),
+        SINFAT_WASTE_CODE_PATTERN.test(row.description) &&
+        !isInternalId(row.description),
     );
 
     const entries = rowsWithDescription.map((row) =>

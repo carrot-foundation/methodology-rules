@@ -1071,6 +1071,7 @@ Tecnologia: Compostagem`;
         stubTextExtractionResultWithBlocks(validSinfatText, [
           ...headerCells(0.68),
           ...wasteRowCells(0.71),
+          cell('Observação do Recebimento', 0.04, 0.8, 0.25),
           cell(footer, 0.04, 0.76, 0.25),
         ]),
       );
@@ -1085,6 +1086,7 @@ Tecnologia: Compostagem`;
         stubTextExtractionResultWithBlocks(validSinfatText, [
           ...headerCells(0.68),
           ...wasteRowCells(0.71),
+          cell('998877 ID Interno do Destinador:', 0.04, 0.725, 0.25),
           cell('998877 Waste Y', 0.04, 0.74, 0.18),
           cell('3,5', 0.65, 0.74),
           cell('Tonelada', 0.72, 0.74),

@@ -600,6 +600,8 @@ describe('CdfSinfatParser', () => {
         [row, 'Classe II A 1.2,50 Tonelada Compostagem'],
         [row, 'Classe II A 7,25000 Compostagem'],
         [`${row} 8,2 Tonelada`, details],
+        [`${row} 8 Tonelada`, details],
+        [`${row} 2. 990012 - Outro material`, details],
         ['Identificação dos Resíduos', row, details],
         ['Lote 990011 - Teste', details],
         [row, 'Classe II A 7,25 9,50 Tonelada Compostagem'],
