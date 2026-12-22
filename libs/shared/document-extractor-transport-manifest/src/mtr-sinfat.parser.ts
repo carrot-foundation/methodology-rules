@@ -129,6 +129,17 @@ const SINFAT_WASTE_CODE_PATTERN = /\b(\d{6})\b[\s.,\-–]*([\s\S]+)/;
 // eslint-disable-next-line sonarjs/slow-regex
 const SINFAT_WASTE_ITEM_PATTERN = /\d+\.\s+(\d{6})\s+(.+)/g;
 
+const INTERNAL_ID_PATTERN =
+  /^(?:ID Interno|Identificacao Interna) do (?:Gerador|Destinador)\b/i;
+
+const isInternalId = (description: string): boolean =>
+  INTERNAL_ID_PATTERN.test(
+    stripAccents(description)
+      .trim()
+      .replaceAll(/\s+/g, ' ')
+      .replace(/^\d+ /, ''),
+  );
+
 const RECEIPT_REMARKS_PATTERN = /^Observa..o\s+do\s+Recebimento/i;
 
 type TextBlock = TextExtractionResult['blocks'][number];
@@ -291,7 +302,8 @@ export class MtrSinfatParser implements DocumentParser<MtrExtractedData> {
     const rowsWithDescription = rows.filter(
       (row): row is typeof row & { description: string } =>
         row.description !== undefined &&
-        SINFAT_WASTE_CODE_PATTERN.test(row.description),
+        SINFAT_WASTE_CODE_PATTERN.test(row.description) &&
+        !isInternalId(row.description),
     );
 
     const entries = rowsWithDescription.map((row) =>

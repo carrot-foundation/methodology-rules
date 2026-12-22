@@ -231,6 +231,10 @@ export interface CdfParseConfig {
     | undefined
     | { address: string; city: string; isAddressBlank?: never; state: string }
     | { address?: never; city?: string; isAddressBlank: true; state?: string };
+  recoverWasteEntry?: (
+    text: string,
+    entry?: WasteEntry,
+  ) => undefined | WasteEntry;
   wasteTable: CdfWasteTableConfig;
 }
 
@@ -498,7 +502,15 @@ export const parseCdfDocument = (
     config.wasteTable,
   );
 
-  if (wasteEntries && wasteEntries.length > 0) {
+  const recovered =
+    !wasteEntries ||
+    (wasteEntries.length === 1 && wasteEntries[0]!.quantity === undefined)
+      ? config.recoverWasteEntry?.(text, wasteEntries?.[0])
+      : undefined;
+
+  if (recovered) {
+    partialData.wasteEntries = createHighConfidenceField([recovered]);
+  } else if (wasteEntries) {
     partialData.wasteEntries = createHighConfidenceField(wasteEntries);
   }
 

@@ -6,6 +6,20 @@ import {
 
 import { CdfSinfatParser } from './cdf-sinfat.parser';
 
+const cell = (text: string, left: number, top: number, width = 0.06) => ({
+  boundingBox: { height: 0.01, left, top, width },
+  text,
+});
+
+const documentText = (...lines: string[]) =>
+  [
+    'Identificação dos Resíduos',
+    ...lines,
+    'Declaração',
+    'MTRs incluídos',
+    '9900000001, 9900000002, 9900000003',
+  ].join('\n');
+
 const withGeneratorLines = (
   generatorLines: string[],
   continuationLeft = 0.04,
@@ -675,6 +689,145 @@ describe('CdfSinfatParser', () => {
 
       expect(result.data.documentType).toBe('recyclingManifest');
       expect(result.reviewRequired).toBe(false);
+    });
+
+    describe('split waste rows', () => {
+      const row = '1. 990011 - Resíduo de teste';
+      const details = 'Classe II A 7,25000 Tonelada Compostagem';
+
+      it.each([
+        'Resíduos orgânicos não abrangidos em 98 76 54 (*)',
+        'Materiais não especificados em 97 65 43',
+      ])('keeps a textual code reference in %s', (description) => {
+        const text = documentText(`1. 990022 - ${description}`, details);
+
+        expect(
+          parser.parse(stubTextExtractionResult(text)).data.wasteEntries
+            ?.parsed,
+        ).toMatchObject([{ code: '990022', quantity: 7.25, unit: 'Tonelada' }]);
+      });
+
+      it.each([true, false])(
+        'stops at the MTR list with merged cells = %s',
+        (merged) => {
+          const blocks = [
+            cell('Identificação dos Resíduos', 0.05, 0.26),
+            ...sinfatWasteHeaderBlocks,
+            cell(
+              '1. 990022 - Resíduos orgânicos não abrangidos em 98 76 54 (*)',
+              0.05,
+              0.31,
+            ),
+            ...(merged
+              ? [
+                  cell(
+                    'Classe II A   6,45000   Tonelada   Compostagem',
+                    0.46,
+                    0.33,
+                  ),
+                ]
+              : [
+                  cell('Classe II A', 0.46, 0.33),
+                  cell('6,45000', 0.56, 0.33),
+                  cell('Tonelada', 0.66, 0.33),
+                  cell('Compostagem', 0.76, 0.33),
+                ]),
+            cell('  MTRs   incluídos', 0.05, 0.38),
+            cell('9900000001, 9900000002', 0.05, 0.4),
+          ];
+          const { data } = parser.parse(
+            stubTextExtractionResultWithBlocks(
+              blocks.map(({ text }) => text).join('\n'),
+              blocks,
+            ),
+          );
+
+          expect(data.wasteEntries?.parsed).toMatchObject([
+            {
+              code: '990022',
+              description: expect.stringContaining('98 76 54 (*)'),
+              quantity: 6.45,
+              unit: 'Tonelada',
+            },
+          ]);
+          expect(data.transportManifests?.parsed).toHaveLength(2);
+        },
+      );
+
+      it.each([
+        [details, 7.25],
+        ['Classe I 13,8 Tonelada Tratamento térmico', 13.8],
+      ] as const)('reads the printed mass once from %s', (line, quantity) => {
+        const { data } = parser.parse(
+          stubTextExtractionResult(documentText(row, line)),
+        );
+
+        expect(data.wasteEntries?.parsed).toMatchObject([
+          {
+            code: '990011',
+            description: 'Residuo de teste',
+            quantity,
+            unit: 'Tonelada',
+          },
+        ]);
+        expect(data.transportManifests?.parsed).toHaveLength(3);
+      });
+
+      it.each([
+        ['990011', '', 7.25],
+        ['990012', '', undefined],
+        ['990011', 'kg', undefined],
+      ] as const)(
+        'checks the table code %s and unit "%s" before recovery',
+        (code, unit, expected) => {
+          const { data } = parser.parse(
+            stubTextExtractionResultWithBlocks(
+              documentText(
+                'Resíduo Classe Quantidade Unidade Tecnologia',
+                row,
+                details,
+              ),
+              [
+                ...sinfatWasteHeaderBlocks,
+                cell(row.replace('990011', code), 0.05, 0.31, 0.3),
+                cell(details, 0.46, 0.33, 0.4),
+                ...(unit ? [cell(unit, 0.66, 0.31)] : []),
+              ],
+            ),
+          );
+
+          expect(data.wasteEntries?.parsed[0]?.quantity).toBe(expected);
+          expect(data.wasteEntries?.parsed[0]?.code).toBe(code);
+        },
+      );
+
+      it.each([
+        [row, 'Classe II A 1.2,50 Tonelada Compostagem'],
+        [row, 'Classe II A 7,25000 Compostagem'],
+        [`${row} 8,2 Tonelada`, details],
+        [`${row} 8 Tonelada`, details],
+        [`${row} 98 76 54 (*)`, details],
+        [`${row} em 98 76 54 32`, details],
+        [`${row} em 98 76 54 8 Tonelada`, details],
+        [`${row} 8 kg em 98 76 54 (*)`, details],
+        [`${row} em 987654`, details],
+        [`${row} 2. 990012 - Outro material`, details],
+        ['Identificação dos Resíduos', row, details],
+        ['Lote 990011 - Teste', details],
+        [row, 'Classe II A 7,25 9,50 Tonelada Compostagem'],
+        [row, 'Classe II A 7,25 Tonelada Compostagem 9,50 Tonelada'],
+        [row, 'Total 7,25 Tonelada Compostagem'],
+        [row, details, details],
+        [row, 'Observações', details],
+        [row, '2. 990012 - Outro material', details],
+        [row, details, '2. 990012 - Outro material', details],
+      ])('leaves ambiguous or incomplete evidence unread (%#)', (...lines) => {
+        const { data } = parser.parse(
+          stubTextExtractionResult(documentText(...lines)),
+        );
+
+        expect(data.wasteEntries).toBeUndefined();
+      });
     });
 
     it('should extract waste entries with code, classification, quantity, unit, and technology', () => {
