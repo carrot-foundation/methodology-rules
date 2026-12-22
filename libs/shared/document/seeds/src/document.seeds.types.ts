@@ -9,13 +9,11 @@ export interface ApiDocumentCreateDto extends Omit<
   AuditApiDocumentPrimitiveEntity,
   'createdAt' | 'id' | 'versionDate'
 > {
-  parts?: AuditApiDocumentPartSnapshotEntity[] | undefined;
+  parts?: AuditApiDocumentPartEntity[] | undefined;
   versionDate: DateTime;
 }
 
-export interface AuditApiDocumentPartSnapshotEntity<
-  T extends AnyObject = AnyObject,
-> {
+export interface AuditApiDocumentPartEntity<T extends AnyObject = AnyObject> {
   part: T;
   partId: NonEmptyString;
   path: NonEmptyString;
