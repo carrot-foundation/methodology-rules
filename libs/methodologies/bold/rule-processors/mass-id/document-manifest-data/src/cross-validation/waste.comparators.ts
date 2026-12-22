@@ -364,7 +364,7 @@ export const compareWasteQuantity = (
     (entries.length === 1 &&
       entries.every(
         (entry) =>
-          matchWasteTypeEntry(entry, trimmedEventCode, undefined)
+          matchWasteTypeEntry(entry, trimmedEventCode, trimmedEventDescription)
             .isCodeMatch === true,
       ));
   const { hasValidQuantity, totalKg } = computeCdfTotalKg(
