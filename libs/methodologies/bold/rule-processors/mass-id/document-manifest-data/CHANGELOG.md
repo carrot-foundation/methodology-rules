@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.2 (2026-12-22)
+
+- fix(rule): review conflicting Brazilian states on manifest addresses
+- fix(rule): pass the event description to the waste matcher
+- fix(rule): restrict MTR weight fallback to one row with the event code
+
 ## 1.2.1 (2026-12-18)
 
 - fix(shared): bound Textract calls by the Lambda deadline
