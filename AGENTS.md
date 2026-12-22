@@ -24,8 +24,8 @@ Processors load related documents through the shared document loader and `Docume
 validate the rule subject, and evaluate the rule. Rule statuses include `PASSED`, `FAILED` and
 `REVIEW_REQUIRED`; the audit API holds a `REVIEW_REQUIRED` MassID for manual review. The shared
 Lambda wrapper posts the result unchanged using Signature Version 4 (SigV4) and returns the same
-result to the Lambda caller. Unbound execution resolves and stages snapshots
-through the same API so it shares the snapshot and audit boundary with registered execution.
+result to the Lambda caller. Unbound execution resolves and stages documents
+through the same API so it shares the document and audit boundary with registered execution.
 
 - The shared document loader caches S3 reads within an invocation. Use `DOCUMENT_BUCKET_NAME` for
   staged documents and `DOCUMENT_ATTACHMENT_BUCKET_NAME` for attachment reads. Keep bucket access

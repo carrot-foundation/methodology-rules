@@ -7,7 +7,7 @@ description: Use when reviewing rule Lambda request handling, audit API signing 
 
 - Check that Lambda input and external document envelopes use the existing Zod contracts before
   document fields reach a rule. Unknown external input must be narrowed at the boundary.
-- Check that snapshot and attachment reads use the established document and S3 helpers. Verify
+- Check that document and attachment reads use the established document and S3 helpers. Verify
   intended bucket, object and role scope. Preserve SigV4 signing for audit API requests and the
   environment-mediated cross-account role selection.
 - For unbound runs, check that discovery and staging go through the audit API. Do not add a direct
