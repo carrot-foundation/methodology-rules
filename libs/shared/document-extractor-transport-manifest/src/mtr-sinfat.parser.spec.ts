@@ -1063,6 +1063,48 @@ Tecnologia: Compostagem`;
       ]);
     });
 
+    it.each([
+      '991234 ID Interno do Destinador:',
+      '987654 Identificação Interna do Destinador:',
+    ])('excludes the internal generator identifier in %s', (footer) => {
+      const { data } = parser.parse(
+        stubTextExtractionResultWithBlocks(validSinfatText, [
+          ...headerCells(0.68),
+          ...wasteRowCells(0.71),
+          cell(footer, 0.04, 0.76, 0.25),
+        ]),
+      );
+
+      expect(data.wasteTypes?.map(toWasteTypeEntryData)).toEqual([
+        expectedWasteX,
+      ]);
+    });
+
+    it('keeps a second unnumbered waste code before internal identifiers', () => {
+      const { data } = parser.parse(
+        stubTextExtractionResultWithBlocks(validSinfatText, [
+          ...headerCells(0.68),
+          ...wasteRowCells(0.71),
+          cell('998877 Waste Y', 0.04, 0.74, 0.18),
+          cell('3,5', 0.65, 0.74),
+          cell('Tonelada', 0.72, 0.74),
+          cell('ID Interno do Gerador:', 0.04, 0.77, 0.18),
+          cell('998877', 0.04, 0.79),
+          cell('ID Interno do Destinador:', 0.14, 0.79, 0.2),
+        ]),
+      );
+
+      expect(data.wasteTypes?.map(toWasteTypeEntryData)).toEqual([
+        expectedWasteX,
+        {
+          code: '998877',
+          description: 'Waste Y',
+          quantity: 3.5,
+          unit: 'Tonelada',
+        },
+      ]);
+    });
+
     it('should stop the waste table at the receipt remarks', () => {
       const extraction = stubTextExtractionResultWithBlocks(validSinfatText, [
         cell('Observação do Recebimento dos Resíduos', 0.04, 0.6, 0.35),

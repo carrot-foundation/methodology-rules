@@ -7,6 +7,7 @@ import {
   type ExtractionOutput,
   isBrazilianStateCode,
   isLabelValueBlank,
+  parseBrazilianNumber,
   registerParser,
   stripAccents,
 } from '@carrot-fndn/shared/document-extractor';
@@ -163,6 +164,70 @@ const recoverBlankGeneratorStreet: NonNullable<
   };
 };
 
+const recoverSplitWasteEntry: NonNullable<
+  CdfParseConfig['recoverWasteEntry']
+> = (text, entry) => {
+  const lines = text
+    .split('\n')
+    .map((line) => line.trim().replaceAll(/\s+/g, ' '))
+    .filter(Boolean);
+  const headings = lines.filter((line) => WASTE_HEADING.test(line));
+
+  if (headings.length !== 1) {
+    return;
+  }
+
+  const start = lines.indexOf(headings[0]!) + 1;
+  const end = lines.findIndex(
+    (line, index) =>
+      index >= start &&
+      /^(?:Observacoes|Declaracao|MTRs? incluidos)\b/i.test(line),
+  );
+  const rows = lines.slice(start, end === -1 ? lines.length : end);
+  const [anchor, details] = rows.slice(-2);
+
+  if (
+    !anchor ||
+    !details ||
+    /\d[.,]\d/.test(anchor) ||
+    !/^(?:Residuo Classe Quantidade Unidade Tecnologia)?$/i.test(
+      rows.slice(0, -2).join(' '),
+    )
+  ) {
+    return;
+  }
+
+  const waste = /^(\d{6}) - (.+)$/.exec(anchor.replace(/^\d+\. /, ''));
+  const fields =
+    /^(Classe I{1,2}(?: [AB])?) ([\d.]+,\d+) (Tonelada) ([a-z][a-z -]*)$/i.exec(
+      details,
+    );
+
+  if (
+    !waste ||
+    !fields ||
+    (entry && entry.code !== waste[1]) ||
+    (entry?.unit && entry.unit.toLowerCase() !== fields[3]!.toLowerCase())
+  ) {
+    return;
+  }
+
+  const quantity = parseBrazilianNumber(fields[2]!);
+
+  if (quantity === undefined) {
+    return;
+  }
+
+  return {
+    classification: fields[1]!,
+    code: waste[1]!,
+    description: waste[2]!,
+    quantity,
+    technology: fields[4]!,
+    unit: fields[3]!,
+  };
+};
+
 const CDF_SINFAT_CONFIG: CdfParseConfig = {
   issueDatePatterns: [/Declaracao[\s\S]*?(\d{2}\/\d{2}\/\d{4})/i],
   mtrDigitRange: { max: 10, min: 9 },
@@ -191,6 +256,7 @@ const CDF_SINFAT_CONFIG: CdfParseConfig = {
   recoverGeneratorAddress: (blocks) =>
     recoverWrappedGeneratorAddress(blocks) ??
     recoverBlankGeneratorStreet(blocks),
+  recoverWasteEntry: recoverSplitWasteEntry,
   wasteTable: {
     anchorColumn: 'waste',
     // eslint-disable-next-line sonarjs/slow-regex

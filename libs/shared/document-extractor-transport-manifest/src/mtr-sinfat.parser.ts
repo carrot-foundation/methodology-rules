@@ -130,10 +130,12 @@ const SINFAT_WASTE_CODE_PATTERN = /\b(\d{6})\b[\s.,\-–]*([\s\S]+)/;
 const SINFAT_WASTE_ITEM_PATTERN = /\d+\.\s+(\d{6})\s+(.+)/g;
 
 const RECEIPT_REMARKS_PATTERN = /^Observa..o\s+do\s+Recebimento/i;
+const INTERNAL_ID_PATTERN =
+  /^(?:ID Interno|Identificacao Interna) do (?:Gerador|Destinador)\b/i;
 
 type TextBlock = TextExtractionResult['blocks'][number];
 
-const findReceiptRemarksTop = (
+const findWasteTableEnd = (
   blocks: readonly TextBlock[],
   headerTop: number,
 ): number | undefined =>
@@ -142,7 +144,13 @@ const findReceiptRemarksTop = (
       block.blockType === 'LINE' &&
       block.boundingBox !== undefined &&
       block.boundingBox.top > headerTop &&
-      RECEIPT_REMARKS_PATTERN.test(block.text ?? ''),
+      (RECEIPT_REMARKS_PATTERN.test(block.text ?? '') ||
+        INTERNAL_ID_PATTERN.test(
+          stripAccents(block.text ?? '')
+            .trim()
+            .replaceAll(/\s+/g, ' ')
+            .replace(/^\d+ /, ''),
+        )),
   )?.boundingBox!.top;
 
 // SINFAT prints five decimals, so a dot before the last five digits is a misread decimal comma.
@@ -282,7 +290,7 @@ export class MtrSinfatParser implements DocumentParser<MtrExtractedData> {
       splitSpanningLines: true,
       yRange: {
         max:
-          (findReceiptRemarksTop(blocks, detected.headerTop) ??
+          (findWasteTableEnd(blocks, detected.headerTop) ??
             Number.POSITIVE_INFINITY) - 0.001,
         min: detected.headerTop + 0.01,
       },
