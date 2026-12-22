@@ -259,6 +259,7 @@ export const validateCdfExtractedData = (
     eventWasteDescription,
     eventData.weighingEvents,
     {
+      allowBatchTotal: true,
       confidence: extractedData.wasteEntries?.confidence ?? null,
       notExtractedReason: REVIEW_REASONS.FIELD_NOT_EXTRACTED({
         field: 'waste quantity',

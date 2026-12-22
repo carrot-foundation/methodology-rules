@@ -304,7 +304,10 @@ export const compareWasteQuantity = (
   eventCode: string | undefined,
   eventDescription: string | undefined,
   weighingEvents: Pick<BoldDocumentEvent, 'value'>[],
-  options: WeightReasonOptions & { confidence?: ExtractionConfidence | null },
+  options: WeightReasonOptions & {
+    allowBatchTotal?: boolean;
+    confidence?: ExtractionConfidence | null;
+  },
 ): ComparisonOutput<null | WasteQuantityComparison> => {
   const weighingValue = getWeighingValueKg(weighingEvents);
 
@@ -355,8 +358,18 @@ export const compareWasteQuantity = (
     };
   }
 
-  // Strategy 2: fallback to total weight
-  const { hasValidQuantity, totalKg } = computeCdfTotalKg(entries);
+  // Only a CDF can pool rows. An MTR fallback needs one row with the event code.
+  const canUseTotal =
+    options.allowBatchTotal === true ||
+    (entries.length === 1 &&
+      entries.every(
+        (entry) =>
+          matchWasteTypeEntry(entry, trimmedEventCode, undefined)
+            .isCodeMatch === true,
+      ));
+  const { hasValidQuantity, totalKg } = computeCdfTotalKg(
+    canUseTotal ? entries : [],
+  );
   const extractedKg = hasValidQuantity ? totalKg : undefined;
   const isMatch =
     extractedKg !== undefined && weighingValue !== undefined

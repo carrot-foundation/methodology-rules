@@ -41,6 +41,11 @@ const onQuantityFarBelow = ({
   description: `Weighing ${weighingWeight} kg far below extracted ${extractedQuantityKg} kg`,
 });
 
+const batchOptions = {
+  allowBatchTotal: true,
+  onMismatch: onQuantityMismatch,
+};
+
 const quantityOptions = {
   onFarBelow: onQuantityFarBelow,
   onMismatch: onQuantityMismatch,
@@ -251,7 +256,16 @@ describe('cross-validation waste comparators', () => {
             unit: 't',
           },
         ],
+        options: quantityOptions,
         source: 'matched-entry',
+      },
+      {
+        code: '01 01 01',
+        entries: [
+          { code: '010101', description: 'Metal', quantity: 0.0163, unit: 't' },
+        ],
+        options: quantityOptions,
+        source: 'total-weight',
       },
       {
         code: '02 02 02',
@@ -269,24 +283,25 @@ describe('cross-validation waste comparators', () => {
             unit: 't',
           },
         ],
+        options: batchOptions,
         source: 'total-weight',
       },
     ])(
       'accepts the exact tolerance after tonne conversion ($source)',
-      ({ code, entries, source }) => {
+      ({ code, entries, options, source }) => {
         const match = compareWasteQuantity(
           entries,
           code,
           'Papel',
           [{ value: 16.31 }],
-          quantityOptions,
+          options,
         );
         const above = compareWasteQuantity(
           entries,
           code,
           'Papel',
           [{ value: 16.311 }],
-          quantityOptions,
+          options,
         );
 
         expect(match.debug).toMatchObject({
@@ -586,7 +601,7 @@ describe('cross-validation waste comparators', () => {
             '01 01 01',
             'Papel',
             [{ value: 200 }],
-            { onMismatch: onQuantityMismatch },
+            batchOptions,
           );
 
           expect(result.debug?.isMatch).toBe(true);
@@ -607,9 +622,7 @@ describe('cross-validation waste comparators', () => {
       });
 
       it('should apply the lower bound to the total-weight fallback', () => {
-        const result = run(10, [
-          { description: 'Plastico', quantity: 1000, unit: 'kg' },
-        ]);
+        const result = run(10, [{ ...manifestEntry, description: 'Plastico' }]);
 
         expect(result.debug?.source).toBe('total-weight');
         expect(result.validation[0]?.reviewReason?.code).toBe(
@@ -624,7 +637,34 @@ describe('cross-validation waste comparators', () => {
       });
     });
 
-    describe('total-weight fallback strategy', () => {
+    it.each(
+      [
+        [{ code: '020202', description: 'Metal', quantity: 500 }],
+        [{ description: 'Metal', quantity: 500 }],
+        [
+          { code: '010101', description: 'Metal', quantity: 200 },
+          { code: '010101', description: 'Vidro', quantity: 300 },
+        ],
+      ].map((entries) => ({ entries })),
+    )(
+      'should review an unrelated or ambiguous MTR total ($entries)',
+      ({ entries }) => {
+        const result = compareWasteQuantity(
+          entries,
+          '01 01 01',
+          'Papel',
+          [{ value: 500 }],
+          { ...quantityOptions, notExtractedReason },
+        );
+
+        expect(result.debug).toMatchObject({ extracted: null, isMatch: null });
+        expect(result.validation).toEqual([
+          { reviewReason: notExtractedReason },
+        ]);
+      },
+    );
+
+    describe('CDF batch totals', () => {
       it('should fall back to total weight when no entry matches by waste type', () => {
         const entries: WasteTypeEntryData[] = [
           { description: 'Plastico', quantity: 500, unit: 'kg' },
@@ -636,7 +676,7 @@ describe('cross-validation waste comparators', () => {
           '01 01 01',
           'Papel',
           [{ value: 700 }],
-          quantityOptions,
+          batchOptions,
         );
 
         expect(result.debug?.source).toBe('total-weight');
@@ -655,7 +695,7 @@ describe('cross-validation waste comparators', () => {
           '01 01 01',
           'Papel',
           [{ value: 500 }],
-          quantityOptions,
+          batchOptions,
         );
 
         expect(result.debug?.source).toBe('total-weight');
@@ -677,7 +717,7 @@ describe('cross-validation waste comparators', () => {
           '01 01 01',
           'Papel',
           [{ value: 400 }],
-          quantityOptions,
+          batchOptions,
         );
 
         expect(result.debug?.source).toBe('total-weight');
@@ -696,7 +736,7 @@ describe('cross-validation waste comparators', () => {
           '01 01 01',
           'Papel',
           [{ value: 100 }],
-          { ...quantityOptions, notExtractedReason },
+          { ...batchOptions, notExtractedReason },
         );
 
         expect(result.debug?.source).toBe('total-weight');
@@ -716,7 +756,7 @@ describe('cross-validation waste comparators', () => {
           '99 99 99',
           'No match',
           [{ value: 1400 }],
-          quantityOptions,
+          batchOptions,
         );
 
         expect(result.debug?.source).toBe('total-weight');
@@ -862,7 +902,7 @@ describe('cross-validation waste comparators', () => {
           '99 99 99',
           'No match',
           [{ value: 39.2 }],
-          quantityOptions,
+          batchOptions,
         );
 
         expect(result.debug?.source).toBe('total-weight');
