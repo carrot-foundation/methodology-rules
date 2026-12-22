@@ -203,6 +203,24 @@ describe('CdfSinfatParser', () => {
     const name = 'Razão Social: UNIDADE MODELO - EMPRESA EXEMPLO DE';
     const nameTail = 'SANEAMENTO S.A.';
 
+    it('should preserve a full street on the line after its label', () => {
+      const { data } = parser.parse(
+        withGeneratorLines([
+          name,
+          taxId,
+          'Endereço:',
+          'Rua Exemplo, 42',
+          city,
+          state,
+        ]),
+      );
+
+      expect(data.generator?.address).toMatchObject({
+        confidence: 'high',
+        parsed: 'Rua Exemplo, 42',
+      });
+    });
+
     const numericStreet = 'Endereço: Rua Exemplo, 42 Complemento: Via Interna';
 
     it.each([

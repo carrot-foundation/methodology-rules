@@ -28,7 +28,7 @@ const SIGNATURE_PATTERNS = [
 const LINE_CONTINUATION =
   /^(?!(?:Bairro|CEP|CNPJ|Complemento|CPF|Endereco|Identificacao|Municipio|UF)\b)[a-z][^:]*$/i;
 const NUMBERED_STREET_SUFFIX =
-  /\s(?:Complemento: ?)?(?:Complemento|Extensao|Ramal|(?:Via|Rua|Estrada) Interna):?$/i;
+  /\s(?:Complemento: )?(?:Complemento|Extensao|Ramal|(?:Via|Rua|Estrada) Interna):?$/i;
 const GENERATOR_TAX_ID_LABEL = /(?:^|\s)CPF\/CNPJ\s*:\s*\d/i;
 
 const GENERATOR_HEADING = /^Identificacao do Gerador$/i;
@@ -81,7 +81,9 @@ const recoverWrappedGeneratorAddress: NonNullable<
     if (index === 0 && /^\d{1,4}$/.test(line.text)) {
       const suffix = NUMBERED_STREET_SUFFIX.exec(street);
 
-      return suffix && LINE_CONTINUATION.test(street.slice(0, suffix.index));
+      return (
+        suffix !== null && LINE_CONTINUATION.test(street.slice(0, suffix.index))
+      );
     }
 
     return (
@@ -190,7 +192,7 @@ const CDF_SINFAT_CONFIG: CdfParseConfig = {
 
     generatorAddress:
       // eslint-disable-next-line sonarjs/slow-regex
-      /Endereco\s*:[^\S\r\n]*(\S.*?)\s+Municipio\s*:\s*(\S.+?)\s+UF\s*:\s*(\w{2})/i,
+      /Endereco\s*:\s*(?!MTR|\d\S*\s+Municipio)(\S.*?)\s+Municipio\s*:\s*(\S.+?)\s+UF\s*:\s*(\w{2})/i,
     // eslint-disable-next-line sonarjs/slow-regex
     generatorName: /Razao\s*Social\s*:\s*(.+?)\s+CPF\/CNPJ/is,
     generatorTaxId:
