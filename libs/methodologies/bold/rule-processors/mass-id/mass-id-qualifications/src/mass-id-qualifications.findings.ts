@@ -6,6 +6,7 @@ import {
 import {
   crossValidationEvidence,
   defineRuleFindings,
+  type FindingMeta,
 } from '@carrot-fndn/shared/rule/result';
 
 import { RESULT_COMMENTS } from './mass-id-qualifications.constants';
@@ -15,6 +16,14 @@ import {
   type WasteTypeEvidence,
 } from './mass-id-qualifications.helpers';
 import { ruleDefinition } from './mass-id-qualifications.rule-definition';
+
+const CANCELLED_MASS_ID_FINDING: FindingMeta = {
+  category: 'INVALID_DATA',
+  defaultOwner: 'INTEGRATOR',
+  description: 'O MassID está cancelado.',
+  guidance: 'Use um MassID válido para a auditoria.',
+  title: 'MassID cancelado',
+};
 
 export const MASS_ID_QUALIFICATIONS_FINDINGS = defineRuleFindings(
   ruleDefinition.slug,
@@ -47,6 +56,7 @@ export const MASS_ID_QUALIFICATIONS_FINDINGS = defineRuleFindings(
         'Nenhuma ação do integrador é necessária: a Carrot investiga a falha e reexecuta a auditoria.',
       title: 'Falha ao validar as qualificações da massa',
     },
+    'FAILED.CANCELLED_MASS_ID': CANCELLED_MASS_ID_FINDING,
     'FAILED.INVALID_CATEGORY': {
       category: 'INVALID_DATA',
       defaultOwner: 'INTEGRATOR',

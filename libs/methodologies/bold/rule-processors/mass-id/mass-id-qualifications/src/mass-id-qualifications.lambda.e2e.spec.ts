@@ -1,5 +1,4 @@
 import { toDocumentKey } from '@carrot-fndn/shared/helpers';
-import { BoldStubsBuilder } from '@carrot-fndn/shared/methodologies/bold/testing';
 import { type RuleOutput } from '@carrot-fndn/shared/rule/types';
 import {
   prepareEnvironmentTestE2E,
@@ -10,21 +9,24 @@ import {
 import { faker } from '@faker-js/faker';
 
 import { massIDQualificationsLambda } from './mass-id-qualifications.lambda';
-import { massIDQualificationsTestCases } from './mass-id-qualifications.test-cases';
+import {
+  cancelledMassIDAuditDocument,
+  massIDQualificationsTestCases,
+} from './mass-id-qualifications.test-cases';
 
 describe('MassIDQualificationsLambda E2E', () => {
   const documentKeyPrefix = faker.string.uuid();
 
-  const massID = new BoldStubsBuilder()
-    .createMassIDDocuments()
-    .createMassIDAuditDocuments()
-    .build();
-
   it.each(massIDQualificationsTestCases)(
     'should return $resultStatus when $scenario',
-    async ({ massIDDocument, resultStatus }) => {
+    async ({
+      expectedFindingCodes,
+      massIDDocument,
+      resultComment,
+      resultStatus,
+    }) => {
       prepareEnvironmentTestE2E(
-        [massIDDocument, massID.massIDAuditDocument].map((document) => ({
+        [massIDDocument, cancelledMassIDAuditDocument].map((document) => ({
           document,
           documentKey: toDocumentKey({
             documentId: document.id,
@@ -35,6 +37,7 @@ describe('MassIDQualificationsLambda E2E', () => {
 
       const response = (await massIDQualificationsLambda(
         stubRuleInput({
+          documentId: cancelledMassIDAuditDocument.id,
           documentKeyPrefix,
           parentDocumentId: massIDDocument.id,
         }),
@@ -42,7 +45,15 @@ describe('MassIDQualificationsLambda E2E', () => {
         () => stubRuleResponse(),
       )) as RuleOutput;
 
-      expect(response.resultStatus).toBe(resultStatus);
+      const findings = expectedFindingCodes?.map((code) =>
+        expect.objectContaining({ code }),
+      );
+
+      expect(response).toMatchObject({
+        resultComment,
+        resultStatus,
+        ...(findings && { resultContent: { findings } }),
+      });
     },
   );
 });

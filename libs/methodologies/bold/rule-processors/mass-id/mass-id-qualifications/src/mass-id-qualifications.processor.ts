@@ -13,8 +13,11 @@ import {
   MassIDOrganicSubtype,
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import { getWasteSubtypeClassificationEvidence } from '@carrot-fndn/shared/methodologies/bold/utils';
-import { joinRenderedFindings } from '@carrot-fndn/shared/rule/result';
-import { MeasurementUnit } from '@carrot-fndn/shared/types';
+import {
+  joinRenderedFindings,
+  type RenderedRuleFinding,
+} from '@carrot-fndn/shared/rule/result';
+import { DocumentStatus, MeasurementUnit } from '@carrot-fndn/shared/types';
 
 import { RESULT_COMMENTS } from './mass-id-qualifications.constants';
 import { MASS_ID_QUALIFICATIONS_FINDINGS } from './mass-id-qualifications.findings';
@@ -30,10 +33,20 @@ export class MassIDQualificationsProcessor extends ParentDocumentRuleProcessor<B
   protected override evaluateResult(
     document: BoldDocument,
   ): EvaluateResultOutput | Promise<EvaluateResultOutput> {
-    const validationResult = this.validateRequiredFields(document);
+    const isCancelled = document.status === DocumentStatus.CANCELLED;
+    const cancelledFinding = MASS_ID_QUALIFICATIONS_FINDINGS.render(
+      'FAILED.CANCELLED_MASS_ID',
+    );
+    const requiredFieldFailure = this.getRequiredFieldFailure(document);
 
-    if (validationResult) {
-      return validationResult;
+    if (requiredFieldFailure) {
+      return {
+        ...joinRenderedFindings([
+          requiredFieldFailure,
+          ...(isCancelled ? [cancelledFinding] : []),
+        ]),
+        resultStatus: 'FAILED',
+      };
     }
 
     const isValidType = document.type === ORGANIC.valueOf();
@@ -73,6 +86,10 @@ export class MassIDQualificationsProcessor extends ParentDocumentRuleProcessor<B
           document.subtype,
         ),
         isValid: isValidSubtype,
+      },
+      {
+        failure: cancelledFinding,
+        isValid: !isCancelled,
       },
     ];
 
@@ -122,35 +139,29 @@ export class MassIDQualificationsProcessor extends ParentDocumentRuleProcessor<B
     return document;
   }
 
+  private getRequiredFieldFailure(
+    document: BoldDocument,
+  ): RenderedRuleFinding | undefined {
+    if (isNil(document.type)) {
+      return MASS_ID_QUALIFICATIONS_FINDINGS.render(
+        'ERROR.DOCUMENT_TYPE_NOT_FOUND',
+      );
+    }
+
+    if (isNil(document.subtype)) {
+      return MASS_ID_QUALIFICATIONS_FINDINGS.render(
+        'ERROR.DOCUMENT_SUBTYPE_NOT_FOUND',
+      );
+    }
+
+    return undefined;
+  }
+
   private isValidSubtype(subtype: string | undefined): boolean {
     if (!subtype) {
       return false;
     }
 
     return ALLOWED_SUBTYPES.includes(subtype);
-  }
-
-  private validateRequiredFields(
-    document: BoldDocument,
-  ): EvaluateResultOutput | undefined {
-    if (isNil(document.type)) {
-      return {
-        ...MASS_ID_QUALIFICATIONS_FINDINGS.result(
-          'ERROR.DOCUMENT_TYPE_NOT_FOUND',
-        ),
-        resultStatus: 'FAILED',
-      };
-    }
-
-    if (isNil(document.subtype)) {
-      return {
-        ...MASS_ID_QUALIFICATIONS_FINDINGS.result(
-          'ERROR.DOCUMENT_SUBTYPE_NOT_FOUND',
-        ),
-        resultStatus: 'FAILED',
-      };
-    }
-
-    return undefined;
   }
 }
