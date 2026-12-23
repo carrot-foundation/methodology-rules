@@ -17,8 +17,12 @@ import { getWasteTypeEvidence } from './mass-id-qualifications.helpers';
 
 const massIDStubs = new BoldStubsBuilder()
   .createMassIDDocuments({ partialDocument: { status: DocumentStatus.OPEN } })
-  .createMassIDAuditDocuments()
+  .createMassIDAuditDocuments({
+    partialDocument: { status: DocumentStatus.CANCELLED },
+  })
   .build();
+export const cancelledMassIDAuditDocument = massIDStubs.massIDAuditDocument;
+
 const processorErrors = new MassIDQualificationsProcessorErrors();
 
 const localWasteClassificationId = getEventAttributeValue(
@@ -38,7 +42,7 @@ const typeEvidence = (type: string) =>
   getWasteTypeEvidence({ localWasteClassificationId, type });
 
 interface MassIDQualificationsTestCase extends RuleTestCase {
-  expectedFindingCode?: string;
+  expectedFindingCodes?: string[];
   massIDDocument: BoldDocument;
   resultContent?: AnyObject;
 }
@@ -62,7 +66,7 @@ export const massIDQualificationsTestCases: MassIDQualificationsTestCase[] = [
     scenario: 'The otherwise eligible parent is closed',
   },
   {
-    expectedFindingCode: 'mass-id-qualifications.FAILED.CANCELLED_MASS_ID',
+    expectedFindingCodes: ['mass-id-qualifications.FAILED.CANCELLED_MASS_ID'],
     massIDDocument: {
       ...massIDStubs.massIDDocument,
       status: DocumentStatus.CANCELLED,
@@ -70,6 +74,23 @@ export const massIDQualificationsTestCases: MassIDQualificationsTestCase[] = [
     resultComment: RESULT_COMMENTS.failed.CANCELLED_MASS_ID,
     resultStatus: 'FAILED',
     scenario: 'The otherwise eligible parent is cancelled',
+  },
+  {
+    expectedFindingCodes: [
+      'mass-id-qualifications.ERROR.DOCUMENT_SUBTYPE_NOT_FOUND',
+      'mass-id-qualifications.FAILED.CANCELLED_MASS_ID',
+    ],
+    massIDDocument: {
+      ...massIDStubs.massIDDocument,
+      status: DocumentStatus.CANCELLED,
+      subtype: undefined,
+    },
+    resultComment: [
+      processorErrors.ERROR_MESSAGE.DOCUMENT_SUBTYPE_NOT_FOUND,
+      RESULT_COMMENTS.failed.CANCELLED_MASS_ID,
+    ].join(' '),
+    resultStatus: 'FAILED',
+    scenario: 'The cancelled parent is missing its subtype',
   },
   {
     massIDDocument: {

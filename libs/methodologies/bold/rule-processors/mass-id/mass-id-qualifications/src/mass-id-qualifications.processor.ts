@@ -30,10 +30,20 @@ export class MassIDQualificationsProcessor extends ParentDocumentRuleProcessor<B
   protected override evaluateResult(
     document: BoldDocument,
   ): EvaluateResultOutput | Promise<EvaluateResultOutput> {
-    const validationResult = this.validateRequiredFields(document);
+    const isCancelled = document.status === DocumentStatus.CANCELLED;
+    const cancelledFinding = MASS_ID_QUALIFICATIONS_FINDINGS.render(
+      'FAILED.CANCELLED_MASS_ID',
+    );
+    const requiredFieldFailure = this.getRequiredFieldFailure(document);
 
-    if (validationResult) {
-      return validationResult;
+    if (requiredFieldFailure) {
+      return {
+        ...joinRenderedFindings([
+          requiredFieldFailure,
+          ...(isCancelled ? [cancelledFinding] : []),
+        ]),
+        resultStatus: 'FAILED',
+      };
     }
 
     const isValidType = document.type === ORGANIC.valueOf();
@@ -75,10 +85,8 @@ export class MassIDQualificationsProcessor extends ParentDocumentRuleProcessor<B
         isValid: isValidSubtype,
       },
       {
-        failure: MASS_ID_QUALIFICATIONS_FINDINGS.render(
-          'FAILED.CANCELLED_MASS_ID',
-        ),
-        isValid: document.status !== DocumentStatus.CANCELLED,
+        failure: cancelledFinding,
+        isValid: !isCancelled,
       },
     ];
 
@@ -136,25 +144,17 @@ export class MassIDQualificationsProcessor extends ParentDocumentRuleProcessor<B
     return ALLOWED_SUBTYPES.includes(subtype);
   }
 
-  private validateRequiredFields(
-    document: BoldDocument,
-  ): EvaluateResultOutput | undefined {
+  private getRequiredFieldFailure(document: BoldDocument) {
     if (isNil(document.type)) {
-      return {
-        ...MASS_ID_QUALIFICATIONS_FINDINGS.result(
-          'ERROR.DOCUMENT_TYPE_NOT_FOUND',
-        ),
-        resultStatus: 'FAILED',
-      };
+      return MASS_ID_QUALIFICATIONS_FINDINGS.render(
+        'ERROR.DOCUMENT_TYPE_NOT_FOUND',
+      );
     }
 
     if (isNil(document.subtype)) {
-      return {
-        ...MASS_ID_QUALIFICATIONS_FINDINGS.result(
-          'ERROR.DOCUMENT_SUBTYPE_NOT_FOUND',
-        ),
-        resultStatus: 'FAILED',
-      };
+      return MASS_ID_QUALIFICATIONS_FINDINGS.render(
+        'ERROR.DOCUMENT_SUBTYPE_NOT_FOUND',
+      );
     }
 
     return undefined;

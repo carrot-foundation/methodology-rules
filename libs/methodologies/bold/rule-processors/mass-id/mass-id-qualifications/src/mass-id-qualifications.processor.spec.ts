@@ -50,7 +50,7 @@ describe('MassIDQualificationsProcessor', () => {
   it.each(massIDQualificationsTestCases)(
     'should return $resultStatus when $scenario',
     async ({
-      expectedFindingCode,
+      expectedFindingCodes,
       massIDDocument,
       resultComment,
       resultContent,
@@ -75,11 +75,14 @@ describe('MassIDQualificationsProcessor', () => {
         expectRuleFindings(ruleOutput, MASS_ID_QUALIFICATIONS_FINDINGS),
       ).toEqual(expectedRuleOutput);
 
-      if (expectedFindingCode) {
-        expect(ruleOutput.resultContent?.['findings']).toEqual([
-          expect.objectContaining({ code: expectedFindingCode }),
-        ]);
-      }
+      const findings = expectedFindingCodes?.map((code) =>
+        expect.objectContaining({ code }),
+      );
+
+      expect(ruleOutput).toMatchObject({
+        resultStatus,
+        ...(findings && { resultContent: { findings } }),
+      });
     },
   );
 
