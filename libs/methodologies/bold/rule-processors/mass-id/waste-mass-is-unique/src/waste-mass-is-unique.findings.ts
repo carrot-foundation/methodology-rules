@@ -54,6 +54,15 @@ export const WASTE_MASS_IS_UNIQUE_FINDINGS = defineRuleFindings(
       guidance: 'Envie o evento de ator "Recycler" da massa.',
       title: 'Reciclador não identificado',
     },
+    'ERROR.MISSING_VEHICLE_DESCRIPTION': {
+      category: 'MISSING_DATA',
+      defaultOwner: 'INTEGRATOR',
+      description:
+        'A unicidade da massa não pôde ser verificada porque o meio de transporte foi informado como "Others" sem descrição.',
+      guidance:
+        'Informe a descrição do meio de transporte no evento "Pick-up".',
+      title: 'Descrição do meio de transporte ausente',
+    },
     'ERROR.MISSING_VEHICLE_LICENSE_PLATE': {
       category: 'MISSING_DATA',
       defaultOwner: 'TO_CONFIRM',
@@ -80,6 +89,15 @@ export const WASTE_MASS_IS_UNIQUE_FINDINGS = defineRuleFindings(
         'Confira se a massa foi enviada mais de uma vez e cancele as duplicatas.',
       reportSection: 'DUPLICATE_CANCELLATION',
       title: 'Possível massa duplicada',
+    },
+    'REVIEW_REQUIRED.AMBIGUOUS_PLATE_EXEMPT_MATCH': {
+      category: 'DUPLICATE_OR_CONFLICT',
+      defaultOwner: 'CARROT',
+      description:
+        'Foram encontrados MassIDs ativos com os mesmos dados de coleta, entrega, participantes e massa em uma busca sem placa.',
+      guidance:
+        'Compare os registros de origem para confirmar se os MassIDs se referem à mesma ocorrência.',
+      title: 'Possível duplicidade em transporte dispensado de placa',
     },
   },
 );
