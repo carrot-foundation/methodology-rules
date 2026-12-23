@@ -704,11 +704,7 @@ const streetNameOf = (address: string): StreetNameSegment => {
   const leadingTypes = STREET_TYPES_FOR_NAME.has(firstWord) ? 1 : 0;
   const nextSegment = next.trimStart();
   const rawSeparateNumber = /^\d+/.exec(
-    nextSegment.replaceAll(
-      NUMBER_LABEL_PATTERN,
-      (label: string, _spelledOut: string | undefined, offset: number) =>
-        offset === 0 ? '' : label,
-    ),
+    nextSegment.replaceAll(NUMBER_LABEL_PATTERN, ''),
   )?.[0];
   const separateNumber =
     rawSeparateNumber === undefined
