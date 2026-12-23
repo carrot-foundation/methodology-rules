@@ -13,7 +13,10 @@ import {
   MassIDOrganicSubtype,
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import { getWasteSubtypeClassificationEvidence } from '@carrot-fndn/shared/methodologies/bold/utils';
-import { joinRenderedFindings } from '@carrot-fndn/shared/rule/result';
+import {
+  joinRenderedFindings,
+  type RenderedRuleFinding,
+} from '@carrot-fndn/shared/rule/result';
 import { DocumentStatus, MeasurementUnit } from '@carrot-fndn/shared/types';
 
 import { RESULT_COMMENTS } from './mass-id-qualifications.constants';
@@ -136,15 +139,9 @@ export class MassIDQualificationsProcessor extends ParentDocumentRuleProcessor<B
     return document;
   }
 
-  private isValidSubtype(subtype: string | undefined): boolean {
-    if (!subtype) {
-      return false;
-    }
-
-    return ALLOWED_SUBTYPES.includes(subtype);
-  }
-
-  private getRequiredFieldFailure(document: BoldDocument) {
+  private getRequiredFieldFailure(
+    document: BoldDocument,
+  ): RenderedRuleFinding | undefined {
     if (isNil(document.type)) {
       return MASS_ID_QUALIFICATIONS_FINDINGS.render(
         'ERROR.DOCUMENT_TYPE_NOT_FOUND',
@@ -158,5 +155,13 @@ export class MassIDQualificationsProcessor extends ParentDocumentRuleProcessor<B
     }
 
     return undefined;
+  }
+
+  private isValidSubtype(subtype: string | undefined): boolean {
+    if (!subtype) {
+      return false;
+    }
+
+    return ALLOWED_SUBTYPES.includes(subtype);
   }
 }

@@ -21,6 +21,7 @@ const massIDStubs = new BoldStubsBuilder()
     partialDocument: { status: DocumentStatus.CANCELLED },
   })
   .build();
+
 export const cancelledMassIDAuditDocument = massIDStubs.massIDAuditDocument;
 
 const processorErrors = new MassIDQualificationsProcessorErrors();
