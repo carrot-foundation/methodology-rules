@@ -14,7 +14,7 @@ import {
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import { getWasteSubtypeClassificationEvidence } from '@carrot-fndn/shared/methodologies/bold/utils';
 import { joinRenderedFindings } from '@carrot-fndn/shared/rule/result';
-import { MeasurementUnit } from '@carrot-fndn/shared/types';
+import { DocumentStatus, MeasurementUnit } from '@carrot-fndn/shared/types';
 
 import { RESULT_COMMENTS } from './mass-id-qualifications.constants';
 import { MASS_ID_QUALIFICATIONS_FINDINGS } from './mass-id-qualifications.findings';
@@ -73,6 +73,12 @@ export class MassIDQualificationsProcessor extends ParentDocumentRuleProcessor<B
           document.subtype,
         ),
         isValid: isValidSubtype,
+      },
+      {
+        failure: MASS_ID_QUALIFICATIONS_FINDINGS.render(
+          'FAILED.CANCELLED_MASS_ID',
+        ),
+        isValid: document.status !== DocumentStatus.CANCELLED,
       },
     ];
 

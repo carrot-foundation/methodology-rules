@@ -7,6 +7,7 @@ import {
   stubRuleInput,
   stubRuleResponse,
 } from '@carrot-fndn/shared/testing';
+import { DocumentStatus } from '@carrot-fndn/shared/types';
 import { faker } from '@faker-js/faker';
 
 import { massIDQualificationsLambda } from './mass-id-qualifications.lambda';
@@ -17,12 +18,19 @@ describe('MassIDQualificationsLambda E2E', () => {
 
   const massID = new BoldStubsBuilder()
     .createMassIDDocuments()
-    .createMassIDAuditDocuments()
+    .createMassIDAuditDocuments({
+      partialDocument: { status: DocumentStatus.CANCELLED },
+    })
     .build();
 
   it.each(massIDQualificationsTestCases)(
     'should return $resultStatus when $scenario',
-    async ({ massIDDocument, resultStatus }) => {
+    async ({
+      expectedFindingCode,
+      massIDDocument,
+      resultComment,
+      resultStatus,
+    }) => {
       prepareEnvironmentTestE2E(
         [massIDDocument, massID.massIDAuditDocument].map((document) => ({
           document,
@@ -43,6 +51,13 @@ describe('MassIDQualificationsLambda E2E', () => {
       )) as RuleOutput;
 
       expect(response.resultStatus).toBe(resultStatus);
+      expect(response.resultComment).toBe(resultComment);
+
+      if (expectedFindingCode) {
+        expect(response.resultContent?.['findings']).toEqual([
+          expect.objectContaining({ code: expectedFindingCode }),
+        ]);
+      }
     },
   );
 });

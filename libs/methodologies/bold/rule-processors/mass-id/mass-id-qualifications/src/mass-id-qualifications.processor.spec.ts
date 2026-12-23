@@ -1,5 +1,3 @@
-import type { BoldDocument } from '@carrot-fndn/shared/methodologies/bold/types';
-
 import { loadDocument } from '@carrot-fndn/shared/methodologies/bold/io-helpers';
 import {
   BoldStubsBuilder,
@@ -11,12 +9,9 @@ import {
   BoldDocumentEventName,
   MassIDOrganicSubtype,
 } from '@carrot-fndn/shared/methodologies/bold/types';
-import {
-  type RuleOutput,
-  type RuleOutputStatus,
-} from '@carrot-fndn/shared/rule/types';
+import { type RuleOutput } from '@carrot-fndn/shared/rule/types';
 import { stubEnumValue, stubRuleInput } from '@carrot-fndn/shared/testing';
-import { type AnyObject } from '@carrot-fndn/shared/types';
+import { DocumentStatus } from '@carrot-fndn/shared/types';
 
 import { MASS_ID_QUALIFICATIONS_FINDINGS } from './mass-id-qualifications.findings';
 import { MassIDQualificationsProcessor } from './mass-id-qualifications.processor';
@@ -55,15 +50,11 @@ describe('MassIDQualificationsProcessor', () => {
   it.each(massIDQualificationsTestCases)(
     'should return $resultStatus when $scenario',
     async ({
+      expectedFindingCode,
       massIDDocument,
       resultComment,
       resultContent,
       resultStatus,
-    }: {
-      massIDDocument: BoldDocument;
-      resultComment: string;
-      resultContent?: AnyObject;
-      resultStatus: RuleOutputStatus;
     }) => {
       const ruleInput = stubRuleInput();
 
@@ -83,6 +74,12 @@ describe('MassIDQualificationsProcessor', () => {
       expect(
         expectRuleFindings(ruleOutput, MASS_ID_QUALIFICATIONS_FINDINGS),
       ).toEqual(expectedRuleOutput);
+
+      if (expectedFindingCode) {
+        expect(ruleOutput.resultContent?.['findings']).toEqual([
+          expect.objectContaining({ code: expectedFindingCode }),
+        ]);
+      }
     },
   );
 
@@ -241,6 +238,7 @@ describe('MassIDQualificationsProcessor', () => {
 
     documentLoaderService.mockResolvedValueOnce({
       ...massIDDocument,
+      status: DocumentStatus.OPEN,
       subtype: 'INVALID_SUBTYPE',
       type: 'INVALID_TYPE',
     });

@@ -47,6 +47,13 @@ export const MASS_ID_QUALIFICATIONS_FINDINGS = defineRuleFindings(
         'Nenhuma ação do integrador é necessária: a Carrot investiga a falha e reexecuta a auditoria.',
       title: 'Falha ao validar as qualificações da massa',
     },
+    'FAILED.CANCELLED_MASS_ID': {
+      category: 'INVALID_DATA',
+      defaultOwner: 'INTEGRATOR',
+      description: 'O MassID está cancelado.',
+      guidance: 'Use um MassID válido para a auditoria.',
+      title: 'MassID cancelado',
+    },
     'FAILED.INVALID_CATEGORY': {
       category: 'INVALID_DATA',
       defaultOwner: 'INTEGRATOR',

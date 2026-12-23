@@ -10,6 +10,7 @@ const { ORGANIC } = BoldDocumentType;
 
 export const RESULT_COMMENTS = {
   failed: {
+    CANCELLED_MASS_ID: 'The MassID is cancelled.',
     INVALID_CATEGORY: (category: string): string =>
       `The document category must be "${MASS_ID}", but "${category}" was provided.`,
     INVALID_MEASUREMENT_UNIT: (measurementUnit: string): string =>
