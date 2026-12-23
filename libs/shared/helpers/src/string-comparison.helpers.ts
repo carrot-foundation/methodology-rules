@@ -655,8 +655,8 @@ const normalizeStreetNameTokens = (tokens: string[]): string[] =>
     true,
   );
 
-const INLINE_NUMBER_LABEL_PATTERN =
-  /(?<![\p{L}\p{N}])n(?:[°º.]|o\b)\s*(?=\d)/giu;
+const NUMBER_LABEL_PATTERN =
+  /(?<![\p{L}\p{N}])n(?:[°º.]|o\b|((?:ú|u\u0301?)mero)\b)\s*(?=\d)/giu;
 
 const TRAILING_STATE_PATTERN = /[,\s](?:BR-)?([a-z]{2})$/i;
 
@@ -664,6 +664,7 @@ const streetNameAddressTokens = (
   value: string,
   leadingTypes: number,
   hasLocality: boolean,
+  hasSeparateNumber: boolean,
 ): string[] => {
   const trimmed = value.trimEnd();
   const state = hasLocality ? TRAILING_STATE_PATTERN.exec(trimmed) : null;
@@ -674,11 +675,17 @@ const streetNameAddressTokens = (
     state !== null && isSameCountryState('BR', code, `BR-${code}`);
   const address = hasState ? trimmed.slice(0, state.index) : trimmed;
   const withoutNumberLabels = address.replaceAll(
-    INLINE_NUMBER_LABEL_PATTERN,
-    (label: string, offset: number) =>
-      addressTokens(address.slice(0, offset)).length > leadingTypes
+    NUMBER_LABEL_PATTERN,
+    (label: string, spelledOut: string | undefined, offset: number) => {
+      const beforeLabel = address.slice(0, offset);
+
+      return (spelledOut === undefined ||
+        !hasSeparateNumber ||
+        beforeLabel.includes(',')) &&
+        addressTokens(beforeLabel).length > leadingTypes
         ? ' '
-        : label,
+        : label;
+    },
   );
   const tokens = normalizeStreetNameTokens(
     addressTokens(withoutNumberLabels).slice(leadingTypes),
@@ -695,16 +702,13 @@ const streetNameOf = (address: string): StreetNameSegment => {
   // A leading R. is a type. After the type, R. can be a name initial.
   const firstWord = BRAZILIAN_ADDRESS_ABBREVIATIONS.get(first) ?? first;
   const leadingTypes = STREET_TYPES_FOR_NAME.has(firstWord) ? 1 : 0;
-  const name = streetNameAddressTokens(
-    segment,
-    leadingTypes,
-    segment === address && tokens.some((token) => isNumericToken(token)),
-  );
-  const beforeMarker = beforeKilometerMarker(name);
-  const flat = segment === address && beforeMarker === name;
   const nextSegment = next.trimStart();
   const rawSeparateNumber = /^\d+/.exec(
-    nextSegment.replace(/^n(?:[°º.]|o\b)/i, '').trimStart(),
+    nextSegment.replaceAll(
+      NUMBER_LABEL_PATTERN,
+      (label: string, _spelledOut: string | undefined, offset: number) =>
+        offset === 0 ? '' : label,
+    ),
   )?.[0];
   const separateNumber =
     rawSeparateNumber === undefined
@@ -713,6 +717,14 @@ const streetNameOf = (address: string): StreetNameSegment => {
   const hasSeparateNumber =
     separateNumber !== undefined ||
     nextSegment.search(NO_NUMBER_MARKER_PATTERN) === 0;
+  const name = streetNameAddressTokens(
+    segment,
+    leadingTypes,
+    segment === address && tokens.some((token) => isNumericToken(token)),
+    hasSeparateNumber,
+  );
+  const beforeMarker = beforeKilometerMarker(name);
+  const flat = segment === address && beforeMarker === name;
   const startsWithHighwayCode =
     BRAZILIAN_HIGHWAY_PREFIXES.has(name[0]?.toUpperCase() ?? '') &&
     isNumericToken(name[1] ?? '');
@@ -744,6 +756,7 @@ const streetNameOf = (address: string): StreetNameSegment => {
       address,
       leadingTypes,
       street !== address,
+      hasSeparateNumber,
     )
       .slice(streetTokens.length)
       .join(' '),

@@ -647,6 +647,18 @@ describe('string-comparison.helpers', () => {
         'Rua Zun, 123, Cidade Fictícia',
       ],
       ['Rua Zun nº 123, Cidade Fictícia', 'Rua Zun, 123, Cidade Fictícia'],
+      [
+        'Rua Zunva número 123, Cidade Fictícia, SP',
+        'Rua Zunva, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua Zunva numero 123, Cidade Fictícia, SP',
+        'Rua Zunva, 123, Cidade Fictícia, SP',
+      ],
+      [
+        `Rua Zunva ${'número'.normalize('NFD')} 123, Cidade Fictícia, SP`,
+        'Rua Zunva, 123, Cidade Fictícia, SP',
+      ],
       ['Rua N. 123 Galpão, Cidade Fictícia', 'Rua N., 123, Cidade Fictícia'],
       [
         'Rua Zunva 123 Galpão, Cidade Fictícia',
@@ -697,6 +709,10 @@ describe('string-comparison.helpers', () => {
         'Rua das Zunvanna, 123, Cidade Fictícia, SP',
       ],
       [
+        'Rua Zunvana 123 Cidade Fictícia SP',
+        'Rua Zunvanna, número 123, Cidade Fictícia, SP',
+      ],
+      [
         'Rua Zunva 123 Cidade Fictícia do Vale SP',
         'Rua Zunva, Cidade Fictícia do Vale, SP',
       ],
@@ -707,6 +723,14 @@ describe('string-comparison.helpers', () => {
     });
 
     it.each([
+      [
+        'Rua Setor Número 25, 10, Cidade Fictícia, SP',
+        'Rua Setor 25, 10, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua Setor Número 25, número 10, Cidade Fictícia, SP',
+        'Rua Setor 25, número 10, Cidade Fictícia, SP',
+      ],
       [
         'Rua Zunvana 123 Cidade Fictícia SP',
         'Rua Kepno, 123, Cidade Fictícia, SP',
