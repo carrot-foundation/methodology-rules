@@ -1,5 +1,9 @@
-import type { ReviewReason } from '@carrot-fndn/shared/document-extractor';
+import type { NonEmptyString } from '@carrot-fndn/shared/types';
 
+import {
+  createBlankField,
+  type ReviewReason,
+} from '@carrot-fndn/shared/document-extractor';
 import { isNameMatch } from '@carrot-fndn/shared/helpers';
 
 import type { FieldValidationResult } from './cross-validation.helpers';
@@ -14,6 +18,7 @@ import {
 import {
   compareDateField,
   compareEntity,
+  compareIssueDate,
   compareStringField,
   type DayDifferenceWindow,
 } from './field.comparators';
@@ -194,6 +199,27 @@ const compareContainedCity = ({
       street: 'Rodovia Ficticia BR-999, Km 42',
     }),
   );
+
+const compareBlankStreet = (city: string, state: string) => {
+  const entity = {
+    ...stubMtrEntityWithHighAddress(
+      'Fictional Generator',
+      '11.111.111/0001-11',
+      '',
+      city,
+      state,
+    ),
+    address: createBlankField('' as NonEmptyString),
+  };
+
+  return compareEntity(
+    entity,
+    ['Fictional Generator'],
+    '11.111.111/0001-11',
+    entityReasonsWithAddress,
+    stubEventAddress({ city: 'Vila Inventada', countryState: 'RS' }),
+  );
+};
 
 const hasAddressMismatch = (
   result: ReturnType<typeof compareAddressWithStates>,
@@ -408,6 +434,27 @@ describe('cross-validation field comparators', () => {
         comparedFields: [{ field: 'date', similarity: '1 days' }],
       });
     });
+
+    it.each([
+      { expected: 'fail', extracted: '2024-01-13' },
+      { expected: 'review', extracted: '2024-01-14' },
+      { expected: 'review', extracted: '2024-01-16' },
+      { expected: 'fail', extracted: '2024-01-17' },
+    ])(
+      'should $expected an issue date of $extracted declared as 2024-01-15',
+      ({ expected, extracted }) => {
+        const result = compareIssueDate(
+          highConfidenceDate(extracted),
+          '2024-01-15T12:00:00Z',
+          'BR',
+          undefined,
+        );
+
+        expect(result.validation.map((item) => toOutcome(item))).toEqual([
+          expected,
+        ]);
+      },
+    );
 
     it('should report the local date it compared and the timezone it used', () => {
       const result = compareDateField(
@@ -822,6 +869,7 @@ describe('cross-validation field comparators', () => {
 
     it.each([
       { label: 'blank state', state: '' },
+      { label: 'ambiguous state', state: 'SP/SC' },
       { label: 'stray non-UF token', state: 'Id' },
     ])(
       'should match the address when the document state is unusable ($label) and the event carries one',
@@ -1039,7 +1087,6 @@ describe('cross-validation field comparators', () => {
         },
       );
 
-      // A different state stays in the compared text as written, so it weighs exactly as before.
       it.each([
         {
           eventState: 'Rio Grande do Norte',
@@ -1048,8 +1095,13 @@ describe('cross-validation field comparators', () => {
         },
         {
           eventState: 'SC',
-          expectedMismatch: false,
+          expectedMismatch: true,
           label: 'another state code',
+        },
+        {
+          eventState: 'ZZ',
+          expectedMismatch: false,
+          label: 'an invalid code',
         },
         {
           eventState: 'Estado Inventado',
@@ -1070,6 +1122,29 @@ describe('cross-validation field comparators', () => {
           expect(hasAddressMismatch(result)).toBe(expectedMismatch);
         },
       );
+
+      it('should tolerate a low-confidence UF on an otherwise matching address', () => {
+        const entity = {
+          ...stubMtrEntityWithHighAddress(
+            'Fictional Generator',
+            '11.111.111/0001-11',
+            'Rua ABC, 123',
+            'Sao Paulo',
+            'SC',
+          ),
+          state: { confidence: 'low', parsed: 'SC' } as const,
+        };
+
+        const result = compareEntity(
+          entity,
+          undefined,
+          undefined,
+          entityReasonsWithAddress,
+          stubEventAddress(),
+        );
+
+        expect(result.validation).toEqual([]);
+      });
 
       it('should review a different street even when the states name the same state', () => {
         const result = compareAddressWithStates({
@@ -1192,5 +1267,39 @@ describe('cross-validation field comparators', () => {
 
       expect(addressNotExtracted).toBeDefined();
     });
+  });
+
+  describe('compareEntity with a blank street', () => {
+    it.each([
+      { city: 'Vila Inventada', state: 'RS' },
+      { city: '', state: 'RS' },
+      { city: 'Vila Inventada', state: '' },
+    ])(
+      'should accept the read city "$city" and state "$state"',
+      ({ city, state }) => {
+        expect(compareBlankStreet(city, state).validation).toEqual([]);
+      },
+    );
+
+    it.each([
+      { city: 'Outro Lugar', state: 'RS' },
+      { city: 'Vila Inventada', state: 'SC' },
+    ])(
+      'should review the mismatching city "$city" and state "$state"',
+      ({ city, state }) => {
+        const [result] = compareBlankStreet(city, state).validation;
+
+        expect(result?.reviewReason).toMatchObject({
+          code: 'ADDRESS_MISMATCH',
+          comparedFields: expect.arrayContaining([
+            expect.objectContaining({
+              event: expect.stringMatching(/^Vila Inventada, /),
+              extracted: `${city}, ${state}`,
+              field: 'address',
+            }),
+          ]),
+        });
+      },
+    );
   });
 });

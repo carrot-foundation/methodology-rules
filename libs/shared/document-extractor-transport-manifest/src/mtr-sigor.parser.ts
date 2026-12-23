@@ -28,6 +28,7 @@ import {
   extractHaulerFields,
   extractMtrDates,
   finalizeMtrExtraction,
+  getMtrExtractionConfidence,
   MTR_ADDRESS_PATTERNS,
   MTR_DEFAULT_LABEL_PATTERNS,
   MTR_DEFAULT_PATTERNS,
@@ -353,6 +354,7 @@ const parseWasteRow = (
 
 export class MtrSigorParser implements DocumentParser<MtrExtractedData> {
   readonly documentType = 'transportManifest' as const;
+  readonly getExtractionConfidence = getMtrExtractionConfidence;
   readonly layoutId = 'mtr-sigor' as NonEmptyString;
   readonly textLayerBlankFields = [
     'transportDate',

@@ -166,6 +166,59 @@ CPF/CNPJ: 98.765.432/0001-10`;
       },
     );
 
+    it('should read the hauler CPF', () => {
+      const text = `Manifesto de Transporte de Resíduos
+Fundação Estadual de Proteção Ambiental
+MTR nº 0124048986
+
+Identificação do Gerador
+Razão Social: GERADORA LTDA
+CPF/CNPJ: 12.345.678/0001-90
+
+Identificação do Transportador
+Razão Social: PESSOA TRANSPORTADORA - 12345    CPF/CNPJ: 111.111.111-11
+Endereço: Linha Modelo, n° S/N
+Município: Cidade Interior
+UF: RS`;
+
+      const { data } = parser.parse(stubTextExtractionResult(text));
+
+      expect(data.hauler?.taxId).toMatchObject({
+        confidence: 'high',
+        parsed: '111.111.111-11',
+      });
+      expect(data.hauler?.name.parsed).toBe('PESSOA TRANSPORTADORA');
+      expect(data.hauler?.address.parsed).toBe('Linha Modelo, n° S/N');
+      expect(data.lowConfidenceFields).not.toContain('hauler.taxId');
+      expect(data.generator?.taxId.parsed).toBe('12.345.678/0001-90');
+    });
+
+    it.each([
+      'CPF/CNPJ:',
+      'CPF/CNPJ: 22.333.4A4/0001-55',
+      'CNPJ: 22.333.4A4/0001-55',
+    ])(
+      'should not read a later CPF as the hauler tax ID when its own line is "%s"',
+      (taxIdLine) => {
+        const text = `Manifesto de Transporte de Resíduos
+Fundação Estadual de Proteção Ambiental
+MTR nº 0124048986
+
+Identificação do Transportador
+Razão Social: TRANSPORTES LTDA
+${taxIdLine}
+Endereço: Linha Modelo, n° 1
+Município: Cidade Interior
+UF: RS
+Nome do Motorista: PESSOA MOTORISTA
+CPF/CNPJ: 111.111.111-11`;
+
+        const { data } = parser.parse(stubTextExtractionResult(text));
+
+        expect(data.hauler?.taxId).toEqual(createLowConfidenceField(''));
+      },
+    );
+
     it('should leave a wrapped CPF under review when the generator name is blank', () => {
       const text = `Identificação do Gerador
 Razão Social:
@@ -1010,6 +1063,70 @@ Tecnologia: Compostagem`;
       ]);
     });
 
+    it('keeps internal identification lines separate from waste', () => {
+      const blocks = [
+        ...headerCells(0.68),
+        ...wasteRowCells(0.71),
+        cell('Identificação interna do Gerador: 998822', 0.04, 0.76, 0.26),
+        cell('Identificação interna do Destinador:', 0.04, 0.78, 0.24),
+        cell('Não Informado', 0.04, 0.8, 0.12),
+      ];
+      const { data } = parser.parse(
+        stubTextExtractionResultWithBlocks(
+          blocks.map(({ text }) => text).join('\n'),
+          blocks,
+        ),
+      );
+
+      expect(data.wasteTypes?.map(toWasteTypeEntryData)).toEqual([
+        expectedWasteX,
+      ]);
+    });
+
+    it.each([
+      '991234 ID Interno do Destinador:',
+      '987654 Identificação Interna do Destinador:',
+    ])('excludes the internal generator identifier in %s', (footer) => {
+      const { data } = parser.parse(
+        stubTextExtractionResultWithBlocks(validSinfatText, [
+          ...headerCells(0.68),
+          ...wasteRowCells(0.71),
+          cell('Observação do Recebimento', 0.04, 0.8, 0.25),
+          cell(footer, 0.04, 0.76, 0.25),
+        ]),
+      );
+
+      expect(data.wasteTypes?.map(toWasteTypeEntryData)).toEqual([
+        expectedWasteX,
+      ]);
+    });
+
+    it('keeps a second unnumbered waste code before internal identifiers', () => {
+      const { data } = parser.parse(
+        stubTextExtractionResultWithBlocks(validSinfatText, [
+          ...headerCells(0.68),
+          ...wasteRowCells(0.71),
+          cell('998877 ID Interno do Destinador:', 0.04, 0.725, 0.25),
+          cell('998877 Waste Y', 0.04, 0.74, 0.18),
+          cell('3,5', 0.65, 0.74),
+          cell('Tonelada', 0.72, 0.74),
+          cell('ID Interno do Gerador:', 0.04, 0.77, 0.18),
+          cell('998877', 0.04, 0.79),
+          cell('ID Interno do Destinador:', 0.14, 0.79, 0.2),
+        ]),
+      );
+
+      expect(data.wasteTypes?.map(toWasteTypeEntryData)).toEqual([
+        expectedWasteX,
+        {
+          code: '998877',
+          description: 'Waste Y',
+          quantity: 3.5,
+          unit: 'Tonelada',
+        },
+      ]);
+    });
+
     it('should stop the waste table at the receipt remarks', () => {
       const extraction = stubTextExtractionResultWithBlocks(validSinfatText, [
         cell('Observação do Recebimento dos Resíduos', 0.04, 0.6, 0.35),
@@ -1032,6 +1149,44 @@ Tecnologia: Compostagem`;
         expectedWasteX,
       ]);
     });
+
+    it.each(['1234.00000', '1.234.00000'])(
+      'should read the five-decimal quantity "%s" whose decimal comma OCR read as a dot',
+      (quantity) => {
+        const result = parser.parse(
+          stubTextExtractionResultWithBlocks(validSinfatText, [
+            ...headerCells(0.68),
+            ...wasteRowCells(0.71).map((block) =>
+              block.text === '1.234,00000'
+                ? { ...block, text: quantity }
+                : block,
+            ),
+          ]),
+        );
+
+        expect(result.data.wasteTypes?.map(toWasteTypeEntryData)).toEqual([
+          expectedWasteX,
+        ]);
+      },
+    );
+
+    it.each(['1234.5', '1234.500', '1234.000000'])(
+      'should leave the quantity "%s" unread when the dot is not before five decimals',
+      (quantity) => {
+        const result = parser.parse(
+          stubTextExtractionResultWithBlocks(validSinfatText, [
+            ...headerCells(0.68),
+            ...wasteRowCells(0.71).map((block) =>
+              block.text === '1.234,00000'
+                ? { ...block, text: quantity }
+                : block,
+            ),
+          ]),
+        );
+
+        expect(result.data.wasteTypes?.[0]?.quantity.parsed).toBeUndefined();
+      },
+    );
   });
 
   describe('IMA/SC manifest', () => {

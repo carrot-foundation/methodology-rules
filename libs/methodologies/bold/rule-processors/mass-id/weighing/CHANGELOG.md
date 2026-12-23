@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.3 (2026-12-18)
+
+- refactor(rule): share scale ticket reading finding metadata
+- fix(rule): require manual review for unreadable scale ticket weights
+
+## 1.1.2 (2026-12-18)
+
+- fix(shared): satisfy lint for the OCR deadline changes
+- fix(shared): reserve callback time from the Textract deadline
+- fix(shared): bound Textract calls by the Lambda deadline
+- fix(rule): preserve retries for transient document failures
+
 ## 1.1.1 (2026-12-14)
 
 - fix(rule): preserve retries for transient document failures (#565)

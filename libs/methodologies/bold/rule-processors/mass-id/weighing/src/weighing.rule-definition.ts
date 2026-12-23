@@ -12,5 +12,5 @@ export const ruleDefinition = {
   ],
   name: 'Weighing',
   slug: 'weighing',
-  version: '1.1.1',
+  version: '1.1.3',
 } as const satisfies BaseRuleDefinition<DocumentQueryCriteria>;

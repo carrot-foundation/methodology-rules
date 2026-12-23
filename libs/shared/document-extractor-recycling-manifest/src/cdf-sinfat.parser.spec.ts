@@ -6,6 +6,20 @@ import {
 
 import { CdfSinfatParser } from './cdf-sinfat.parser';
 
+const cell = (text: string, left: number, top: number, width = 0.06) => ({
+  boundingBox: { height: 0.01, left, top, width },
+  text,
+});
+
+const documentText = (...lines: string[]) =>
+  [
+    'Identificação dos Resíduos',
+    ...lines,
+    'Declaração',
+    'MTRs incluídos',
+    '9900000001, 9900000002, 9900000003',
+  ].join('\n');
+
 const withGeneratorLines = (
   generatorLines: string[],
   continuationLeft = 0.04,
@@ -32,6 +46,54 @@ const withGeneratorLines = (
       text,
     })),
   );
+};
+
+// [text, left, top, confidence, blockType]
+type AddressRow = [string, number, number, number, string?];
+
+const withAddressRow = ({
+  city = 'Municipio: Cidade Interior',
+  headingConfidence = 99,
+  labelConfidence = 99,
+  street = 'Endereço:',
+  valueRows = [],
+  wasteRows = [],
+}: {
+  city?: string;
+  headingConfidence?: number;
+  labelConfidence?: number;
+  street?: string;
+  valueRows?: AddressRow[];
+  wasteRows?: AddressRow[];
+} = {}) => {
+  // The three address labels share one printed row.
+  const rows: AddressRow[] = [
+    ['Identificação do Gerador', 0.04, 0.248, 99],
+    ['Razão Social: Refeições Exemplo LTDA', 0.04, 0.276, 99],
+    ['CPF/CNPJ: 55.666.777/0035-99', 0.69, 0.275, 99],
+    [street, 0.04, 0.3, labelConfidence],
+    [city, 0.51, 0.3, 99],
+    ['UF: RS', 0.89, 0.299, 99],
+    ...valueRows,
+    ['Identificação dos Resíduos', 0.04, 0.33, headingConfidence],
+    ...wasteRows,
+  ];
+  const input = stubTextExtractionResultWithBlocks(
+    rows.map(([text]) => text).join('\n'),
+    rows.map(([text, left, top, , blockType = 'LINE']) => ({
+      blockType,
+      boundingBox: { height: 0.012, left, top, width: 0.3 },
+      text,
+    })),
+  );
+
+  return {
+    ...input,
+    blocks: input.blocks.map((block, index) => ({
+      ...block,
+      confidence: rows[index]![3],
+    })),
+  };
 };
 
 describe('CdfSinfatParser', () => {
@@ -144,6 +206,255 @@ describe('CdfSinfatParser', () => {
       },
     );
 
+    const [, taxId, street, continuation, city, state] = wrappedAddress as [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+    ];
+    const name = 'Razão Social: UNIDADE MODELO - EMPRESA EXEMPLO DE';
+    const nameTail = 'SANEAMENTO S.A.';
+
+    it.each(['1º de Exemplo, 42', '15  de Exemplo, 42', '1ª\tde Exemplo, 42'])(
+      'should preserve the filled street %s',
+      (fullStreet) => {
+        const { data } = parser.parse(
+          withGeneratorLines([
+            name,
+            taxId,
+            `Endereço: ${fullStreet} ${city} ${state}`,
+          ]),
+        );
+
+        expect(data.generator).toMatchObject({
+          address: { confidence: 'high', parsed: fullStreet },
+          city: { parsed: 'Cidade Interior' },
+          state: { parsed: 'RS' },
+        });
+      },
+    );
+
+    it.each(['Rua Exemplo, 42', '15 de Exemplo, 42'])(
+      'should preserve a full street on the line after its label: %s',
+      (fullStreet) => {
+        const { data } = parser.parse(
+          withGeneratorLines([
+            name,
+            taxId,
+            'Endereço:',
+            fullStreet,
+            city,
+            state,
+          ]),
+        );
+
+        expect(data.generator?.address).toMatchObject({
+          confidence: 'high',
+          parsed: fullStreet,
+        });
+      },
+    );
+
+    const numericStreet = 'Endereço: Rua Exemplo, 42 Complemento: Via Interna';
+
+    it.each([
+      'Complemento:',
+      'Extensão',
+      'Ramal',
+      'Estrada Interna',
+      'Complemento: Via Interna',
+      'Complemento:Via Interna',
+    ])('should append a number to the street ending in %s', (suffix) => {
+      const { data } = parser.parse(
+        withGeneratorLines([
+          name,
+          taxId,
+          `Endereço: Rua Exemplo, 42 ${suffix}`,
+          '12',
+          city,
+          state,
+        ]),
+      );
+
+      expect(data.generator).toMatchObject({
+        address: {
+          confidence: 'high',
+          parsed: `Rua Exemplo, 42 ${suffix.replace('ã', 'a')} 12`,
+        },
+        city: { confidence: 'high', parsed: 'Cidade Interior' },
+        state: { confidence: 'high', parsed: 'RS' },
+      });
+    });
+
+    it.each([
+      [street, '12', city, state],
+      ['Endereço:', '12', city, state],
+      ['Endereço:', '12A', city, state],
+      ['Endereço:', '12A MTR 123456789', city, state],
+      ['Endereço:', '12 MTR 123456789', city, state],
+      ['Endereço:', '12 13', city, state],
+      ['Endereço:', `12 ${city} ${state}`],
+      ['Endereço:', 'MTR 123456789', city, state],
+      ['Endereço: Complemento Via Interna', '12', city, state],
+      [street, 'MTR123456789', city, state],
+      ['Endereço: Complemento:', '12', city, state],
+      ['Endereço: Rua Exemplo CEP: Ramal', '12', city, state],
+      [numericStreet, '123456789', city, state],
+      [numericStreet, '1234567890', city, state],
+      [street, 'MTR 123456789', city, state],
+      [numericStreet, '12345', city, state],
+      [numericStreet, '12A', city, state],
+      [numericStreet, '12', '13', city, state],
+      [numericStreet, city, '12', state],
+      [numericStreet, '12', city, 'UF: XX'],
+      [numericStreet, '12', 'Município:', state],
+      [numericStreet, '12', city, state, 'Outra linha'],
+    ])('should reject ambiguous numeric address lines %#', (...lines) => {
+      const { data } = parser.parse(
+        withGeneratorLines([name, taxId, ...lines]),
+      );
+
+      expect(data.generator?.address).toMatchObject({
+        confidence: 'low',
+        parsed: '',
+      });
+    });
+
+    it.each([
+      [0.51, 0.29],
+      [0.04, 0.279],
+      [0.04, 0.32],
+    ])('should reject a misplaced number at %f, %f', (left, top) => {
+      const { data } = parser.parse(
+        withGeneratorLines(
+          [name, taxId, numericStreet, '12', city, state],
+          left,
+          top,
+        ),
+      );
+
+      expect(data.generator?.address.confidence).toBe('low');
+    });
+
+    it.each([
+      [2, 'Razão Social:'],
+      [3, '12'],
+      [4, 'Endereço:'],
+      [5, 'Identificação dos Resíduos'],
+      [8, 'Outra seção'],
+    ] as const)(
+      'should require the generator block at index %i',
+      (index, text) => {
+        const input = withGeneratorLines([
+          name,
+          taxId,
+          numericStreet,
+          '12',
+          city,
+          state,
+        ]);
+        const blocks = input.blocks.with(index, {
+          ...input.blocks[index]!,
+          text,
+        });
+
+        expect(
+          parser.parse({ ...input, blocks }).data.generator?.address.confidence,
+        ).toBe('low');
+      },
+    );
+
+    it('should reject a number without a readable line height', () => {
+      const input = withGeneratorLines([
+        name,
+        taxId,
+        numericStreet,
+        '12',
+        city,
+        state,
+      ]);
+      const number = input.blocks[5]!;
+      const blocks = input.blocks.with(5, {
+        ...number,
+        boundingBox: { ...number.boundingBox!, height: 0 },
+      });
+
+      expect(
+        parser.parse({ ...input, blocks }).data.generator?.address.confidence,
+      ).toBe('low');
+    });
+
+    // Table cells put each wrapped half on its own line, in an order OCR picks.
+    it.each([
+      [name, nameTail, taxId, street, continuation, city, state],
+      [name, taxId, nameTail, street, continuation, city, state],
+      [name, nameTail, taxId, street, city, continuation, state],
+      [`${name} ${taxId}`, nameTail, street, continuation, city, state],
+    ])(
+      'should read the address when the generator name also wraps: %#',
+      (...generatorLines) => {
+        const streetIndex = generatorLines.indexOf(street);
+        const input = withGeneratorLines(generatorLines);
+        const streetBox = input.blocks[streetIndex + 2]!.boundingBox!;
+        const blocks = input.blocks.map((block) =>
+          block.text === continuation
+            ? {
+                ...block,
+                boundingBox: { ...streetBox, top: streetBox.top + 0.012 },
+              }
+            : block,
+        );
+
+        const { data } = parser.parse({ ...input, blocks });
+
+        expect(data.generator).toMatchObject({
+          address: {
+            confidence: 'high',
+            parsed:
+              'Avenida dos Ipes, nº 840 RESTAURANTE INTERNO BLOCO DE SERVICOS',
+          },
+          city: { confidence: 'high', parsed: 'Cidade Interior' },
+          state: { confidence: 'high', parsed: 'RS' },
+        });
+      },
+    );
+
+    it.each([
+      [name, nameTail, 'OUTRA LINHA', taxId],
+      [name, taxId, taxId],
+      [name, nameTail],
+      [name, 'Nome Fantasia: UNIDADE', taxId],
+    ])(
+      'should abstain when the identity lines are ambiguous: %#',
+      (...identity) => {
+        const { data } = parser.parse(
+          withGeneratorLines([...identity, ...wrappedAddress.slice(2)]),
+        );
+
+        expect(data.generator?.address.confidence ?? 'low').toBe('low');
+      },
+    );
+
+    it('should abstain when no identity line precedes the street', () => {
+      const input = withGeneratorLines(wrappedAddress.slice(2));
+      const { data } = parser.parse({
+        ...input,
+        rawText: `${input.rawText}\n${wrappedAddress.slice(0, 2).join('\n')}`,
+      });
+
+      expect(data.generator?.address.confidence).toBe('low');
+    });
+
+    it('should abstain when the address tail is missing', () => {
+      const { data } = parser.parse(
+        withGeneratorLines(wrappedAddress.slice(0, 3)),
+      );
+
+      expect(data.generator?.address.confidence).toBe('low');
+    });
+
     it('should abstain when a combined identity line has a blank name', () => {
       const { data } = parser.parse(
         withGeneratorLines([
@@ -242,6 +553,112 @@ describe('CdfSinfatParser', () => {
       expect(data.generator?.address.confidence).toBe('low');
     });
 
+    it('should report a blank street and read the city and state on their own', () => {
+      const { data, reviewReasons } = parser.parse(withAddressRow());
+
+      expect(data.generator).toMatchObject({
+        address: { blank: true, confidence: 'low', parsed: '' },
+        city: { confidence: 'high', parsed: 'Cidade Interior' },
+        state: { confidence: 'high', parsed: 'RS' },
+      });
+      expect(data.blankFields).toContain('generator.address');
+
+      const codes = reviewReasons.map(({ code }) => code);
+
+      expect(codes).toContain('BLANK_FIELD_GENERATOR.ADDRESS');
+      expect(
+        codes.filter((code) =>
+          /^LOW_CONFIDENCE_GENERATOR\.(?:ADDRESS|CITY|STATE)$/.test(code),
+        ),
+      ).toEqual([]);
+    });
+
+    it('should keep an unreadable city low beside a blank street', () => {
+      const { data } = parser.parse(withAddressRow({ city: 'Municipio:' }));
+
+      expect(data.generator).toMatchObject({
+        address: { blank: true },
+        city: { confidence: 'low', parsed: '' },
+        state: { confidence: 'high', parsed: 'RS' },
+      });
+    });
+
+    it('should not take the city and state from below the generator section', () => {
+      const { data } = parser.parse(
+        withAddressRow({
+          city: 'Municipio:',
+          wasteRows: [['Municipio: Outra Cidade', 0.51, 0.5, 99]],
+        }),
+      );
+
+      expect(data.generator).toMatchObject({
+        address: { blank: true },
+        city: { confidence: 'low', parsed: '' },
+      });
+    });
+
+    it.each(['Identificação do Gerador', 'Identificação dos Resíduos'])(
+      'should keep the street low confidence without the "%s" heading',
+      (heading) => {
+        const input = withAddressRow();
+        const { data } = parser.parse({
+          ...input,
+          blocks: input.blocks.filter(({ text }) => text !== heading),
+        });
+
+        expect(data.generator?.address.confidence).toBe('low');
+        expect(data.generator?.address.blank).toBeUndefined();
+      },
+    );
+
+    it('should read a filled street on the same row', () => {
+      const { data } = parser.parse(
+        withAddressRow({ street: 'Endereço: Avenida dos Ipês, nº 840' }),
+      );
+
+      expect(data.generator).toMatchObject({
+        address: { confidence: 'high', parsed: 'Avenida dos Ipes, nº 840' },
+        city: { confidence: 'high', parsed: 'Cidade Interior' },
+        state: { confidence: 'high', parsed: 'RS' },
+      });
+      expect(data.blankFields).toBeUndefined();
+    });
+
+    it.each([
+      { case: 'the label is poorly read', input: { labelConfidence: 60 } },
+      {
+        case: 'the next heading is poorly read',
+        input: { headingConfidence: 60 },
+      },
+      {
+        case: 'something is printed under the label',
+        input: { valueRows: [['Av1 ///', 0.04, 0.313, 60] as AddressRow] },
+      },
+      {
+        case: 'something is printed below and right of the label',
+        input: { valueRows: [['Av1 ///', 0.4, 0.313, 60] as AddressRow] },
+      },
+      {
+        case: 'something is printed beside the label',
+        input: { valueRows: [['Av1 ///', 0.36, 0.3, 60] as AddressRow] },
+      },
+      {
+        case: 'an image sits under the label',
+        input: {
+          valueRows: [['', 0.04, 0.313, 99, 'IMAGE'] as AddressRow],
+        },
+      },
+    ])('should keep the street low confidence when $case', ({ input }) => {
+      const { data } = parser.parse(withAddressRow(input));
+
+      expect(data.generator).toMatchObject({
+        address: { confidence: 'low', parsed: '' },
+        city: { confidence: 'low' },
+        state: { confidence: 'low' },
+      });
+      expect(data.generator?.address.blank).toBeUndefined();
+    });
+
     it('should parse all fields from a valid CDF document', () => {
       const result = parser.parse(stubTextExtractionResult(validCdfText));
 
@@ -272,6 +689,145 @@ describe('CdfSinfatParser', () => {
 
       expect(result.data.documentType).toBe('recyclingManifest');
       expect(result.reviewRequired).toBe(false);
+    });
+
+    describe('split waste rows', () => {
+      const row = '1. 990011 - Resíduo de teste';
+      const details = 'Classe II A 7,25000 Tonelada Compostagem';
+
+      it.each([
+        'Resíduos orgânicos não abrangidos em 98 76 54 (*)',
+        'Materiais não especificados em 97 65 43',
+      ])('keeps a textual code reference in %s', (description) => {
+        const text = documentText(`1. 990022 - ${description}`, details);
+
+        expect(
+          parser.parse(stubTextExtractionResult(text)).data.wasteEntries
+            ?.parsed,
+        ).toMatchObject([{ code: '990022', quantity: 7.25, unit: 'Tonelada' }]);
+      });
+
+      it.each([true, false])(
+        'stops at the MTR list with merged cells = %s',
+        (merged) => {
+          const blocks = [
+            cell('Identificação dos Resíduos', 0.05, 0.26),
+            ...sinfatWasteHeaderBlocks,
+            cell(
+              '1. 990022 - Resíduos orgânicos não abrangidos em 98 76 54 (*)',
+              0.05,
+              0.31,
+            ),
+            ...(merged
+              ? [
+                  cell(
+                    'Classe II A   6,45000   Tonelada   Compostagem',
+                    0.46,
+                    0.33,
+                  ),
+                ]
+              : [
+                  cell('Classe II A', 0.46, 0.33),
+                  cell('6,45000', 0.56, 0.33),
+                  cell('Tonelada', 0.66, 0.33),
+                  cell('Compostagem', 0.76, 0.33),
+                ]),
+            cell('  MTRs   incluídos', 0.05, 0.38),
+            cell('9900000001, 9900000002', 0.05, 0.4),
+          ];
+          const { data } = parser.parse(
+            stubTextExtractionResultWithBlocks(
+              blocks.map(({ text }) => text).join('\n'),
+              blocks,
+            ),
+          );
+
+          expect(data.wasteEntries?.parsed).toMatchObject([
+            {
+              code: '990022',
+              description: expect.stringContaining('98 76 54 (*)'),
+              quantity: 6.45,
+              unit: 'Tonelada',
+            },
+          ]);
+          expect(data.transportManifests?.parsed).toHaveLength(2);
+        },
+      );
+
+      it.each([
+        [details, 7.25],
+        ['Classe I 13,8 Tonelada Tratamento térmico', 13.8],
+      ] as const)('reads the printed mass once from %s', (line, quantity) => {
+        const { data } = parser.parse(
+          stubTextExtractionResult(documentText(row, line)),
+        );
+
+        expect(data.wasteEntries?.parsed).toMatchObject([
+          {
+            code: '990011',
+            description: 'Residuo de teste',
+            quantity,
+            unit: 'Tonelada',
+          },
+        ]);
+        expect(data.transportManifests?.parsed).toHaveLength(3);
+      });
+
+      it.each([
+        ['990011', '', 7.25],
+        ['990012', '', undefined],
+        ['990011', 'kg', undefined],
+      ] as const)(
+        'checks the table code %s and unit "%s" before recovery',
+        (code, unit, expected) => {
+          const { data } = parser.parse(
+            stubTextExtractionResultWithBlocks(
+              documentText(
+                'Resíduo Classe Quantidade Unidade Tecnologia',
+                row,
+                details,
+              ),
+              [
+                ...sinfatWasteHeaderBlocks,
+                cell(row.replace('990011', code), 0.05, 0.31, 0.3),
+                cell(details, 0.46, 0.33, 0.4),
+                ...(unit ? [cell(unit, 0.66, 0.31)] : []),
+              ],
+            ),
+          );
+
+          expect(data.wasteEntries?.parsed[0]?.quantity).toBe(expected);
+          expect(data.wasteEntries?.parsed[0]?.code).toBe(code);
+        },
+      );
+
+      it.each([
+        [row, 'Classe II A 1.2,50 Tonelada Compostagem'],
+        [row, 'Classe II A 7,25000 Compostagem'],
+        [`${row} 8,2 Tonelada`, details],
+        [`${row} 8 Tonelada`, details],
+        [`${row} 98 76 54 (*)`, details],
+        [`${row} em 98 76 54 32`, details],
+        [`${row} em 98 76 54 8 Tonelada`, details],
+        [`${row} 8 kg em 98 76 54 (*)`, details],
+        [`${row} em 987654`, details],
+        [`${row} 2. 990012 - Outro material`, details],
+        ['Identificação dos Resíduos', row, details],
+        ['Lote 990011 - Teste', details],
+        [row, 'Classe II A 7,25 9,50 Tonelada Compostagem'],
+        [row, 'Classe II A 7,25 Tonelada Compostagem 9,50 Tonelada'],
+        [row, 'Total 7,25 Tonelada Compostagem'],
+        [row, details, details],
+        [row, 'Observações', details],
+        [row, '2. 990012 - Outro material', details],
+        [row, details, '2. 990012 - Outro material', details],
+      ])('leaves ambiguous or incomplete evidence unread (%#)', (...lines) => {
+        const { data } = parser.parse(
+          stubTextExtractionResult(documentText(...lines)),
+        );
+
+        expect(data.wasteEntries).toBeUndefined();
+      });
     });
 
     it('should extract waste entries with code, classification, quantity, unit, and technology', () => {

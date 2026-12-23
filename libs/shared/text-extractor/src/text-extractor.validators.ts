@@ -7,6 +7,7 @@ import type {
 } from './text-extractor.types';
 
 const TextExtractionInputSchema = z.object({
+  deadlineMs: z.number().optional(),
   filePath: z.string().optional(),
   s3Bucket: z.string().optional(),
   s3Key: z.string().optional(),

@@ -56,7 +56,7 @@ const BRAZILIAN_STATE_CODE_BY_FOLDED_SPELLING = new Map<string, string>(
  * Resolves a Brazilian state written as its two-letter code, its ISO 3166-2
  * code or its name (any case, with or without accents) to the two-letter code.
  */
-const resolveBrazilianStateCode = (value: string): string | undefined =>
+export const resolveBrazilianStateCode = (value: string): string | undefined =>
   BRAZILIAN_STATE_CODE_BY_FOLDED_SPELLING.get(foldStateText(value));
 
 /**

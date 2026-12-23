@@ -14,6 +14,11 @@ import {
 import { WeighingProcessorErrors } from './weighing.errors';
 import { ruleDefinition } from './weighing.rule-definition';
 
+const scaleTicketReading = {
+  category: 'DOCUMENT_READING',
+  defaultOwner: 'CARROT',
+} as const;
+
 export const WEIGHING_FINDINGS = defineRuleFindings(
   ruleDefinition.slug,
   {
@@ -92,8 +97,7 @@ export const WEIGHING_FINDINGS = defineRuleFindings(
       title: 'Peso líquido não confere com a pesagem',
     },
     'INVALID.SCALE_TICKET_EXTRACTION_FAILED': {
-      category: 'DOCUMENT_READING',
-      defaultOwner: 'CARROT',
+      ...scaleTicketReading,
       description:
         'O ticket de balança anexado não pôde ser processado para verificação.',
       guidance:
@@ -101,13 +105,12 @@ export const WEIGHING_FINDINGS = defineRuleFindings(
       title: 'Ticket de balança não processado',
     },
     'INVALID.SCALE_TICKET_LAYOUT_NOT_RECOGNIZED': {
-      category: 'DOCUMENT_READING',
-      defaultOwner: 'INTEGRATOR',
+      ...scaleTicketReading,
       description:
-        'Nenhum peso líquido pôde ser lido do ticket de balança anexado, porque o layout não é suportado.',
+        'A leitura automática não identificou o peso líquido no ticket de balança anexado.',
       guidance:
-        'Anexe o ticket de balança original emitido pela balança credenciada, legível e completo.',
-      title: 'Ticket de balança em layout não reconhecido',
+        'A Carrot deve conferir manualmente o peso líquido no ticket e compará-lo com o valor do evento "Weighing".',
+      title: 'Peso líquido do ticket requer conferência manual',
     },
     'INVALID.SCALE_TICKET_MISSING_SOURCE': {
       category: 'MISSING_DATA',
@@ -131,8 +134,7 @@ export const WEIGHING_FINDINGS = defineRuleFindings(
       title: 'Peso do ticket diverge do evento',
     },
     'INVALID.SCALE_TICKET_UNSUPPORTED_LAYOUT': {
-      category: 'DOCUMENT_READING',
-      defaultOwner: 'CARROT',
+      ...scaleTicketReading,
       description:
         'O layout de ticket de balança exigido pelo credenciamento não é suportado pela validação.',
       guidance:

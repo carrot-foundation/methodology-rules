@@ -20,7 +20,14 @@ export class CachedTextExtractor implements TextExtractor {
     private readonly cacheDirectory: string,
   ) {}
 
-  async extractText(input: TextExtractionInput): Promise<TextExtractionResult> {
+  async extractText(
+    input: TextExtractionInput,
+    suppliedBytes?: Uint8Array,
+  ): Promise<TextExtractionResult> {
+    if (suppliedBytes) {
+      return this.delegate.extractText(input, suppliedBytes);
+    }
+
     const localFileBytes = input.filePath
       ? await this.readLocalBytes(input.filePath)
       : undefined;

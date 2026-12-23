@@ -903,6 +903,30 @@ describe('string-comparison.helpers', () => {
     });
 
     it.each([
+      { expected: true, first: 'BR-999, KM, 42', second: 'BR-999, KM 42 Vila' },
+      { expected: true, first: 'BR-999, km 4, 2', second: 'BR-999, km 4,2' },
+      { expected: false, first: 'BR-999, KM, 42', second: 'BR-999, KM 43' },
+      { expected: false, first: 'BR-999, KM, 42', second: 'BR-998, KM 42' },
+      { expected: false, first: 'BR-999, km 4, 5', second: 'BR-999, km 4, 6' },
+      { expected: false, first: 'BR-999, KM, 1.234', second: 'BR-999, KM 1' },
+      {
+        expected: false,
+        first: 'Estrada Alta, KM, 9',
+        second: 'Estrada Baixa, km 9',
+      },
+      { expected: false, first: 'BR-999, km 3, 4', second: 'Rua Alfa, km 3,4' },
+    ])(
+      'reads a km in the street number field only on the same highway: $first / $second',
+      ({ expected, first, second }) => {
+        const left = `${first}, Cidade Inventada, PR`;
+        const right = `${second}, Cidade Inventada, PR`;
+
+        expect(isAddressMatch(left, right).isMatch).toBe(expected);
+        expect(isAddressMatch(right, left).isMatch).toBe(expected);
+      },
+    );
+
+    it.each([
       { expected: true, first: 'Km 42,3', second: 'KM 42+300' },
       { expected: true, first: 'Km 42.03', second: 'km42+030' },
       { expected: true, first: 'Km 42,003', second: 'Km 42+3' },

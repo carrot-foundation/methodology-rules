@@ -1,5 +1,59 @@
 # Changelog
 
+## 1.4.4 (2026-12-22)
+
+### Rule updates
+
+- transport-manifest-data: 1.2.1 → 1.2.2 (patch)
+- recycling-manifest-data: 1.2.1 → 1.2.2 (patch)
+
+## 1.4.3 (2026-12-18)
+
+### Rule updates
+
+- weighing: 1.1.2 → 1.1.3 (patch)
+
+## 1.4.2 (2026-12-18)
+
+### Rule updates
+
+- mass-id-sorting: 1.1.0 → 1.1.1 (patch)
+
+## 1.4.1 (2026-12-18)
+
+### Rule updates
+
+- transport-manifest-data: 1.2.0 → 1.2.1 (patch)
+- recycling-manifest-data: 1.2.0 → 1.2.1 (patch)
+- weighing: 1.1.1 → 1.1.2 (patch)
+
+## 1.4.0 (2026-12-16)
+
+### Rule updates
+
+- transport-manifest-data: 1.1.8 → 1.2.0 (minor)
+- recycling-manifest-data: 1.1.8 → 1.2.0 (minor)
+
+## 1.3.12 (2026-12-15)
+
+### Rule updates
+
+- transport-manifest-data: 1.1.7 → 1.1.8 (patch)
+- recycling-manifest-data: 1.1.7 → 1.1.8 (patch)
+
+## 1.3.11 (2026-12-14)
+
+### Rule updates
+
+- transport-manifest-data: 1.1.6 → 1.1.7 (patch)
+- recycling-manifest-data: 1.1.6 → 1.1.7 (patch)
+
+## 1.3.10 (2026-12-14)
+
+### Rule updates
+
+- geolocation-and-address-precision: 1.2.4 → 1.2.5 (patch)
+
 ## 1.3.9 (2026-12-14)
 
 ### Rule updates

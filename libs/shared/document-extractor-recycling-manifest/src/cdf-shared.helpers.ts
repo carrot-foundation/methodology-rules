@@ -212,6 +212,7 @@ export const finalizeCdfExtraction = (
   });
 
 export interface CdfParseConfig {
+  generatorSection?: (text: string) => string;
   issueDatePatterns: RegExp[];
   mtrDigitRange: MtrDigitRange;
   mtrSectionPattern: RegExp;
@@ -226,7 +227,14 @@ export interface CdfParseConfig {
   };
   recoverGeneratorAddress?: (
     blocks: TextExtractionResult['blocks'],
-  ) => undefined | { address: string; city: string; state: string };
+  ) =>
+    | undefined
+    | { address: string; city: string; isAddressBlank?: never; state: string }
+    | { address?: never; city?: string; isAddressBlank: true; state?: string };
+  recoverWasteEntry?: (
+    text: string,
+    entry?: WasteEntry,
+  ) => undefined | WasteEntry;
   wasteTable: CdfWasteTableConfig;
 }
 
@@ -426,7 +434,8 @@ export const parseCdfDocument = (
 
   partialData.recycler = createRecyclerEntity(recyclerExtracted);
 
-  const generatorExtracted = extractGenerator(text, {
+  const generatorText = config.generatorSection?.(text) ?? text;
+  const generatorExtracted = extractGenerator(generatorText, {
     generatorAddress: config.patterns.generatorAddress,
     generatorName: config.patterns.generatorName,
     generatorTaxId: config.patterns.generatorTaxId,
@@ -493,7 +502,15 @@ export const parseCdfDocument = (
     config.wasteTable,
   );
 
-  if (wasteEntries && wasteEntries.length > 0) {
+  const recovered =
+    !wasteEntries ||
+    (wasteEntries.length === 1 && wasteEntries[0]!.quantity === undefined)
+      ? config.recoverWasteEntry?.(text, wasteEntries?.[0])
+      : undefined;
+
+  if (recovered) {
+    partialData.wasteEntries = createHighConfidenceField([recovered]);
+  } else if (wasteEntries) {
     partialData.wasteEntries = createHighConfidenceField(wasteEntries);
   }
 

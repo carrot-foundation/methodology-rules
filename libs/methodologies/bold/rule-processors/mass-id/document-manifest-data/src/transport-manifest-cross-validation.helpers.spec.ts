@@ -1087,8 +1087,8 @@ describe('transport-manifest-cross-validation.helpers', () => {
       const extractionResult = createExtractionResult({
         issueDate: {
           confidence: 'high' as const,
-          parsed: '2024-01-02' as never,
-          rawMatch: '02/01/2024',
+          parsed: '2024-01-03' as never,
+          rawMatch: '03/01/2024',
         },
       });
 
@@ -1105,7 +1105,7 @@ describe('transport-manifest-cross-validation.helpers', () => {
 
       expect(result.failMessages).toHaveLength(1);
       expect(result.failMessages[0]).toContain('2024-01-01T12:00:00.000Z');
-      expect(result.failMessages[0]).toContain('2024-01-02');
+      expect(result.failMessages[0]).toContain('2024-01-03');
     });
 
     it('should add review reason when event has issueDateAttribute but issue date was not extracted', () => {
@@ -1198,6 +1198,84 @@ describe('transport-manifest-cross-validation.helpers', () => {
     });
 
     describe('waste type validation', () => {
+      it.each([
+        { confidence: 'high', failCount: 1, reviewCount: 0 },
+        { confidence: 'low', failCount: 0, reviewCount: 1 },
+      ] as const)(
+        'should route a differing code read with $confidence confidence',
+        ({ confidence, failCount, reviewCount }) => {
+          const entry = createExtractedWasteTypeEntry({
+            code: '020101',
+            description: 'Lodos da lavagem',
+          });
+          const extractionResult = createExtractionResult({
+            wasteTypes: [{ ...entry, code: { ...entry.code, confidence } }],
+          });
+
+          const result = validateMtrExtractedData(extractionResult, {
+            ...baseEventData,
+            pickUpEvent: makePickUpEventWithClassification(
+              '19 08 12',
+              'Lodos de tratamento',
+            ),
+          });
+
+          expect(result.failReasons ?? []).toHaveLength(failCount);
+          expect(result.reviewReasons ?? []).toHaveLength(reviewCount);
+        },
+      );
+
+      it.each([
+        {
+          expected: { failReasons: 0, reviewReasons: 1 },
+          scenario: 'another differing code read with low confidence',
+          secondRow: { code: '020102', description: 'Outros lodos' },
+        },
+        {
+          expected: { failReasons: 1, reviewReasons: 0 },
+          scenario: 'a blank row read with low confidence',
+          secondRow: { code: ' ', description: '' },
+        },
+      ])(
+        'should route a differing code next to $scenario',
+        ({ expected, secondRow }) => {
+          const second = createExtractedWasteTypeEntry(secondRow);
+          const extractionResult = createExtractionResult({
+            wasteTypes: [
+              createExtractedWasteTypeEntry({
+                code: '020101',
+                description: 'Lodos da lavagem',
+              }),
+              { ...second, code: { ...second.code, confidence: 'low' } },
+            ],
+          });
+
+          const result = validateMtrExtractedData(extractionResult, {
+            ...baseEventData,
+            pickUpEvent: makePickUpEventWithClassification(
+              '19 08 12',
+              'Lodos de tratamento',
+            ),
+          });
+
+          expect(result.failReasons ?? []).toHaveLength(expected.failReasons);
+          expect(result.reviewReasons ?? []).toHaveLength(
+            expected.reviewReasons,
+          );
+        },
+      );
+
+      it('should not report a code confidence when no rows were extracted', () => {
+        const result = validateMtrExtractedData(
+          createExtractionResult({ wasteTypes: undefined as never }),
+          baseEventData,
+        );
+
+        expect(
+          (result.crossValidation as MtrCrossValidation).wasteType,
+        ).not.toHaveProperty('confidence');
+      });
+
       it('should not flag when code and description both match', () => {
         const extractionResult = createExtractionResult({
           wasteTypes: [
@@ -1291,7 +1369,7 @@ describe('transport-manifest-cross-validation.helpers', () => {
         expect(result.reviewRequired).toBe(false);
       });
 
-      it('should return review reason when no waste type matches', () => {
+      it('should fail when no waste type matches', () => {
         const extractionResult = createExtractionResult({
           wasteTypes: [
             createExtractedWasteTypeEntry({
@@ -1311,10 +1389,10 @@ describe('transport-manifest-cross-validation.helpers', () => {
 
         const result = validateMtrExtractedData(extractionResult, eventData);
 
-        expect(result.reviewRequired).toBe(true);
-        expect(result.reviewReasons).toBeDefined();
-        expect(result.reviewReasons?.[0]?.description).toContain('waste types');
-        expect(result.reviewReasons?.[0]?.comparedFields).toEqual([
+        expect(result.reviewRequired).toBe(false);
+        expect(result.failReasons).toBeDefined();
+        expect(result.failReasons?.[0]?.description).toContain('waste types');
+        expect(result.failReasons?.[0]?.comparedFields).toEqual([
           expect.objectContaining({
             field: 'wasteType',
           }),
@@ -1527,7 +1605,7 @@ describe('transport-manifest-cross-validation.helpers', () => {
         ).toBe(true);
       });
 
-      it('should flag document for review when extracted and event waste types differ', () => {
+      it('should fail when extracted and event waste types differ', () => {
         const extractionResult = createExtractionResult({
           wasteTypes: [
             createExtractedWasteTypeEntry({
@@ -1550,8 +1628,48 @@ describe('transport-manifest-cross-validation.helpers', () => {
 
         const result = validateMtrExtractedData(extractionResult, eventData);
 
+        expect(result.failReasons).toEqual([
+          expect.objectContaining({ code: 'WASTE_TYPE_MISMATCH' }),
+        ]);
+      });
+
+      it('should review missing waste quantity even when another code covers the weighing', () => {
+        const result = validateMtrExtractedData(
+          createExtractionResult({
+            wasteTypes: [
+              createExtractedWasteTypeEntry({
+                code: '190812',
+                description: 'Lodos de tratamento',
+              }),
+              createExtractedWasteTypeEntry({
+                code: '020101',
+                description: 'Lodos da lavagem',
+                quantity: 1,
+                unit: 't',
+              }),
+            ],
+          }),
+          {
+            ...baseEventData,
+            pickUpEvent: makePickUpEventWithClassification(
+              '190812',
+              'Lodos de tratamento',
+            ),
+            weighingEvents: [makeWeighingEvent(1000)],
+          },
+        );
+
+        expect(result.crossValidation).toMatchObject({
+          wasteQuantityWeight: { extracted: null, isMatch: null },
+          wasteType: { isMatch: true },
+        });
         expect(result.failMessages).toHaveLength(0);
         expect(result.reviewRequired).toBe(true);
+        expect(result.reviewReasons).toContainEqual(
+          expect.objectContaining({
+            description: expect.stringContaining('waste quantity'),
+          }),
+        );
       });
 
       it('should set reviewRequired when matched entry has no quantity and weighing exists', () => {
@@ -1941,6 +2059,46 @@ describe('transport-manifest-cross-validation.helpers', () => {
       );
 
       expect(addressReason).toBeDefined();
+    });
+
+    it('should review conflicting UFs despite a matching long street and city', () => {
+      const street = 'Avenida das Palmeiras do Vale Inventado';
+      const city = 'Vila Ficticia';
+      const generator = stubEntityWithHighAddress(
+        'Fictional Co',
+        '11.111.111/0001-11',
+        `${street}, 10`,
+        city,
+        'SC',
+      );
+
+      const result = validateMtrExtractedData(
+        createExtractionResult({ generator }),
+        {
+          ...baseEventData,
+          wasteGeneratorEvent: stubDocumentEvent({
+            address: {
+              city,
+              countryCode: 'BR',
+              countryState: 'SP',
+              number: '10',
+              street,
+            },
+            participant: {
+              name: generator.name.parsed,
+              taxId: generator.taxId.parsed,
+            },
+          }),
+        },
+      );
+
+      expect(result.reviewRequired).toBe(true);
+      expect(result.reviewReasons).toContainEqual(
+        expect.objectContaining({
+          code: 'GENERATOR_ADDRESS_MISMATCH',
+          comparedFields: [expect.objectContaining({ field: 'address' })],
+        }),
+      );
     });
 
     it('should set reviewRequired when generator address does not match', () => {

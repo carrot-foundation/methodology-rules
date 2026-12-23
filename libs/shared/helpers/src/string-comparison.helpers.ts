@@ -471,6 +471,26 @@ const BRAZILIAN_HIGHWAY_PREFIXES: ReadonlySet<string> = new Set([
 
 const HIGHWAY_CODE_PATTERN = /(?<![\p{L}\p{N}])(\p{L}{2})-(\d{2,3})(?!\p{N})/gu;
 
+const highwayCodesOf = (value: string): string[] =>
+  [...value.matchAll(HIGHWAY_CODE_PATTERN)]
+    .filter(([, prefix]) =>
+      BRAZILIAN_HIGHWAY_PREFIXES.has(prefix!.toUpperCase()),
+    )
+    .map(([code]) => code.toUpperCase());
+
+const NUMBER_FIELD_KILOMETER_PATTERN =
+  /(?<![\p{L}_])(km\.?(?:\s*\d+)?),\s+(?=\d{1,3}(?![\p{L}\p{N}]|[.,]\d))/giu;
+
+// An event can hold the km, or its fraction, as the street number: "BR-999, KM, 42" and "BR-999, km 42, 4".
+// Only a highway code on both sides says the number belongs to the km.
+const joinNumberFieldKilometer = (value: string, other: string): string => {
+  const otherCodes = highwayCodesOf(other);
+
+  return highwayCodesOf(value).some((code) => otherCodes.includes(code))
+    ? value.replaceAll(NUMBER_FIELD_KILOMETER_PATTERN, '$1 ')
+    : value;
+};
+
 const withoutKilometerDistances = (value: string): string =>
   joinMeterOffsets(value).replaceAll(KILOMETER_MARKER_PATTERN, ' km ');
 
@@ -1329,8 +1349,10 @@ export const isAddressMatch = (
   b: string,
   threshold = DEFAULT_NAME_MATCH_THRESHOLD,
 ): { isMatch: boolean; score: number } => {
-  const first = joinSplitKilometerFraction(a, b);
-  const second = joinSplitKilometerFraction(b, a);
+  const joinedA = joinNumberFieldKilometer(a, b);
+  const joinedB = joinNumberFieldKilometer(b, a);
+  const first = joinSplitKilometerFraction(joinedA, joinedB);
+  const second = joinSplitKilometerFraction(joinedB, joinedA);
   const direct = matchAddresses(first, second, threshold);
 
   if (direct.isMatch) {

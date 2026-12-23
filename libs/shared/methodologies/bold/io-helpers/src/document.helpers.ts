@@ -45,7 +45,7 @@ export const loadDocument = async (
 
     return validation.data;
   } catch (error) {
-    // The loader wraps storage and snapshot errors with the document key.
+    // The loader wraps storage and document errors with the document key.
     if (
       !isInvalidDocumentLoadError(error) &&
       !(error instanceof Error && isInvalidDocumentLoadError(error.cause))

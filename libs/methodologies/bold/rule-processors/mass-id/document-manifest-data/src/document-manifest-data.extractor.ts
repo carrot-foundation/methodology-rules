@@ -19,6 +19,7 @@ import {
   type BoldDocumentEvent,
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import {
+  pdfPageRenderer,
   pdfTextLayerExtractor,
   textExtractor,
 } from '@carrot-fndn/shared/text-extractor';
@@ -44,6 +45,7 @@ import {
 const documentExtractor = createDocumentExtractor(
   textExtractor,
   pdfTextLayerExtractor,
+  pdfPageRenderer,
 );
 
 const { DRIVER_IDENTIFIER_EXEMPTION_JUSTIFICATION } = BoldAttributeName;
@@ -95,6 +97,7 @@ const LOW_CONFIDENCE_DRIVER_NAME_CODE =
   lowConfidenceReviewReason('driverName').code;
 
 type ManifestValidationInput = ManifestAttachments & {
+  deadlineMs?: number | undefined;
   dropOffEvent: BoldDocumentEvent | undefined;
   haulerEvent: BoldDocumentEvent | undefined;
   mtrEventDocumentNumbers?: string[];
@@ -141,6 +144,7 @@ const isMtrEventData = (
 const validateManifestAttachments = async (
   {
     attachmentInfos,
+    deadlineMs,
     documentManifestEvents,
     dropOffEvent,
     haulerEvent,
@@ -238,6 +242,7 @@ const validateManifestAttachments = async (
       },
     },
     documentExtractor,
+    deadlineMs,
   );
 
   return { hasReadLowConfidencePlate, result };
