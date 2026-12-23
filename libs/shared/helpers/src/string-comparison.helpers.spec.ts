@@ -689,6 +689,14 @@ describe('string-comparison.helpers', () => {
         'Rua João Zunva 123 Cidade Fictícia SP',
       ],
       [
+        'Rua Zunvana 123 Cidade Fictícia SP',
+        'Rua Zunvanna, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua Zunvana 123 Cidade Fictícia SP',
+        'Rua das Zunvanna, 123, Cidade Fictícia, SP',
+      ],
+      [
         'Rua Zunva 123 Cidade Fictícia do Vale SP',
         'Rua Zunva, Cidade Fictícia do Vale, SP',
       ],
@@ -699,6 +707,14 @@ describe('string-comparison.helpers', () => {
     });
 
     it.each([
+      [
+        'Rua Zunvana 123 Cidade Fictícia SP',
+        'Rua Kepno, 123, Cidade Fictícia, SP',
+      ],
+      [
+        'Rua Zunvana 123 Cidade Fictícia Norte SP',
+        'Rua Zunvanna, 123, Cidade Fictícia Sul, SP',
+      ],
       [
         'Rua Zunva, 123, Cidade Fictícia, SP',
         'Rua Kepno 123 Galpão Cidade Fictícia SP',

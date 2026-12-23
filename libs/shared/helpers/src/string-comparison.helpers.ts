@@ -798,16 +798,35 @@ const withoutInlineAddressComplement = (
 const nameIncludesAddressRemainder = (
   longer: StreetNameSegment,
   shorter: StreetNameSegment,
+  threshold: number,
 ): boolean => {
-  if (
-    longer.tokens.length <= shorter.tokens.length ||
-    !shorter.tokens.every((token, index) => token === longer.tokens.at(index))
-  ) {
+  if (longer.tokens.length <= shorter.tokens.length) {
     return false;
   }
 
-  const extraTokens = longer.tokens.slice(shorter.tokens.length);
   const [number = '', ...locality] = shorter.remainder.split(' ');
+
+  if (
+    !shorter.tokens.every((token, index) => token === longer.tokens.at(index))
+  ) {
+    const numberIndex = longer.tokens.length - locality.length - 1;
+
+    return (
+      longer.flat &&
+      numberIndex > 0 &&
+      locality.length > 0 &&
+      shorter.separateNumber === number &&
+      longer.tokens.at(numberIndex) === number &&
+      longer.tokens.slice(numberIndex + 1).join(' ') === locality.join(' ') &&
+      streetNameTokensMatch(
+        longer.tokens.slice(0, numberIndex),
+        shorter.tokens,
+        threshold,
+      )
+    );
+  }
+
+  const extraTokens = longer.tokens.slice(shorter.tokens.length);
   const [inlineNumber = '', ...afterInlineNumber] = extraTokens;
 
   // The shorter address delimits the house number. Use the same OCR tolerance as the numeric check.
@@ -1025,8 +1044,8 @@ const streetNamesMatch = (
     nameStartsWithOtherType(second, first) ||
     addsInlineComplementLabel(first, second) ||
     addsInlineComplementLabel(second, first) ||
-    nameIncludesAddressRemainder(first, second) ||
-    nameIncludesAddressRemainder(second, first)
+    nameIncludesAddressRemainder(first, second, threshold) ||
+    nameIncludesAddressRemainder(second, first, threshold)
   ) {
     return true;
   }
