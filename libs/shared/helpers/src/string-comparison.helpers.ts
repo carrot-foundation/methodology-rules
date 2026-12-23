@@ -600,6 +600,7 @@ const STREET_TITLE_ABBREVIATIONS = new Map([
   ['dr', 'doutor'],
   ['dra', 'doutora'],
   ['eng', 'engenheiro'],
+  ['pres', 'presidente'],
   ['prof', 'professor'],
 ]);
 

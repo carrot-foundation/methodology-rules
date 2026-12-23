@@ -333,6 +333,41 @@ describe('string-comparison.helpers', () => {
     });
 
     it.each([
+      {
+        expected: true,
+        first: 'Rua Pres. Zunva, 18',
+        second: 'Rua Presidente Zunva, 18',
+      },
+      {
+        expected: true,
+        first: 'R. PRES. Zunva 18',
+        second: 'Rua Presidente Zunva, 18',
+      },
+      {
+        expected: false,
+        first: 'Rua Pres. Zunva, 18',
+        second: 'Rua Presidente Kepno, 18',
+      },
+    ])(
+      'compares the street name with the Pres. title in $first and $second',
+      ({ expected, first, second }) => {
+        const locality = 'Cidade Inventada do Vale, PR';
+        const left = `${first}, ${locality}`;
+        const right = `${second}, ${locality}`;
+
+        for (const result of [
+          isAddressMatch(left, right),
+          isAddressMatch(right, left),
+        ]) {
+          expect(result.score).toBeGreaterThanOrEqual(
+            DEFAULT_NAME_MATCH_THRESHOLD,
+          );
+          expect(result.isMatch).toBe(expected);
+        }
+      },
+    );
+
+    it.each([
       [
         'Rua Zunva, 123, Cidade Fictícia, SP',
         'Avenida Kepno, 123, Cidade Fictícia, SP',
