@@ -9,6 +9,7 @@ import { getEventAttributeValue } from '@carrot-fndn/shared/methodologies/bold/g
 import {
   eventHasNonEmptyStringAttribute,
   eventNameIsAnyOf,
+  getVehiclePlateRequirement,
 } from '@carrot-fndn/shared/methodologies/bold/predicates';
 import { ParentDocumentRuleProcessor } from '@carrot-fndn/shared/methodologies/bold/processors';
 import {
@@ -22,16 +23,9 @@ import {
 import { RESULT_COMMENTS } from './vehicle-identification.constants';
 import { VEHICLE_IDENTIFICATION_FINDINGS } from './vehicle-identification.findings';
 
-const { VEHICLE_DESCRIPTION, VEHICLE_LICENSE_PLATE, VEHICLE_TYPE } =
-  BoldAttributeName;
-const { BICYCLE, CART, OTHERS, SLUDGE_PIPES } = BoldVehicleType;
+const { VEHICLE_LICENSE_PLATE, VEHICLE_TYPE } = BoldAttributeName;
+const { OTHERS } = BoldVehicleType;
 const { PICK_UP } = BoldDocumentEventName;
-
-export const VEHICLE_TYPE_NON_LICENSE_PLATE_VALUES = new Set<string>([
-  BICYCLE,
-  CART,
-  SLUDGE_PIPES,
-]);
 
 interface RuleSubject {
   pickUpEvent?: BoldDocumentEvent | undefined;
@@ -73,13 +67,10 @@ export class VehicleIdentificationProcessor extends ParentDocumentRuleProcessor<
       };
     }
 
-    const hasDescription = eventHasNonEmptyStringAttribute(
-      event,
-      VEHICLE_DESCRIPTION,
-    );
+    const requirement = getVehiclePlateRequirement(event);
 
     if (vehicleTypeValue === (OTHERS as string)) {
-      return hasDescription
+      return requirement === 'EXEMPT'
         ? this.createPassedResult(
             RESULT_COMMENTS.passed.VEHICLE_IDENTIFIED_WITH_DESCRIPTION(
               vehicleTypeValue,
@@ -94,10 +85,7 @@ export class VehicleIdentificationProcessor extends ParentDocumentRuleProcessor<
           };
     }
 
-    const needsLicensePlate =
-      !VEHICLE_TYPE_NON_LICENSE_PLATE_VALUES.has(vehicleTypeValue);
-
-    if (!needsLicensePlate) {
+    if (requirement === 'EXEMPT') {
       return this.createPassedResult(
         RESULT_COMMENTS.passed.VEHICLE_IDENTIFIED_WITHOUT_LICENSE_PLATE(
           vehicleTypeValue,

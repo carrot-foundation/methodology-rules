@@ -9,8 +9,10 @@ import {
 import {
   BoldAttributeName,
   BoldDocumentCategory,
+  BoldDocumentEventLabel,
+  BoldDocumentEventName,
 } from '@carrot-fndn/shared/methodologies/bold/types';
-import { type NonEmptyString } from '@carrot-fndn/shared/types';
+import { DocumentStatus, type NonEmptyString } from '@carrot-fndn/shared/types';
 
 import * as helpers from './waste-mass-is-unique.helpers';
 
@@ -170,6 +172,105 @@ describe('waste-mass-is-unique.helpers', () => {
       },
     );
   });
+
+  it.each([
+    {
+      collectionEvent: BoldDocumentEventName.PICK_UP,
+      deliveryEvent: BoldDocumentEventName.DROP_OFF,
+      format: 'current',
+      generator: { label: BoldDocumentEventLabel.WASTE_GENERATOR },
+      mapQuery: helpers.mapMassIDV2Query,
+      recycler: { label: BoldDocumentEventLabel.RECYCLER },
+    },
+    {
+      collectionEvent: 'OPEN',
+      deliveryEvent: BoldDocumentEventName.MOVE,
+      format: 'legacy',
+      generator: {
+        'metadata.attributes': {
+          $elemMatch: { name: 'actor-type', value: 'SOURCE' },
+        },
+      },
+      mapQuery: helpers.mapMassIDV1Query,
+      recycler: {
+        'metadata.attributes': {
+          $elemMatch: { name: 'actor-type', value: 'RECYCLER' },
+        },
+      },
+    },
+  ])(
+    'limits $format plate-exempt candidates to the matching occurrence details',
+    ({ collectionEvent, deliveryEvent, generator, mapQuery, recycler }) => {
+      const { massIDDocument } = new BoldStubsBuilder()
+        .createMassIDDocuments()
+        .build();
+      const pickUpEvent = stubBoldMassIDPickUpEvent({
+        metadataAttributes: [[LOCAL_WASTE_CLASSIFICATION_ID, '12 34 56']],
+      });
+      const dropOffEvent = stubBoldMassIDDropOffEvent();
+      const recyclerEvent = stubDocumentEvent();
+      const wasteGeneratorEvent = stubDocumentEvent();
+
+      const { match } = mapQuery(massIDDocument, {
+        dropOffEvent,
+        pickUpEvent,
+        recyclerEvent,
+        vehicleLicensePlate: undefined,
+        wasteGeneratorEvent,
+      });
+
+      expect(match).toMatchObject({
+        $and: [
+          {
+            externalEvents: {
+              $elemMatch: {
+                $or: expect.any(Array),
+                'address.id': pickUpEvent.address.id,
+                externalCreatedAt: pickUpEvent.externalCreatedAt,
+                name: collectionEvent,
+              },
+            },
+          },
+          {
+            externalEvents: {
+              $elemMatch: {
+                'address.id': dropOffEvent.address.id,
+                externalCreatedAt: dropOffEvent.externalCreatedAt,
+                name: deliveryEvent,
+              },
+            },
+          },
+          {
+            externalEvents: {
+              $elemMatch: {
+                ...generator,
+                name: BoldDocumentEventName.ACTOR,
+                'participant.id': wasteGeneratorEvent.participant.id,
+              },
+            },
+          },
+          {
+            externalEvents: {
+              $elemMatch: {
+                ...recycler,
+                name: BoldDocumentEventName.ACTOR,
+                'participant.id': recyclerEvent.participant.id,
+              },
+            },
+          },
+        ],
+        currentValue: massIDDocument.currentValue,
+        dataSetName: massIDDocument.dataSetName,
+        id: { $ne: massIDDocument.id },
+        status: { $ne: DocumentStatus.CANCELLED },
+        subtype: massIDDocument.subtype,
+        type: massIDDocument.type,
+      });
+      expect(match.$and[0]?.externalEvents.$elemMatch).not.toHaveProperty([
+        'metadata.attributes',
+      ]);
+    },
+  );
 
   describe('fetchSimilarMassIDDocuments', () => {
     it('should call API with both new and old format queries and combine results', async () => {

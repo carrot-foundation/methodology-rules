@@ -10,6 +10,7 @@ import {
   type BoldDocument,
   BoldDocumentEventLabel,
   BoldDocumentEventName,
+  BoldVehicleType,
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import { DocumentStatus } from '@carrot-fndn/shared/types';
 
@@ -24,7 +25,15 @@ type WasteMassIsUniqueFindingCode =
 const { CANCELLED, OPEN } = DocumentStatus;
 const { DROP_OFF, PICK_UP } = BoldDocumentEventName;
 const { RECYCLER, WASTE_GENERATOR } = BoldDocumentEventLabel;
-const { VEHICLE_LICENSE_PLATE } = BoldAttributeName;
+const { VEHICLE_LICENSE_PLATE, VEHICLE_TYPE } = BoldAttributeName;
+
+export const truckPickUpEvent = (plate?: string) =>
+  stubBoldMassIDPickUpEvent({
+    metadataAttributes: [
+      [VEHICLE_LICENSE_PLATE, plate],
+      [VEHICLE_TYPE, BoldVehicleType.TRUCK],
+    ],
+  });
 
 interface WasteMassIsUniqueTestCase extends RuleTestCase {
   newDuplicateDocuments: ApiDocumentCheckDuplicatesResponse[];
@@ -185,9 +194,7 @@ export const wasteMassIsUniqueErrorTestCases: WasteMassIsUniqueErrorTestCase[] =
           ...(massIDDocument.externalEvents ?? []).filter(
             (event) => event.name !== PICK_UP.toString(),
           ),
-          stubBoldMassIDPickUpEvent({
-            metadataAttributes: [[VEHICLE_LICENSE_PLATE, undefined]],
-          }),
+          truckPickUpEvent(),
         ],
       },
       resultComment:
@@ -204,9 +211,7 @@ export const wasteMassIsUniqueErrorTestCases: WasteMassIsUniqueErrorTestCase[] =
           ...(massIDDocument.externalEvents ?? []).filter(
             (event) => event.name !== PICK_UP.toString(),
           ),
-          stubBoldMassIDPickUpEvent({
-            metadataAttributes: [[VEHICLE_LICENSE_PLATE, ' -\t- ']],
-          }),
+          truckPickUpEvent(' -\t- '),
         ],
       },
       resultComment:

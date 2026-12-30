@@ -18,5 +18,8 @@ export const RESULT_COMMENTS = {
     ) =>
       `${totalDuplicates} similar ${MASS_ID}s were found, but all are cancelled (${cancelledCount}).`,
   },
-  reviewRequired: {},
+  reviewRequired: {
+    AMBIGUOUS_PLATE_EXEMPT_MATCH: (candidateCount: number) =>
+      `${candidateCount} other active ${MASS_ID}s matched the collection and delivery details, participants, mass, and applicable waste classification. Review is required to determine whether they describe the same occurrence.`,
+  },
 } as const;

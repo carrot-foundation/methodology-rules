@@ -9,6 +9,7 @@ import {
   type BoldDocumentEvent,
   BoldDocumentEventName,
   BoldParticipantType,
+  BoldVehicleType,
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import { CARROT_PARTICIPANT_BY_ENVIRONMENT } from '@carrot-fndn/shared/methodologies/bold/utils';
 import {
@@ -42,6 +43,30 @@ export const eventHasNonEmptyStringAttribute = (
   event: BoldDocumentEvent,
   attributeName: BoldAttributeName,
 ): boolean => isNonEmptyString(getEventAttributeValue(event, attributeName));
+
+const VEHICLE_TYPES_WITHOUT_PLATES = new Set<string>([
+  BoldVehicleType.BICYCLE,
+  BoldVehicleType.CART,
+  BoldVehicleType.SLUDGE_PIPES,
+]);
+
+export const getVehiclePlateRequirement = (
+  event: BoldDocumentEvent,
+): 'DESCRIPTION_REQUIRED' | 'EXEMPT' | 'PLATE_REQUIRED' => {
+  const { VEHICLE_DESCRIPTION, VEHICLE_TYPE } = BoldAttributeName;
+  const vehicleType = getEventAttributeValue(event, VEHICLE_TYPE);
+
+  if (vehicleType === BoldVehicleType.OTHERS) {
+    return eventHasNonEmptyStringAttribute(event, VEHICLE_DESCRIPTION)
+      ? 'EXEMPT'
+      : 'DESCRIPTION_REQUIRED';
+  }
+
+  return isNonEmptyString(vehicleType) &&
+    VEHICLE_TYPES_WITHOUT_PLATES.has(vehicleType)
+    ? 'EXEMPT'
+    : 'PLATE_REQUIRED';
+};
 
 export const hasWeightFormat = (
   unparsedWeightValue: string | undefined,

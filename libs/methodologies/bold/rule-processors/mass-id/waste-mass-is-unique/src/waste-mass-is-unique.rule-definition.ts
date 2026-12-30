@@ -4,7 +4,7 @@ import { BoldDocumentEventName } from '@carrot-fndn/shared/methodologies/bold/ty
 
 export const ruleDefinition = {
   description:
-    'Validates that no duplicate MassID documents exist with the same combination of Drop-off event, Pick-up event, Recycler ACTOR event, Waste Generator ACTOR event, and vehicle license plate.',
+    'Checks MassID uniqueness using collection and delivery details, participants, mass, and applicable waste classification. Uses the vehicle plate when required and sends matching plate-exempt MassIDs for manual review when occurrence identity is uncertain.',
   events: [
     BoldDocumentEventName.ACTOR,
     BoldDocumentEventName.DROP_OFF,

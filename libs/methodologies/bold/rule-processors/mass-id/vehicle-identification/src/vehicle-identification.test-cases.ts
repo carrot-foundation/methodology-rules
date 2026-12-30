@@ -9,12 +9,11 @@ import {
 } from '@carrot-fndn/shared/methodologies/bold/types';
 
 import { RESULT_COMMENTS } from './vehicle-identification.constants';
-import { VEHICLE_TYPE_NON_LICENSE_PLATE_VALUES } from './vehicle-identification.processor';
 
 const { VEHICLE_DESCRIPTION, VEHICLE_LICENSE_PLATE, VEHICLE_TYPE } =
   BoldAttributeName;
 const { PICK_UP } = BoldDocumentEventName;
-const { OTHERS, TRUCK } = BoldVehicleType;
+const { BICYCLE, CART, OTHERS, SLUDGE_PIPES, TRUCK } = BoldVehicleType;
 
 interface VehicleIdentificationTestCase extends RuleTestCase {
   events: Map<string, ReturnType<typeof stubBoldMassIDPickUpEvent> | undefined>;
@@ -89,7 +88,7 @@ export const vehicleIdentificationTestCases: VehicleIdentificationTestCase[] = [
     resultStatus: 'FAILED',
     scenario: `The "${PICK_UP}" event is not present`,
   },
-  ...[...VEHICLE_TYPE_NON_LICENSE_PLATE_VALUES].map(
+  ...[BICYCLE, CART, SLUDGE_PIPES].map(
     (vehicleType): VehicleIdentificationTestCase => ({
       events: new Map([
         [
