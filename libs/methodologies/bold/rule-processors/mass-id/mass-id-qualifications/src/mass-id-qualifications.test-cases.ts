@@ -9,16 +9,21 @@ import {
   BoldDocumentEventName,
 } from '@carrot-fndn/shared/methodologies/bold/types';
 import { getWasteSubtypeClassificationEvidence } from '@carrot-fndn/shared/methodologies/bold/utils';
-import { type AnyObject } from '@carrot-fndn/shared/types';
+import { type AnyObject, DocumentStatus } from '@carrot-fndn/shared/types';
 
 import { RESULT_COMMENTS } from './mass-id-qualifications.constants';
 import { MassIDQualificationsProcessorErrors } from './mass-id-qualifications.errors';
 import { getWasteTypeEvidence } from './mass-id-qualifications.helpers';
 
 const massIDStubs = new BoldStubsBuilder()
-  .createMassIDDocuments()
-  .createMassIDAuditDocuments()
+  .createMassIDDocuments({ partialDocument: { status: DocumentStatus.OPEN } })
+  .createMassIDAuditDocuments({
+    partialDocument: { status: DocumentStatus.CANCELLED },
+  })
   .build();
+
+export const cancelledMassIDAuditDocument = massIDStubs.massIDAuditDocument;
+
 const processorErrors = new MassIDQualificationsProcessorErrors();
 
 const localWasteClassificationId = getEventAttributeValue(
@@ -38,6 +43,7 @@ const typeEvidence = (type: string) =>
   getWasteTypeEvidence({ localWasteClassificationId, type });
 
 interface MassIDQualificationsTestCase extends RuleTestCase {
+  expectedFindingCodes?: string[];
   massIDDocument: BoldDocument;
   resultContent?: AnyObject;
 }
@@ -50,6 +56,42 @@ export const massIDQualificationsTestCases: MassIDQualificationsTestCase[] = [
     resultComment: RESULT_COMMENTS.passed.VALID_QUALIFICATIONS,
     resultStatus: 'PASSED',
     scenario: 'All the criteria are met',
+  },
+  {
+    massIDDocument: {
+      ...massIDStubs.massIDDocument,
+      status: DocumentStatus.CLOSED,
+    },
+    resultComment: RESULT_COMMENTS.passed.VALID_QUALIFICATIONS,
+    resultStatus: 'PASSED',
+    scenario: 'The otherwise eligible parent is closed',
+  },
+  {
+    expectedFindingCodes: ['mass-id-qualifications.FAILED.CANCELLED_MASS_ID'],
+    massIDDocument: {
+      ...massIDStubs.massIDDocument,
+      status: DocumentStatus.CANCELLED,
+    },
+    resultComment: RESULT_COMMENTS.failed.CANCELLED_MASS_ID,
+    resultStatus: 'FAILED',
+    scenario: 'The otherwise eligible parent is cancelled',
+  },
+  {
+    expectedFindingCodes: [
+      'mass-id-qualifications.ERROR.DOCUMENT_SUBTYPE_NOT_FOUND',
+      'mass-id-qualifications.FAILED.CANCELLED_MASS_ID',
+    ],
+    massIDDocument: {
+      ...massIDStubs.massIDDocument,
+      status: DocumentStatus.CANCELLED,
+      subtype: undefined,
+    },
+    resultComment: [
+      processorErrors.ERROR_MESSAGE.DOCUMENT_SUBTYPE_NOT_FOUND,
+      RESULT_COMMENTS.failed.CANCELLED_MASS_ID,
+    ].join(' '),
+    resultStatus: 'FAILED',
+    scenario: 'The cancelled parent is missing its subtype',
   },
   {
     massIDDocument: {

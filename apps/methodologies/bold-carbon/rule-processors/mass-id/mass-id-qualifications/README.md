@@ -15,7 +15,7 @@ Methodology: **BOLD Carbon**
 
 ## 📄 Description
 
-Validates that the MassID document has the correct qualifications: category must be MassID, type must be Organic, measurement unit must be kg, value must be greater than zero, and subtype must be a valid organic waste subtype.
+Validates that the MassID document has the correct qualifications: category must be MassID, type must be Organic, measurement unit must be kg, value must be greater than zero, and subtype must be a valid organic waste subtype. The MassID must not be cancelled.
 
 ## 📋 Methodology Framework Rules
 
