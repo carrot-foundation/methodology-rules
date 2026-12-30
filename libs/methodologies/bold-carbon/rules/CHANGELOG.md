@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.5 (2026-12-30)
+
+### Rule updates
+
+- mass-id-qualifications: 1.1.0 → 1.1.1 (patch)
+
 ## 1.4.4 (2026-12-22)
 
 ### Rule updates

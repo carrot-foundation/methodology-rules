@@ -2,7 +2,7 @@
 
 > Methodology Verification Application
 
-[![MvA: v1.4.4](https://img.shields.io/badge/MvA-v1.4.4-blue)](./CHANGELOG.md)
+[![MvA: v1.4.5](https://img.shields.io/badge/MvA-v1.4.5-blue)](./CHANGELOG.md)
 [![MvF: v1.0.1](https://img.shields.io/badge/MvF-v1.0.1-green)](./CHANGELOG.md)
 
 **[Changelog](./CHANGELOG.md)**
@@ -17,7 +17,7 @@
 | 2   | [Certificate Uniqueness Check](../../../../apps/methodologies/bold-recycling/rule-processors/mass-id/no-conflicting-recycled-id-or-credit/README.md)                                                 | 1.1.1   |
 | 3   | [Project Period](../../../../apps/methodologies/bold-recycling/rule-processors/mass-id/project-period-limit/README.md)                                                                               | 1.1.0   |
 | 4   | [Participant Accreditations & Verifications Requirements](../../../../apps/methodologies/bold-recycling/rule-processors/mass-id/participant-accreditations-and-verifications-requirements/README.md) | 1.1.0   |
-| 5   | [MassID Qualifications](../../../../apps/methodologies/bold-recycling/rule-processors/mass-id/mass-id-qualifications/README.md)                                                                      | 1.1.0   |
+| 5   | [MassID Qualifications](../../../../apps/methodologies/bold-recycling/rule-processors/mass-id/mass-id-qualifications/README.md)                                                                      | 1.1.1   |
 | 6   | [Local Waste Classification](../../../../apps/methodologies/bold-recycling/rule-processors/mass-id/regional-waste-classification/README.md)                                                          | 1.1.0   |
 | 7   | [Geolocation Precision](../../../../apps/methodologies/bold-recycling/rule-processors/mass-id/geolocation-and-address-precision/README.md)                                                           | 1.2.5   |
 | 8   | [Waste Origin Identification](../../../../apps/methodologies/bold-recycling/rule-processors/mass-id/waste-origin-identification/README.md)                                                           | 1.1.0   |

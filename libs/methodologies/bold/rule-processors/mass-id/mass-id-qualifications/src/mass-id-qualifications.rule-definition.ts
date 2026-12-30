@@ -6,5 +6,5 @@ export const ruleDefinition = {
   events: [],
   name: 'MassID Qualifications',
   slug: 'mass-id-qualifications',
-  version: '1.1.0',
+  version: '1.1.1',
 } as const satisfies BaseRuleDefinition;

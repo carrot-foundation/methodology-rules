@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1 (2026-12-30)
+
+- fix(rule): align cancellation finding with validation order
+- fix(rule): retain cancellation alongside missing-field findings
+- fix(rule): reject cancelled MassIDs in qualifications
+
 ## 1.1.0 (2026-12-09)
 
 - feat(rule): show the sent type and subtype as evidence of two findings
